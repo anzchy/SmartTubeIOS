@@ -43,8 +43,9 @@ public struct VideoCardView: View {
     @State private var playlistPickerMode: PlaylistPickerSheet.Mode?
     /// Index into `video.thumbnailFallbackURLs`. -1 = use primary `thumbnailURL`.
     @State private var thumbnailFallbackIndex: Int = -1
-    /// `true` once a cover image has loaded; gates the play glyph (#4). Placeholders are #5.
-    @State private var thumbnailLoaded = false
+    /// The cover URL that is currently displayed; the play glyph shows only while it matches the requested
+    /// URL (#4). Missing, loading and failed covers are #5.
+    @State private var loadedThumbnailURL: URL?
     #if os(iOS)
     @Environment(\.videoCardElevated) private var elevated
     #endif
@@ -173,12 +174,21 @@ public struct VideoCardView: View {
         video.id == "WL" || video.id == "LL" || (video.playlistId != nil && video.playlistId == video.id)
     }
 
-    /// Long-press and `···` actions are for playable entries; tvOS keeps its existing menu unchanged.
+    /// Long-press and `···` actions are for playable entries on iOS; tvOS and macOS keep their existing menu.
     private var showsVideoActions: Bool {
-        #if os(tvOS)
-        true
-        #else
+        #if os(iOS)
         !isPlaylistContainer
+        #else
+        true
+        #endif
+    }
+
+    /// Queue, incognito and download actions need a playable video; upcoming premieres keep the rest (#4).
+    private var offersPlaybackActions: Bool {
+        #if os(iOS)
+        !video.isUpcoming
+        #else
+        true
         #endif
     }
 
@@ -280,26 +290,28 @@ public struct VideoCardView: View {
                 }
             }
         }
-        Button {
-            Task { await CurrentQueueStore.shared.append(video) }
-        } label: {
-            Label("Add to Queue", systemImage: "text.badge.plus")
-        }
-        Button {
-            Task {
-                let count = await CurrentQueueStore.shared.videos.count
-                await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
+        if offersPlaybackActions {
+            Button {
+                Task { await CurrentQueueStore.shared.append(video) }
+            } label: {
+                Label("Add to Queue", systemImage: "text.badge.plus")
             }
-        } label: {
-            Label("Play Next", systemImage: "text.insert")
+            Button {
+                Task {
+                    let count = await CurrentQueueStore.shared.videos.count
+                    await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
+                }
+            } label: {
+                Label("Play Next", systemImage: "text.insert")
+            }
+            #if os(iOS)
+            Button {
+                playerRouter.open(video: video, api: api, incognito: true)
+            } label: {
+                Label("Play Incognito", systemImage: "eyeglasses")
+            }
+            #endif
         }
-        #if os(iOS)
-        Button {
-            playerRouter.open(video: video, api: api, incognito: true)
-        } label: {
-            Label("Play Incognito", systemImage: "eyeglasses")
-        }
-        #endif
         if authService.isSignedIn {
             Button(role: .destructive) {
                 Task {
@@ -338,16 +350,18 @@ public struct VideoCardView: View {
             }
         }
         #if !os(tvOS) && ENABLE_DOWNLOADS
-        Button {
-            downloadService.download(video: video)
-        } label: {
-            if downloadService.state.isActive {
-                Label("Downloading…", systemImage: AppSymbol.download)
-            } else {
-                Label("Download to Gallery", systemImage: AppSymbol.download)
+        if offersPlaybackActions {
+            Button {
+                downloadService.download(video: video)
+            } label: {
+                if downloadService.state.isActive {
+                    Label("Downloading…", systemImage: AppSymbol.download)
+                } else {
+                    Label("Download to Gallery", systemImage: AppSymbol.download)
+                }
             }
+            .disabled(downloadService.state.isActive)
         }
-        .disabled(downloadService.state.isActive)
         #endif
     }
 
@@ -418,7 +432,7 @@ public struct VideoCardView: View {
         cardContent
             #if os(macOS)
         // macOS keeps the pre-#4 layout; the whole card is the click target.
-        .onTapGesture { onSelect?() }
+        .modifier(SelectTap(action: onSelect))
             #endif
             .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
             .alert(item: $watchLaterAlert) { item in
@@ -591,25 +605,28 @@ public struct VideoCardView: View {
     // separate ≥ 44 pt controls. Card padding also opens the video. The date moved from the thumbnail into
     // the merged metadata line `Channel · views · age`.
 
-    /// One play target for thumbnail + title. Without `onSelect` the label renders as-is.
+    /// The play target. `accessible: false` is a duplicate tap area (compact thumbnail) that VoiceOver skips,
+    /// so VoiceOver still reads one play button per card. Without `onSelect` the label renders as-is.
     @ViewBuilder
-    private func playButton<Label: View>(@ViewBuilder _ label: () -> Label) -> some View {
+    private func playButton<Label: View>(accessible: Bool = true, @ViewBuilder _ label: () -> Label) -> some View {
         if let onSelect {
             Button(action: onSelect, label: label)
                 .buttonStyle(.videoCard)
                 .accessibilityLabel(Text(displayTitle))
                 // The title merges into the button, so the button carries the title identifier.
-                .accessibilityIdentifier("video.card.title")
+                .accessibilityIdentifier(accessible ? "video.card.title" : "video.card.thumbnail")
                 .accessibilityHint(
                     isPlaylistContainer
-                        ? Text("Opens the playlist", bundle: .module) : Text("Plays the video", bundle: .module))
+                        ? Text("Opens the playlist", bundle: .module) : Text("Plays the video", bundle: .module)
+                )
+                .accessibilityHidden(!accessible)
         } else {
             label()
         }
     }
 
     private var iosGridLayout: some View {
-        VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
+        VStack(alignment: .leading, spacing: 0) {
             playButton {
                 VStack(alignment: .leading, spacing: AppMetrics.Spacing.small) {
                     cardThumbnail(cornerRadius: AppMetrics.Radius.card)
@@ -621,53 +638,53 @@ public struct VideoCardView: View {
                         // Multi-column rows stay aligned; a single column hugs one-line titles.
                         .lineLimit(2, reservesSpace: elevated)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        // Leaves room for the `···` control overlaid at the title's trailing edge.
-                        .padding(.trailing, showsVideoActions ? AppMetrics.minTouchTarget : 0)
-                        .accessibilityIdentifier("video.card.title")
                 }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if showsVideoActions {
-                    moreButton.offset(x: AppMetrics.Spacing.small, y: AppMetrics.Spacing.small)
-                }
-            }
-            metadataRow
+            // Play, channel and `···` each own a disjoint band: the metadata row sits below the button and
+            // the `···` control takes its own 44 pt slot at the row's trailing edge.
+            metadataAndMoreRow
         }
         .padding(elevated ? AppMetrics.Spacing.small : 0)
         .background { cardSurface }
         .contentShape(Rectangle())
         // Card padding and the metadata gaps open the video too; the buttons above take their own taps.
-        .onTapGesture { onSelect?() }
+        .modifier(SelectTap(action: onSelect))
         // The caller's `video.card.<id>` names the card; play, channel and `···` keep their own elements.
         .accessibilityElement(children: .contain)
     }
 
     private var iosCompactLayout: some View {
-        HStack(alignment: .top, spacing: 0) {
+        HStack(alignment: .top, spacing: 10) {
+            // Same action as the title button; hidden from VoiceOver so the card reads one play button.
+            playButton(accessible: false) {
+                cardThumbnail(cornerRadius: 6)
+                    .frame(width: 120, height: 68)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 playButton {
-                    HStack(alignment: .top, spacing: 10) {
-                        cardThumbnail(cornerRadius: 6)
-                            .frame(width: 120, height: 68)
-                        Text(displayTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(AppColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("video.card.title")
-                    }
+                    Text(displayTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                metadataRow
-                    .padding(.leading, 130)
+                metadataAndMoreRow
             }
+        }
+        .contentShape(Rectangle())
+        .modifier(SelectTap(action: onSelect))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// `Channel · views · age` followed by the `···` control; VoiceOver order is channel, then More.
+    private var metadataAndMoreRow: some View {
+        HStack(alignment: .center, spacing: 0) {
+            metadataRow
             if showsVideoActions {
                 moreButton
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onSelect?() }
-        .accessibilityElement(children: .contain)
     }
 
     /// Thumbnail with overlays: watch progress, border, duration, play glyph, LIVE and Watch Later badges.
@@ -699,9 +716,11 @@ public struct VideoCardView: View {
             }
     }
 
-    /// Loaded ordinary-video covers only; missing, loading and failed covers are handled by #5.
+    /// Loaded covers of ordinary playable videos only (not Shorts, playlists or upcoming premieres).
+    /// Missing, loading and failed covers are handled by #5.
     private var showsPlayGlyph: Bool {
-        thumbnailLoaded && !isPlaylistContainer && !video.isShort
+        guard let url = requestedThumbnailURL, loadedThumbnailURL == url else { return false }
+        return !isPlaylistContainer && !video.isShort && !video.isUpcoming
     }
 
     /// Decorative play glyph inside the play button (VoiceOver reads the button, not the glyph).
@@ -722,6 +741,7 @@ public struct VideoCardView: View {
         [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    @ViewBuilder
     private var metadataRow: some View {
         HStack(spacing: 0) {
             channelControl
@@ -729,14 +749,13 @@ public struct VideoCardView: View {
                 Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
                     .lineLimit(1)
                     .layoutPriority(-1)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                    .accessibilityIdentifier("video.card.metadata")
             }
             Spacer(minLength: 0)
         }
         .font(.caption)
         .foregroundStyle(AppColor.textSecondary)
-        // The channel control keeps its 44 pt hit area, but the line only takes text height in the layout
-        // so the metadata sits close under the title.
-        .padding(.vertical, -AppMetrics.Spacing.medium)
     }
 
     /// The channel name opens the channel; it is its own ≥ 44 pt control, separate from the play button.
@@ -765,6 +784,7 @@ public struct VideoCardView: View {
             Text(video.channelTitle)
                 .lineLimit(1)
                 .frame(minHeight: AppMetrics.minTouchTarget)
+                .accessibilityIdentifier("video.card.channelName")
         }
     }
 
@@ -813,6 +833,27 @@ public struct VideoCardView: View {
         return video.title
     }
 
+    /// High-res URLs are built from `/vi/<id>/`, so they only make sense for real videos: playlist
+    /// placeholder cards (Playlists section: id == playlistId) would walk the whole chain against a playlist
+    /// ID and end on a grey placeholder, and Shorts would swap their portrait thumbnail for a landscape one.
+    private var usesHighResThumbnails: Bool {
+        store.settings.highResThumbnails && video.playlistId != video.id && !video.isShort
+    }
+
+    private var thumbnailFallbacks: [URL] {
+        usesHighResThumbnails ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
+    }
+
+    /// The cover URL for the current step of the fallback chain (see `thumbnailView`).
+    private var requestedThumbnailURL: URL? {
+        let fallbacks = thumbnailFallbacks
+        if thumbnailFallbackIndex < 0 {
+            return deArrowThumbnailURL
+                ?? (usesHighResThumbnails ? video.maxResThumbnailURL : video.thumbnailURL) ?? fallbacks.first
+        }
+        return thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil
+    }
+
     @ViewBuilder
     private var thumbnailView: some View {
         if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
@@ -825,22 +866,13 @@ public struct VideoCardView: View {
             //    0 → sddefault.jpg  (640×480, available for most videos)
             //    1 → hqdefault.jpg  (480×360, always available)
             //    2 → mqdefault.jpg  (320×180, always available — last resort)
-            // High-res URLs are built from `/vi/<id>/`, so they only make sense for real
-            // videos: playlist placeholder cards (Playlists section: id == playlistId) would
-            // walk the whole chain against a playlist ID and end on a grey placeholder, and
-            // Shorts would swap their portrait thumbnail for a landscape one.
-            let highRes =
-                store.settings.highResThumbnails && video.playlistId != video.id && !video.isShort
-            let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
-            let url: URL? =
-                thumbnailFallbackIndex < 0
-                ? (deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL) ?? fallbacks.first)
-                : (thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil)
+            let fallbacks = thumbnailFallbacks
+            let url = requestedThumbnailURL
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let img):
                     img.resizable().scaledToFill()
-                        .onAppear { thumbnailLoaded = true }
+                        .onAppear { loadedThumbnailURL = url }
                 case .failure:
                     let nextIndex = thumbnailFallbackIndex + 1
                     if nextIndex < fallbacks.count {
@@ -856,7 +888,6 @@ public struct VideoCardView: View {
             .task(id: video.id) {
                 // Reset so a reused card slot always tries the primary URL for the new video.
                 thumbnailFallbackIndex = -1
-                thumbnailLoaded = false
                 #if canImport(WebKit)
                 await BotGuardWebViewRunner.shared.prepare()
                 #if !os(iOS)
@@ -1001,6 +1032,20 @@ private struct VideoActionsMenu<Actions: View, Preview: View>: ViewModifier {
             } preview: {
                 preview()
             }
+        } else {
+            content
+        }
+    }
+}
+
+/// Opens the card on a tap outside its buttons; attaches no gesture when the caller passes no `onSelect`, so
+/// an outer `NavigationLink` or tap handler still receives the tap.
+private struct SelectTap: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.onTapGesture(perform: action)
         } else {
             content
         }

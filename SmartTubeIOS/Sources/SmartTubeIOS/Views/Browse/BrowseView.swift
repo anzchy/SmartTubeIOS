@@ -223,11 +223,12 @@ struct VideoGridSection: View {
                         }
                     #else
 
-                    VideoCardView(video: video, compact: true, onSelect: { onSelect(video) })
+                    VideoCardView(video: video, compact: true, onSelect: iosCardSelect { onSelect(video) })
                         .padding(.horizontal)
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("video.card.\(video.id)")
                         .accessibilityValue(video.isShort ? "short" : "")
+                        .cardRowTap { onSelect(video) }
                         .onAppear {
                             if video.id == videos.last?.id { loadMore?() }
                         }

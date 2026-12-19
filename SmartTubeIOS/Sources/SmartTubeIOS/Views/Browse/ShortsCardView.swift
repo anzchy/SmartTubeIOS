@@ -78,128 +78,154 @@ struct ShortsCardView: View {
         }
     }
 
+    /// Shared by long press and the `···` control (#4).
+    @ViewBuilder
+    private var shortActions: some View {
+        #if !os(tvOS)
+        if let shareURL = video.shareURL {
+            ShareLink(item: shareURL) {
+                Label("Share", systemImage: AppSymbol.share)
+            }
+        }
+        #endif
+        if let channelId = video.channelId, !channelId.isEmpty {
+            Button {
+                NotificationCenter.default.post(
+                    name: .openChannel,
+                    object: nil,
+                    userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
+                )
+            } label: {
+                Label("Open Channel", systemImage: AppSymbol.personRectangle)
+            }
+        }
+        if authService.isSignedIn {
+            Button {
+                Task {
+                    do {
+                        try await api.addToWatchLater(videoId: video.id)
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Saved to Watch Later", bundle: .module),
+                            message: String(
+                                localized: "\"\(video.title)\" was added to your Watch Later playlist.",
+                                bundle: .module)
+                        )
+                    } catch {
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Could Not Save", bundle: .module),
+                            message: error.localizedDescription
+                        )
+                    }
+                }
+            } label: {
+                Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
+            }
+        }
+        Button {
+            Task { await CurrentQueueStore.shared.append(video) }
+        } label: {
+            Label("Add to Queue", systemImage: "text.badge.plus")
+        }
+        Button {
+            Task {
+                let count = await CurrentQueueStore.shared.videos.count
+                await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
+            }
+        } label: {
+            Label("Play Next", systemImage: "text.insert")
+        }
+        if authService.isSignedIn {
+            Button(role: .destructive) {
+                Task {
+                    if let token = video.notInterestedToken {
+                        try? await api.sendFeedback(token: token)
+                    } else {
+                        try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "NOT_INTERESTED")
+                    }
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Not Interested", systemImage: "hand.raised")
+            }
+            Button(role: .destructive) {
+                Task {
+                    if let token = video.dontLikeToken {
+                        try? await api.sendFeedback(token: token)
+                    } else {
+                        try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "DISLIKE")
+                    }
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Don't Like This Video", systemImage: "hand.thumbsdown")
+            }
+            if let channelId = video.channelId, !channelId.isEmpty {
+                Button(role: .destructive) {
+                    Task {
+                        if let token = video.hideChannelToken {
+                            try? await api.sendFeedback(token: token)
+                        } else {
+                            try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "BLOCK_CHANNEL")
+                        }
+                        store.settings.blockedChannels[channelId] = video.channelTitle
+                        NotificationCenter.default.post(
+                            name: .hideChannelFromFeed,
+                            object: nil,
+                            userInfo: ["channelId": channelId]
+                        )
+                    }
+                } label: {
+                    Label("Don't Recommend Channel", systemImage: "person.slash")
+                }
+            }
+        }
+        #if !os(tvOS) && ENABLE_DOWNLOADS
+        Button {
+            downloadService.download(video: video)
+        } label: {
+            if downloadService.state.isActive {
+                Label("Downloading…", systemImage: AppSymbol.download)
+            } else {
+                Label("Download to Gallery", systemImage: AppSymbol.download)
+            }
+        }
+        .disabled(downloadService.state.isActive)
+        #endif
+    }
+
+    #if os(iOS)
+    /// Visible `···` on the cover's top-trailing corner: a separate 44 pt control that never plays (#4).
+    private var moreButton: some View {
+        Menu {
+            shortActions
+        } label: {
+            Image(systemName: AppSymbol.more)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 2)
+                .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("More actions", bundle: .module))
+        .accessibilityIdentifier("shorts.moreButton")
+    }
+    #endif
+
     var body: some View {
         tappableFace
-            .contextMenu {
-                #if !os(tvOS)
-                if let shareURL = video.shareURL {
-                    ShareLink(item: shareURL) {
-                        Label("Share", systemImage: AppSymbol.share)
-                    }
-                }
-                #endif
-                if let channelId = video.channelId, !channelId.isEmpty {
-                    Button {
-                        NotificationCenter.default.post(
-                            name: .openChannel,
-                            object: nil,
-                            userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                        )
-                    } label: {
-                        Label("Open Channel", systemImage: AppSymbol.personRectangle)
-                    }
-                }
-                if authService.isSignedIn {
-                    Button {
-                        Task {
-                            do {
-                                try await api.addToWatchLater(videoId: video.id)
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Saved to Watch Later", bundle: .module),
-                                    message: String(
-                                        localized: "\"\(video.title)\" was added to your Watch Later playlist.",
-                                        bundle: .module)
-                                )
-                            } catch {
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Could Not Save", bundle: .module),
-                                    message: error.localizedDescription
-                                )
-                            }
-                        }
-                    } label: {
-                        Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
-                    }
-                }
-                Button {
-                    Task { await CurrentQueueStore.shared.append(video) }
-                } label: {
-                    Label("Add to Queue", systemImage: "text.badge.plus")
-                }
-                Button {
-                    Task {
-                        let count = await CurrentQueueStore.shared.videos.count
-                        await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
-                    }
-                } label: {
-                    Label("Play Next", systemImage: "text.insert")
-                }
-                if authService.isSignedIn {
-                    Button(role: .destructive) {
-                        Task {
-                            if let token = video.notInterestedToken {
-                                try? await api.sendFeedback(token: token)
-                            } else {
-                                try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "NOT_INTERESTED")
-                            }
-                            NotificationCenter.default.post(
-                                name: .hideVideoFromFeed,
-                                object: nil,
-                                userInfo: ["videoId": video.id]
-                            )
-                        }
-                    } label: {
-                        Label("Not Interested", systemImage: "hand.raised")
-                    }
-                    Button(role: .destructive) {
-                        Task {
-                            if let token = video.dontLikeToken {
-                                try? await api.sendFeedback(token: token)
-                            } else {
-                                try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "DISLIKE")
-                            }
-                            NotificationCenter.default.post(
-                                name: .hideVideoFromFeed,
-                                object: nil,
-                                userInfo: ["videoId": video.id]
-                            )
-                        }
-                    } label: {
-                        Label("Don't Like This Video", systemImage: "hand.thumbsdown")
-                    }
-                    if let channelId = video.channelId, !channelId.isEmpty {
-                        Button(role: .destructive) {
-                            Task {
-                                if let token = video.hideChannelToken {
-                                    try? await api.sendFeedback(token: token)
-                                } else {
-                                    try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "BLOCK_CHANNEL")
-                                }
-                                store.settings.blockedChannels[channelId] = video.channelTitle
-                                NotificationCenter.default.post(
-                                    name: .hideChannelFromFeed,
-                                    object: nil,
-                                    userInfo: ["channelId": channelId]
-                                )
-                            }
-                        } label: {
-                            Label("Don't Recommend Channel", systemImage: "person.slash")
-                        }
-                    }
-                }
-                #if !os(tvOS) && ENABLE_DOWNLOADS
-                Button {
-                    downloadService.download(video: video)
-                } label: {
-                    if downloadService.state.isActive {
-                        Label("Downloading…", systemImage: AppSymbol.download)
-                    } else {
-                        Label("Download to Gallery", systemImage: AppSymbol.download)
-                    }
-                }
-                .disabled(downloadService.state.isActive)
-                #endif
-            }
+            #if os(iOS)
+        .overlay(alignment: .topTrailing) { moreButton }
+        .accessibilityElement(children: .contain)
+            #endif
+            .contextMenu { shortActions }
             .alert(item: $watchLaterAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }

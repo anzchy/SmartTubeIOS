@@ -163,23 +163,21 @@ public struct ChannelView: View {
             if compact {
                 LazyVStack(spacing: 0) {
                     ForEach(videos) { video in
-                        VideoCardView(
-                            video: video, compact: true,
-                            onSelect: {
-                                #if os(iOS)
-                                playerRouter.open(video: video, api: api)
-                                #else
-                                selectedVideo = video
-                                #endif
-
-                            }
-                        )
-                        .padding(.horizontal)
-                        .padding(.vertical, 6)
-                        .accessibilityIdentifier("video.card.\(video.id)")
-                        .onAppear {
-                            if video.id == vm.videos.last?.id { vm.loadMore() }
+                        let select: () -> Void = {
+                            #if os(iOS)
+                            playerRouter.open(video: video, api: api)
+                            #else
+                            selectedVideo = video
+                            #endif
                         }
+                        VideoCardView(video: video, compact: true, onSelect: iosCardSelect(select))
+                            .padding(.horizontal)
+                            .padding(.vertical, 6)
+                            .accessibilityIdentifier("video.card.\(video.id)")
+                            .cardRowTap(select)
+                            .onAppear {
+                                if video.id == vm.videos.last?.id { vm.loadMore() }
+                            }
                         Divider().padding(.horizontal)
                     }
                 }
@@ -246,8 +244,9 @@ public struct ChannelView: View {
         let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(videos) { video in
-                VideoCardView(video: video, onSelect: { selectShort(video, from: videos) })
+                VideoCardView(video: video, onSelect: iosCardSelect { selectShort(video, from: videos) })
                     .aspectRatio(9 / 16, contentMode: .fit)
+                    .cardRowTap { selectShort(video, from: videos) }
             }
         }
         .padding(.horizontal)

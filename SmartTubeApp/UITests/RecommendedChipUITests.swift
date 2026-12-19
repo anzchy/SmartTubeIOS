@@ -321,8 +321,7 @@ final class RecommendedChipUITests: XCTestCase {
             try captureAndSkip("home.sectionContainer did not appear within 65 s — network unavailable", in: app)
         }
 
-        let cardPredicate3 = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cards3 = feedScrollView.descendants(matching: .any).matching(cardPredicate3)
+        let cards3 = UITestHelpers.videoCardContainers(in: feedScrollView)
         let feedLoaded3 = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
             object: cards3)
@@ -337,8 +336,8 @@ final class RecommendedChipUITests: XCTestCase {
         for i in 0..<checkCount {
             let card = cards3.element(boundBy: i)
             guard card.exists else { continue }
-            let titleLabel = card.descendants(matching: .any).matching(identifier: "video.card.title").firstMatch
-            if titleLabel.exists && titleLabel.label.trimmingCharacters(in: .whitespaces).isEmpty {
+            let titleLabel = UITestHelpers.videoCardTitle(in: card)
+            if !titleLabel.exists || titleLabel.label.trimmingCharacters(in: .whitespaces).isEmpty {
                 emptyTitleCards.append(card.identifier)
             }
         }

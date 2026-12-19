@@ -54,6 +54,30 @@ var isPhoneIdiom: Bool {
 }
 #endif
 
+// MARK: - Card selection (#4)
+
+/// The card's own `onSelect` for rows wrapped in `cardRowTap`: iOS cards own their play button; tvOS and
+/// macOS get `nil` and keep the caller's tap gesture exactly as before.
+func iosCardSelect(_ action: @escaping () -> Void) -> (() -> Void)? {
+    #if os(iOS)
+    action
+    #else
+    nil
+    #endif
+}
+
+extension View {
+    /// Tap handler for a padded card row. On iOS it makes the row insets open the video too (the card's
+    /// buttons still take their own taps); on tvOS and macOS it is the original caller tap gesture.
+    func cardRowTap(_ action: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        contentShape(Rectangle()).onTapGesture(perform: action)
+        #else
+        onTapGesture(perform: action)
+        #endif
+    }
+}
+
 // MARK: - Layout orientation
 
 private struct IsLandscapeLayoutKey: EnvironmentKey {

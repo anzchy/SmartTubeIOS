@@ -99,8 +99,9 @@ struct RelatedVideosView: View {
         ScrollView {
             LazyVStack(spacing: 8) {
                 ForEach(videos) { video in
-                    VideoCardView(video: video, compact: true, onSelect: { onSelect(video) })
+                    VideoCardView(video: video, compact: true, onSelect: iosCardSelect { onSelect(video) })
                         .padding(.horizontal)
+                        .cardRowTap { onSelect(video) }
                 }
             }
         }

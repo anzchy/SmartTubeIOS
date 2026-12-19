@@ -97,13 +97,9 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
     /// only `.image` elements — each card has exactly one thumbnail image that
     /// receives the card's identifier, giving us one entry per card.
     /// Identifiers of controls inside a card; everything else prefixed `video.card.` is a card container.
-    private static let cardPartIdentifiers = ["video.card.title", "video.card.channelName", "video.card.moreButton"]
-
     /// One element per video card (#4: the card is an accessibility container named `video.card.<id>`).
     private func cardContainers() -> XCUIElementQuery {
-        let predicate = NSPredicate(
-            format: "identifier BEGINSWITH 'video.card.' AND NOT (identifier IN %@)", Self.cardPartIdentifiers)
-        return app.descendants(matching: .any).matching(predicate)
+        UITestHelpers.videoCardContainers(in: app)
     }
 
     private func visibleCardIdentifiers() -> [String] {
@@ -408,7 +404,7 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
 
         // One container per card (#4). Its play button is labelled with the video title, so a blank
-        // cell (from ForEach duplicate-ID rendering) shows up as a card with no labelled control.
+        // cell (from ForEach duplicate-ID rendering) shows up as a card without a titled play button.
         let cards = cardContainers()
         let count = cards.count
         XCTAssertGreaterThan(count, 0, "Expected at least one card")
@@ -416,10 +412,11 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         var blankCardIds = [String]()
         for i in 0..<count {
             let card = cards.element(boundBy: i)
-            let labelled = NSPredicate(format: "label != ''")
-            let hasNonEmptyText =
-                card.buttons.matching(labelled).count > 0 || card.staticTexts.matching(labelled).count > 0
-            if !hasNonEmptyText { blankCardIds.append(card.identifier) }
+            // The card's own play button must carry the title; More/channel labels don't count.
+            let title = UITestHelpers.videoCardTitle(in: card)
+            if !title.exists || title.label.trimmingCharacters(in: .whitespaces).isEmpty {
+                blankCardIds.append(card.identifier)
+            }
         }
 
         XCTAssertTrue(

@@ -114,27 +114,27 @@ public struct PlaylistView: View {
                         .accessibilityIdentifier("video.card.\(video.id)")
                         .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                         #else
-                        VideoCardView(
-                            video: video, compact: true, currentPlaylistId: playlistId,
-                            onSelect: {
-                                #if os(iOS)
-                                Task { @MainActor in
-                                    let captured = displayVideos
-                                    await CurrentQueueStore.shared.replaceAll(with: captured)
-                                    let startIdx =
-                                        video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
-                                    let toPlay = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
-                                    playerRouter.open(video: toPlay, api: api)
-                                }
-                                #else
-                                selectedVideo = video
-                                #endif
-
+                        let select: () -> Void = {
+                            #if os(iOS)
+                            Task { @MainActor in
+                                let captured = displayVideos
+                                await CurrentQueueStore.shared.replaceAll(with: captured)
+                                let startIdx =
+                                    video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                let toPlay = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
+                                playerRouter.open(video: toPlay, api: api)
                             }
+                            #else
+                            selectedVideo = video
+                            #endif
+                        }
+                        VideoCardView(
+                            video: video, compact: true, currentPlaylistId: playlistId, onSelect: iosCardSelect(select)
                         )
                         .padding(.horizontal)
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("video.card.\(video.id)")
+                        .cardRowTap(select)
                         .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                         #endif
                         Divider().padding(.horizontal)

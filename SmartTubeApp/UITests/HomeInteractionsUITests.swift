@@ -281,6 +281,30 @@ final class HomeInteractionsUITests: XCTestCase {
             "`···` must not open the player")
     }
 
+    func testChannelNameOpensChannelWithoutPlaying() throws {
+        search(for: "swift programming")
+        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
+            XCTFail("No video cards in search results — network may be unavailable")
+            return
+        }
+        let channel = app.buttons["video.card.channelName"].firstMatch
+        XCTAssertTrue(channel.waitForExistence(timeout: 5), "Each video card must show a channel control")
+        // The class shares one launch: pop the channel page so later tests start on the search screen.
+        addTeardownBlock { [app] in
+            guard app.descendants(matching: .any)["channel.view"].firstMatch.exists else { return }
+            let back = app.navigationBars.buttons.firstMatch
+            if back.waitForExistence(timeout: 3) { back.tap() }
+            _ = app.textFields["search.bar"].waitForExistence(timeout: 5)
+        }
+        channel.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["channel.view"].firstMatch.waitForExistence(timeout: 10),
+            "The channel control must open the channel")
+        XCTAssertFalse(
+            app.staticTexts["player.titleLabel"].firstMatch.exists,
+            "The channel control must not open the player")
+    }
+
     func testSubmittedQueryAppearsInHistory() throws {
         search(for: "history test query")
 
