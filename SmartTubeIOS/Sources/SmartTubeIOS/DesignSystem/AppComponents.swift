@@ -41,17 +41,21 @@ struct PrimaryPillButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
+            let pressed = configuration.isPressed && isEnabled
             configuration.label
                 .font(.callout.weight(.semibold))
+                .multilineTextAlignment(.center)
                 .foregroundStyle(AppColor.ctaText)
                 .padding(.horizontal, AppMetrics.pillHorizontalPadding)
+                // Keeps an inset when Dynamic Type or a long localization wraps the label.
+                .padding(.vertical, AppMetrics.Spacing.small)
                 .frame(minHeight: AppMetrics.minTouchTarget)
                 .background(Capsule().fill(AppColor.ctaFill))
                 .contentShape(Capsule())
-                .opacity(
-                    isEnabled ? (configuration.isPressed ? AppMetrics.Press.opacity : 1) : AppMetrics.disabledOpacity
-                )
-                .animation(.easeOut(duration: AppMetrics.Press.duration), value: configuration.isPressed)
+                // Dim fill and label as one layer so disabled text keeps its contrast against the fill.
+                .compositingGroup()
+                .opacity(isEnabled ? (pressed ? AppMetrics.Press.opacity : 1) : AppMetrics.disabledOpacity)
+                .animation(.easeOut(duration: AppMetrics.Press.duration), value: pressed)
         }
     }
 }

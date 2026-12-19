@@ -60,15 +60,15 @@ extension EnvironmentValues {
 // MARK: - Accent color
 
 extension AppSettings.AccentColorChoice {
-    /// `.system` is the design-system accent (`AppColor.accent`) so `Default` and `Blue` differ.
-    /// tvOS keeps the system default (`nil`): its focus styling is deliberately untouched.
+    /// `.system` is the design-system accent (`AppColor.accent`) on iOS so `Default` and `Blue` differ.
+    /// tvOS and macOS keep the system default (`nil`): the UI polish epic (#15) is iOS-only.
     public var color: Color? {
         switch self {
         case .system:
-            #if os(tvOS)
-            return nil
-            #else
+            #if os(iOS)
             return AppColor.accent
+            #else
+            return nil
             #endif
         case .red: return .red
         case .orange: return .orange
