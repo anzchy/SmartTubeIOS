@@ -83,7 +83,7 @@ test-ui-one id: _spm
 # Run UI tests (class or method) WITHOUT rebuilding; run `just build-for-testing` first.
 # e.g. `just test-ui-only SmartTubeUITests/HomeFeedAndSettingsUITests`
 test-ui-only id:
-    xcodebuild test-without-building -workspace {{workspace}} -scheme SmartTube -destination "platform=iOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} -parallel-testing-enabled YES -maximum-parallel-testing-workers {{workers}} 2>&1 | grep -E "Test Case|TEST EXECUTE SUCCEEDED|TEST EXECUTE FAILED|error:" | tail -40
+    xcodebuild test-without-building -workspace {{workspace}} -scheme SmartTube -destination "platform=iOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} -parallel-testing-enabled YES -maximum-parallel-testing-workers {{workers}} 2>&1 | grep -iE "Test Case|TEST EXECUTE SUCCEEDED|TEST EXECUTE FAILED|error:" | tail -40
 
 ci: secrets-check doc-links format-check lint test-unit
     @echo "CI gate passed"
