@@ -16,7 +16,7 @@ Line numbers below are from commit `5a0d5b1` of branch `worktree-ui-journey` and
 
 Goal: in dark mode, make it obvious what to tap to open a video; fix the button/layout problems found in the journey review; adopt a small design system derived from the official YouTube palette.
 
-Evidence: [review](docs/design/ui-review/README.md), [design style](docs/design/smarttube-ios-design-style.md), [official app reference](docs/design/youtube-ios-reference.md) (dark values sampled from the official app), [redrawn journey](docs/design/prototypes/journey-b.html).
+Evidence: [review](ui-review/README.md), [design style](smarttube-ios-design-style.md), [official app reference](youtube-ios-reference.md) (dark values sampled from the official app), [redrawn journey](prototypes/journey-b.html).
 
 Child issues (order = suggested delivery order):
 - [ ] #A1 Design-system foundation (colors, metrics, button styles)
