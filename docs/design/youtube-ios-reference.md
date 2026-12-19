@@ -41,6 +41,34 @@ on one account on this day".
 ### Channel page
 - Rounded banner, circular avatar, name + verified badge, `@handle`, subscriber and video counts, bio collapsed to two lines with "more", link row, **full-width black pill Subscribe**, underlined text tabs (Home / Videos / SHORTS / Playlists), full-bleed videos below.
 
+## Dark mode (second capture, 2026-12-18 ~15:42–15:45, ~47 frames)
+
+Colours below were **sampled from the screenshots** (sRGB pixel values at flat areas), not guessed.
+
+| Surface | Sampled |
+|---|---|
+| Page canvas (You, Library, Settings, watch page below the player) | `#0F0F0F` |
+| Bottom tab bar | `#0F0F0F` (with a hairline top edge) |
+| Dismissible promo card, unselected chip | `#272727` |
+| Bottom sheet (video `⋯` menu, player settings) | `#212121` |
+| Selected chip fill | `#F1F1F1` (black text) |
+| "View channel" / Subscribe pills | near-white `#F1F1F1`–`#F2F2F2` with black text |
+| Hairline between sections | about `#3A3A3A` |
+| Comment-preview card | about `#1A1A1A` (a faint lift over the canvas; one sample, treat as approximate) |
+| Pure black | only the player area and the full-screen player |
+
+This matches our proposed tokens (`#0F0F0F` canvas, `#212121` elevated, `#272727` card/chip, `#F1F1F1` inverted CTA/chip) and the
+reviewers' palette. It is also direct evidence that the official dark theme is **not** pure black.
+
+Other dark-mode observations:
+- Thumbnails are real artwork with **no border**; separation comes from the canvas being `#0F0F0F` and from the artwork itself. Placeholders (not seen loaded here) are `#272727`-like gray.
+- **Watch progress:** a red bar sits along the bottom edge of the History thumbnails.
+- **Subscriptions tab icon** shows a small red dot when there is new content.
+- **Video `⋯` menu** (bottom sheet `#212121`, drag-handle-less): header with the video thumbnail, duration and title; rows with a leading icon: add to queue (with a premium badge), save to Watch later, save to playlist, download, share, not interested, don't recommend this channel, report; divider; **Cancel** row.
+- **Library list rows:** thumbnail on the left with a stacked-card edge and a playlist glyph badge, title + "private · playlist · updated N days ago", horizontal `···`.
+- **Library chips** in dark: unselected `#272727` with a faint outline; selected = `#F1F1F1` fill, black text.
+- **Settings is flat, not grouped cards:** full-screen with a close ✕ and large title; bold section headings ("Account", "Video and audio preferences"); each row = leading outline icon + label; sections separated by a hairline; no elevated card containers. Detail pages (e.g. General) are label rows with the value on the right or a switch on the right, with a one-line secondary description under the label (e.g. "Off"). Switch off-state = gray track with a light-gray thumb.
+
 ## What this changes in our design
 
 | Item | Before (our docs/prototypes) | Evidence from the official app | Action |
@@ -54,8 +82,9 @@ on one account on this day".
 | Watch progress | Only mentioned for brand red | Red bar directly under the thumbnail in History | Use it on cards for partially watched videos. |
 | Sheets | Native sheets | Icon + label + value rows, explicit Cancel row | Adopt for player settings and card `⋯` menus. |
 | Watch page | Placeholder | Full structure listed above | Redraw S18 with this order (title → meta → action row → comments card → recommended). |
+| Settings layout | Grouped inset cards (B/A prototypes, iOS style) | Official Settings is a flat icon list with bold section headings, no card containers | Decision for you: keep native iOS grouped `Form` (consistent with iOS) or go flat like YouTube. Native is cheaper and safer; the flat look is only a style choice. |
+| Dark canvas / chip / sheet colours | `#0F0F0F` / `#272727` / `#212121` | Sampled values are identical | Verified; keep. |
 
 ## Still unknown (needs more capture)
-- Dark mode of all of the above (the main polish target).
-- Search (suggestions, results, filter), Shorts, Create sheet, notifications.
+- Search (suggestions, results, filter), Shorts, Create sheet, notifications. The second capture did not reach them.
 - Whether chips and cards differ on iPad or in landscape.

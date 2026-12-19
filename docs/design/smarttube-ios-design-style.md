@@ -61,6 +61,13 @@ Known limits (do not hide these):
 
 Hybrid. **Neutral inverted** for primary CTAs and selected chips; **blue** for links, toggles, selection; **red** only for media state. The user's Accent Color setting keeps overriding `.tint`; CTAs and chips do not follow it so contrast stays guaranteed. `AccentColorChoice.system` maps to `accent`, which also fixes `Default` and `Blue` looking identical.
 
+### Verification against the official app
+
+The dark values `canvas #0F0F0F`, `surfaceElevated #212121` (sheets), `surfaceContainer #272727` (cards, chips) and the inverted `#F1F1F1`
+selected chip/CTA were **sampled from screenshots of the official YouTube iOS app** (dark mode, 2026-12-18); see
+[youtube-ios-reference.md](youtube-ios-reference.md). Light values and text greys come from the reviewers' sources and
+were not sampled by us.
+
 ## 3. Typography
 
 System font (SF) with Dynamic Type; no custom fonts.
