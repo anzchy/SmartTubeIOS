@@ -54,7 +54,7 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         let playerBack = app.buttons["player.backButton"].firstMatch
         if playerBack.waitForExistence(timeout: 2), playerBack.isHittable {
             playerBack.tap()
-            Thread.sleep(forTimeInterval: 1.0)
+            waitUntilGone(playerBack)
         }
         // Close mini-player if present.
         let miniClose = app.buttons["miniPlayer.closeButton"].firstMatch
@@ -69,12 +69,19 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             let navBack = app.navigationBars.buttons.firstMatch
             if navBack.waitForExistence(timeout: 2), navBack.isHittable {
                 navBack.tap()
-                Thread.sleep(forTimeInterval: 0.5)
+                let hittable = NSPredicate(format: "exists == true AND hittable == true")
+                _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: hittable, object: homeTab)], timeout: 5)
             }
         }
     }
 
     // MARK: - Helpers
+
+    /// Waits (bounded) until `element` no longer exists; replaces fixed sleeps.
+    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 5) {
+        let gone = NSPredicate(format: "exists == false")
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: element)], timeout: timeout)
+    }
 
     private var app: XCUIApplication { Self.sharedApp }
 
@@ -206,22 +213,69 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             "settings.resetAllButton should be visible in the About section")
     }
 
+    /// #3: Reset asks first. Cancel keeps a changed setting; confirming restores its default.
     func testResetAllSettingsShowsConfirmation() {
         openSettings()
         let form = app.collectionViews.firstMatch
+        let hideShorts = form.switches["settings.hideShortsToggle"]
         let resetButton = form.buttons["settings.resetAllButton"]
+        // The popover exposes the action twice in the accessibility tree.
+        let confirm = app.buttons["settings.resetAllConfirmButton"].firstMatch
+
+        // Seed a non-default value (Hide Shorts defaults to off). The shared app may have left the
+        // form scrolled past the toggle, so look upward first.
+        scrollUpUntilVisible(hideShorts, in: form)
+        UITestHelpers.scrollUntilVisible(hideShorts, in: form)
+        XCTAssertTrue(hideShorts.waitForExistence(timeout: 5), "settings.hideShortsToggle not found")
+        if hideShorts.value as? String == "0" {
+            hideShorts.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(hideShorts.value as? String, "1", "Hide Shorts should be on before the reset")
+
+        // Cancel keeps the setting.
         UITestHelpers.scrollUntilVisible(resetButton, in: form)
-        guard resetButton.waitForExistence(timeout: 5) else {
-            XCTFail("settings.resetAllButton not found")
-            return
-        }
+        XCTAssertTrue(resetButton.waitForExistence(timeout: 5), "settings.resetAllButton not found")
         resetButton.tap()
-        if app.alerts.firstMatch.waitForExistence(timeout: 2) {
-            app.alerts.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(
+            confirm.waitForExistence(timeout: 5),
+            "Reset All Settings must ask for confirmation before resetting")
+        // iOS 26 presents the dialog as a popover dismissed by tapping outside it; older systems show a
+        // Cancel row. The navigation bar is always outside the popover.
+        let cancel = app.buttons["settings.resetAllCancelButton"].firstMatch
+        if cancel.exists && cancel.isHittable {
+            cancel.tap()
+        } else {
+            app.navigationBars["Settings"].tap()
         }
-        XCTAssertEqual(
-            app.state, .runningForeground,
-            "App should still be running after Reset All Settings")
+        waitUntilGone(confirm)
+        XCTAssertFalse(confirm.exists, "Cancel must dismiss the confirmation")
+        scrollUpUntilVisible(hideShorts, in: form)
+        XCTAssertEqual(hideShorts.value as? String, "1", "Cancel must leave settings unchanged")
+
+        // Confirming resets the setting to its default.
+        UITestHelpers.scrollUntilVisible(resetButton, in: form)
+        resetButton.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Confirmation must reappear")
+        confirm.tap()
+        waitUntilGone(confirm)
+        scrollUpUntilVisible(hideShorts, in: form)
+        XCTAssertEqual(hideShorts.value as? String, "0", "Confirmed reset must restore Hide Shorts to off")
+    }
+
+    private func scrollUpUntilVisible(_ element: XCUIElement, in scrollView: XCUIElement, maxSwipes: Int = 8) {
+        var attempts = 0
+        while (!element.exists || !element.isHittable) && attempts < maxSwipes {
+            scrollView.swipeDown()
+            attempts += 1
+        }
+    }
+
+    /// #3: Settings shows a navigation bar on iOS so the form cannot scroll under the status bar.
+    func testSettingsShowsNavigationBarTitle() {
+        openSettings()
+        XCTAssertTrue(
+            app.navigationBars["Settings"].waitForExistence(timeout: 5),
+            "Settings must show its navigation bar with the 'Settings' title on iOS")
     }
 
     func testAudioOnlyToggleAbsentFromSettings() {

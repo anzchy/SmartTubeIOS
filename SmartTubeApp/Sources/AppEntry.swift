@@ -60,7 +60,16 @@ struct AppEntry: App {
         // methods know to skip Crashlytics.crashlytics() instead of hitting the fatal
         // "default app not configured" error.
         let settingsStore = SettingsStore()
-        CrashlyticsLogger.isEnabled = !settingsStore.settings.disableAnalytics
+        // Debug only: a missing or placeholder GoogleService-Info.plist (the committed `.example`,
+        // used by fresh checkouts and worktrees) makes `FirebaseApp.configure()` raise and abort
+        // launch, so development and UI-test builds run without Crashlytics instead. Release builds
+        // keep failing loudly so a misconfigured archive is caught before it ships.
+        #if DEBUG
+        let hasFirebaseConfig = FirebaseOptions.defaultOptions().map { !$0.googleAppID.contains("YOUR_") } ?? false
+        #else
+        let hasFirebaseConfig = true
+        #endif
+        CrashlyticsLogger.isEnabled = !settingsStore.settings.disableAnalytics && hasFirebaseConfig
         if CrashlyticsLogger.isEnabled {
             FirebaseApp.configure()
         }

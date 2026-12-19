@@ -22,6 +22,8 @@ public struct SettingsView: View {
     /// seen the tab switch away and back.
     @State private var isUnlocked = false
     @State private var parentalControlsSheetMode: ParentalControlsMode?
+    @State private var confirmClearLocalHistory = false
+    @State private var confirmResetAll = false
 
     public init() {}
 
@@ -55,11 +57,15 @@ public struct SettingsView: View {
         #if os(macOS)
         .formStyle(.grouped)
         #endif
-        // Hide the blank navigation bar on iOS and tvOS — a visible nav bar on tvOS
-        // conflicts with the TabView tab bar scroll-hide animation (issue #102 / gh-34).
+        // Hide the navigation bar on tvOS only — a visible nav bar there conflicts with the
+        // TabView tab bar scroll-hide animation (issue #102 / gh-34). On iOS a hidden bar let
+        // the form scroll under the status bar (#3), so iOS shows a large title instead.
         // .navigationBar placement is unavailable on macOS.
-        #if !os(macOS)
+        #if os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
+        #elseif os(iOS)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
         #endif
         #if os(tvOS)
         .sheet(isPresented: $showGithubQR) {
@@ -237,12 +243,31 @@ public struct SettingsView: View {
             }
             if !LocalWatchHistoryStore.shared.entries.isEmpty {
                 Button("Clear Watch History on This Device", role: .destructive) {
-                    LocalWatchHistoryStore.shared.clear()
+                    requestClearLocalHistory()
                 }
                 .accessibilityIdentifier("settings.clearLocalHistoryButton")
+                .confirmationDialog(
+                    "Clear Watch History on This Device?",
+                    isPresented: $confirmClearLocalHistory,
+                    titleVisibility: .visible
+                ) {
+                    Button("Clear History", role: .destructive) { LocalWatchHistoryStore.shared.clear() }
+                        .accessibilityIdentifier("settings.clearLocalHistoryConfirmButton")
+                    Button("Cancel", role: .cancel) {}
+                        .accessibilityIdentifier("settings.clearLocalHistoryCancelButton")
+                } message: {
+                    Text(
+                        "Removes the videos listed in this device's watch history. Your YouTube account history and saved playback positions are kept."
+                    )
+                }
             }
             Toggle("Sync to iCloud", isOn: $store.settings.iCloudSyncEnabled)
                 .accessibilityIdentifier("settings.iCloudSyncToggle")
+                // The clear row (and its dialog) disappears when history empties, e.g. via iCloud
+                // sync; drop a pending confirmation so it cannot reappear later unprompted.
+                .onChange(of: LocalWatchHistoryStore.shared.entries.isEmpty) { _, isEmpty in
+                    if isEmpty { confirmClearLocalHistory = false }
+                }
         } header: {
             Text("General")
         } footer: {
@@ -309,6 +334,12 @@ public struct SettingsView: View {
             }
             .disabled(store.settings.compactThumbnails)
             .accessibilityIdentifier("settings.gridColumnsLandscapePicker")
+            if store.settings.compactThumbnails {
+                // Disabled rows show why (#3).
+                Text("Column counts don't apply to Compact thumbnails.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             #endif
             Toggle("Hide Shorts", isOn: $store.settings.hideShorts)
                 .accessibilityIdentifier("settings.hideShortsToggle")
@@ -465,19 +496,77 @@ public struct SettingsView: View {
                     Label("Report Sent", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 } else {
-                    Label("Send Diagnostic Report", systemImage: "ladybug")
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Send Diagnostic Report")
+                            #if !os(tvOS)
+                            if let reason = diagnosticReportUnavailableReason {
+                                // Disabled rows show why (#3).
+                                Text(reason)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            #endif
+                        }
+                    } icon: {
+                        Image(systemName: "ladybug")
+                    }
                 }
             }
-            .disabled(reportSent || store.settings.disableAnalytics)
+            .disabled(reportSent || diagnosticReportUnavailableReason != nil)
             .accessibilityIdentifier("settings.sendDiagnosticReportButton")
-            Button("Reset All Settings", role: .destructive) { store.reset() }
+            Button("Reset All Settings", role: .destructive) { requestResetAll() }
                 .accessibilityIdentifier("settings.resetAllButton")
+                .confirmationDialog(
+                    "Reset All Settings?",
+                    isPresented: $confirmResetAll,
+                    titleVisibility: .visible
+                ) {
+                    Button("Reset Settings", role: .destructive) { store.reset() }
+                        .accessibilityIdentifier("settings.resetAllConfirmButton")
+                    Button("Cancel", role: .cancel) {}
+                        .accessibilityIdentifier("settings.resetAllCancelButton")
+                } message: {
+                    Text(
+                        "Restores every setting to its default, including watch-history recording and analytics and crash reporting. Your parental-controls PIN, sign-in, watch history and subscriptions are kept."
+                    )
+                }
         } header: {
             Text("About")
         }
     }
 
     // MARK: - Helpers
+
+    /// #3: iOS confirms destructive actions; tvOS and macOS keep their one-tap behaviour (the epic is iOS-only).
+    private func requestClearLocalHistory() {
+        #if os(iOS)
+        confirmClearLocalHistory = true
+        #else
+        LocalWatchHistoryStore.shared.clear()
+        #endif
+    }
+
+    private func requestResetAll() {
+        #if os(iOS)
+        confirmResetAll = true
+        #else
+        store.reset()
+        #endif
+    }
+
+    /// Why "Send Diagnostic Report" is disabled, or `nil` when a report can be sent.
+    /// Crashlytics is configured once at launch, so turning analytics back on needs a restart.
+    private var diagnosticReportUnavailableReason: String? {
+        if store.settings.disableAnalytics {
+            return String(localized: "Unavailable while analytics and crash reporting are disabled.", bundle: .module)
+        }
+        if !CrashlyticsLogger.isEnabled {
+            return String(
+                localized: "Crash reporting is not active in this session. Restart SmartTube.", bundle: .module)
+        }
+        return nil
+    }
 
     private var appVersion: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
