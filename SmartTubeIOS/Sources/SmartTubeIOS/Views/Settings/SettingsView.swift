@@ -243,7 +243,7 @@ public struct SettingsView: View {
             }
             if !LocalWatchHistoryStore.shared.entries.isEmpty {
                 Button("Clear Watch History on This Device", role: .destructive) {
-                    confirmClearLocalHistory = true
+                    requestClearLocalHistory()
                 }
                 .accessibilityIdentifier("settings.clearLocalHistoryButton")
                 .confirmationDialog(
@@ -328,6 +328,12 @@ public struct SettingsView: View {
             }
             .disabled(store.settings.compactThumbnails)
             .accessibilityIdentifier("settings.gridColumnsLandscapePicker")
+            if store.settings.compactThumbnails {
+                // Disabled rows show why (#3).
+                Text("Column counts don't apply to Compact thumbnails.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             #endif
             Toggle("Hide Shorts", isOn: $store.settings.hideShorts)
                 .accessibilityIdentifier("settings.hideShortsToggle")
@@ -487,21 +493,23 @@ public struct SettingsView: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Send Diagnostic Report")
-                            if store.settings.disableAnalytics {
+                            #if !os(tvOS)
+                            if let reason = diagnosticReportUnavailableReason {
                                 // Disabled rows show why (#3).
-                                Text("Unavailable while analytics and crash reporting are disabled.")
+                                Text(reason)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                            #endif
                         }
                     } icon: {
                         Image(systemName: "ladybug")
                     }
                 }
             }
-            .disabled(reportSent || store.settings.disableAnalytics)
+            .disabled(reportSent || diagnosticReportUnavailableReason != nil)
             .accessibilityIdentifier("settings.sendDiagnosticReportButton")
-            Button("Reset All Settings", role: .destructive) { confirmResetAll = true }
+            Button("Reset All Settings", role: .destructive) { requestResetAll() }
                 .accessibilityIdentifier("settings.resetAllButton")
                 .confirmationDialog(
                     "Reset All Settings?",
@@ -523,6 +531,36 @@ public struct SettingsView: View {
     }
 
     // MARK: - Helpers
+
+    /// #3: iOS confirms destructive actions; tvOS and macOS keep their one-tap behaviour (the epic is iOS-only).
+    private func requestClearLocalHistory() {
+        #if os(iOS)
+        confirmClearLocalHistory = true
+        #else
+        LocalWatchHistoryStore.shared.clear()
+        #endif
+    }
+
+    private func requestResetAll() {
+        #if os(iOS)
+        confirmResetAll = true
+        #else
+        store.reset()
+        #endif
+    }
+
+    /// Why "Send Diagnostic Report" is disabled, or `nil` when a report can be sent.
+    /// Crashlytics is configured once at launch, so turning analytics back on needs a restart.
+    private var diagnosticReportUnavailableReason: String? {
+        if store.settings.disableAnalytics {
+            return String(localized: "Unavailable while analytics and crash reporting are disabled.", bundle: .module)
+        }
+        if !CrashlyticsLogger.isEnabled {
+            return String(
+                localized: "Crash reporting is not active in this session. Restart SmartTube.", bundle: .module)
+        }
+        return nil
+    }
 
     private var appVersion: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
