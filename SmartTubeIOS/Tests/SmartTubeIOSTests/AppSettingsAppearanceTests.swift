@@ -14,8 +14,28 @@ struct AppSettingsAppearanceTests {
     func missingKeysUseDefaults() throws {
         let settings = try decode("{}")
         #expect(settings.accentColor == .system)
-        #expect(settings.gridColumnsPortrait == 2)
+        // #4: portrait columns stay unset so the UI can pick a per-device default.
+        #expect(settings.gridColumnsPortrait == nil)
         #expect(settings.gridColumnsLandscape == 3)
+    }
+
+    @Test("Unset portrait columns use the device default; saved values win (#4)")
+    func portraitColumnsDefault() throws {
+        let unset = try decode("{}")
+        #expect(unset.gridColumnsPortrait(phone: true) == 1)
+        #expect(unset.gridColumnsPortrait(phone: false) == 2)
+
+        let saved = try decode(#"{"gridColumnsPortrait": 2}"#)
+        #expect(saved.gridColumnsPortrait(phone: true) == 2)
+        #expect(saved.gridColumnsPortrait(phone: false) == 2)
+    }
+
+    @Test("Unset portrait columns are not written back (#4)")
+    func portraitColumnsUnsetRoundTrip() throws {
+        let data = try JSONEncoder().encode(AppSettings())
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(!json.contains("gridColumnsPortrait"))
+        #expect(try JSONDecoder().decode(AppSettings.self, from: data).gridColumnsPortrait == nil)
     }
 
     @Test("Accent color round-trips", arguments: AppSettings.AccentColorChoice.allCases)

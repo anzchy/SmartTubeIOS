@@ -337,7 +337,7 @@ final class RecommendedChipUITests: XCTestCase {
         for i in 0..<checkCount {
             let card = cards3.element(boundBy: i)
             guard card.exists else { continue }
-            let titleLabel = card.staticTexts.matching(identifier: "video.card.title").firstMatch
+            let titleLabel = card.descendants(matching: .any).matching(identifier: "video.card.title").firstMatch
             if titleLabel.exists && titleLabel.label.trimmingCharacters(in: .whitespaces).isEmpty {
                 emptyTitleCards.append(card.identifier)
             }

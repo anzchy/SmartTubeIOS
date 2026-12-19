@@ -223,12 +223,11 @@ struct VideoGridSection: View {
                         }
                     #else
 
-                    VideoCardView(video: video, compact: true)
+                    VideoCardView(video: video, compact: true, onSelect: { onSelect(video) })
                         .padding(.horizontal)
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("video.card.\(video.id)")
                         .accessibilityValue(video.isShort ? "short" : "")
-                        .onTapGesture { onSelect(video) }
                         .onAppear {
                             if video.id == videos.last?.id { loadMore?() }
                         }
@@ -277,10 +276,9 @@ struct VideoGridSection: View {
                 columns: videoGridColumns(store.settings, landscape: isLandscapeLayout), spacing: videoGridRowSpacing
             ) {
                 ForEach(videos) { video in
-                    VideoCardView(video: video, compact: false)
+                    VideoCardView(video: video, compact: false, onSelect: { onSelect(video) })
                         .accessibilityIdentifier("video.card.\(video.id)")
                         .accessibilityValue(video.isShort ? "short" : "")
-                        .onTapGesture { onSelect(video) }
                         .onAppear {
                             if video.id == videos.last?.id { loadMore?() }
                         }
@@ -291,6 +289,8 @@ struct VideoGridSection: View {
             // grid's identity on that too — a column change without an identity reset is the
             // wrong-video-tapped-after-rotation bug (#82).
             .id("\(orientationToken)-\(isLandscapeLayout)")
+            // Multi-column grids lift cards onto an elevated surface (#4).
+            .environment(\.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1)
             .padding(.horizontal)
             .padding(.vertical, 8)
             #if canImport(UIKit)
@@ -319,10 +319,9 @@ struct VideoRowSection: View {
                         .frame(width: 360)
                         .accessibilityIdentifier("video.card.\(video.id)")
                     #else
-                    VideoCardView(video: video, compact: false)
+                    VideoCardView(video: video, compact: false, onSelect: { onSelect(video) })
                         .frame(width: 220)
                         .accessibilityIdentifier("video.card.\(video.id)")
-                        .onTapGesture { onSelect(video) }
                     #endif
                 }
             }

@@ -263,6 +263,24 @@ final class HomeInteractionsUITests: XCTestCase {
             "player.titleLabel should appear after tapping a search result")
     }
 
+    /// #4: `···` is its own control — it opens the video actions and does not start playback.
+    func testMoreButtonOpensActionsWithoutPlaying() throws {
+        search(for: "swift programming")
+        guard UITestHelpers.waitForVideoCards(in: app, timeout: 20) != nil else {
+            XCTFail("No video cards in search results — network may be unavailable")
+            return
+        }
+        let more = app.buttons["video.card.moreButton"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "Each video card must show a `···` control")
+        more.tap()
+        XCTAssertTrue(
+            app.buttons["Add to Queue"].firstMatch.waitForExistence(timeout: 5),
+            "`···` must open the video actions")
+        XCTAssertFalse(
+            app.staticTexts["player.titleLabel"].firstMatch.exists,
+            "`···` must not open the player")
+    }
+
     func testSubmittedQueryAppearsInHistory() throws {
         search(for: "history test query")
 

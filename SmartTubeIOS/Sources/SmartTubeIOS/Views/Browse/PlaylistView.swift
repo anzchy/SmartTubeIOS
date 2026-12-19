@@ -114,11 +114,9 @@ public struct PlaylistView: View {
                         .accessibilityIdentifier("video.card.\(video.id)")
                         .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                         #else
-                        VideoCardView(video: video, compact: true, currentPlaylistId: playlistId)
-                            .padding(.horizontal)
-                            .padding(.vertical, 6)
-                            .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
+                        VideoCardView(
+                            video: video, compact: true, currentPlaylistId: playlistId,
+                            onSelect: {
                                 #if os(iOS)
                                 Task { @MainActor in
                                     let captured = displayVideos
@@ -131,8 +129,13 @@ public struct PlaylistView: View {
                                 #else
                                 selectedVideo = video
                                 #endif
+
                             }
-                            .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
+                        )
+                        .padding(.horizontal)
+                        .padding(.vertical, 6)
+                        .accessibilityIdentifier("video.card.\(video.id)")
+                        .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                         #endif
                         Divider().padding(.horizontal)
                     }
@@ -186,9 +189,9 @@ public struct PlaylistView: View {
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(displayVideos) { video in
-                        VideoCardView(video: video, compact: false, currentPlaylistId: playlistId)
-                            .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
+                        VideoCardView(
+                            video: video, compact: false, currentPlaylistId: playlistId,
+                            onSelect: {
                                 #if os(iOS)
                                 Task { @MainActor in
                                     let captured = displayVideos
@@ -207,11 +210,18 @@ public struct PlaylistView: View {
                                     selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                 }
                                 #endif
+
                             }
-                            .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
+                        )
+                        .accessibilityIdentifier("video.card.\(video.id)")
+                        .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                     }
                 }
                 .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Multi-column grids lift cards onto an elevated surface (#4).
+                .environment(
+                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1
+                )
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 #endif

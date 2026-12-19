@@ -308,7 +308,7 @@ final class WKHLSReplayRegressionUITests: XCTestCase {
         let titleEl = card.staticTexts["video.card.title"].firstMatch
         if titleEl.exists { return titleEl.label }
         // SwiftUI propagates identifiers to leaf nodes; look in siblings.
-        let allTitles = app.staticTexts.matching(identifier: "video.card.title")
+        let allTitles = app.descendants(matching: .any).matching(identifier: "video.card.title")
         return allTitles.count > 0 ? allTitles.firstMatch.label : nil
     }
 }
