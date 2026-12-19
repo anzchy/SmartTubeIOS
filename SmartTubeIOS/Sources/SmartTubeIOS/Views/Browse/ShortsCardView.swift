@@ -48,8 +48,8 @@ struct ShortsCardView: View {
             supportsDownloads: VideoActionsModifier<EmptyView>.downloadsEnabled)
     }
 
-    /// Playlist containers get no `···` (#4).
-    private var showsActions: Bool { !isPlaylistContainer }
+    /// `···` shows only when the tile has actions (none on playlist containers), like long press (#8).
+    private var showsActions: Bool { !VideoActionPolicy.actions(for: actionContext).isEmpty }
     #endif
 
     /// #4: on iOS the card is a real button with pressed feedback; tvOS keeps its tap gesture.

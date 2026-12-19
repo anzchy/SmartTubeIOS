@@ -432,6 +432,30 @@ struct HomeViewModelTests {
         #expect(vm.shortsVideos.count == 2)
     }
 
+    @Test("Not Interested and Don't Recommend Channel also prune Home's Shorts (#8)")
+    func hidingPrunesShorts() async {
+        let mock = MockInnerTubeAPI()
+        mock.shortsResult = VideoGroup(
+            title: "Shorts",
+            videos: [
+                Video(id: "srtA_FFFFFF", title: "A", channelTitle: "Ch1", channelId: "ch1", isShort: true),
+                Video(id: "srtB_FFFFFF", title: "B", channelTitle: "Ch2", channelId: "ch2", isShort: true),
+                Video(id: "srtC_FFFFFF", title: "C", channelTitle: "Ch2", channelId: "ch2", isShort: true),
+            ], nextPageToken: nil)
+        mock.homeRowsResult = []
+        mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [])
+
+        let vm = HomeViewModel(api: mock)
+        defer { vm.cancel() }
+        vm.load()
+        await waitForTasks(until: { vm.shortsVideos.count == 3 })
+
+        vm.removeVideo(id: "srtA_FFFFFF")
+        #expect(vm.shortsVideos.map(\.id) == ["srtB_FFFFFF", "srtC_FFFFFF"])
+        vm.removeChannel(id: "ch2")
+        #expect(vm.shortsVideos.isEmpty)
+    }
+
     @Test("loadMoreShortsIfNeeded deduplicates videos from next page")
     func loadMoreShortsDeduplicates() async {
         let mock = MockInnerTubeAPI()

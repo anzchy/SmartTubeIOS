@@ -724,7 +724,10 @@ final class VideoActionSheetUITests: XCTestCase {
     override class func setUp() {
         super.setUp()
         sharedApp = XCUIApplication()
-        sharedApp.launchArguments += ["--uitesting", "--uitesting-reset-settings", "--uitesting-signed-in"]
+        // No feedback requests leave the simulator, even if it holds real credentials.
+        sharedApp.launchArguments += [
+            "--uitesting", "--uitesting-reset-settings", "--uitesting-signed-in", "--uitesting-no-feedback",
+        ]
         sharedApp.launch()
     }
 
@@ -780,7 +783,6 @@ final class VideoActionSheetUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add to Queue"].firstMatch.waitForExistence(timeout: 5), "The long-press menu opens")
     }
 
-    /// The confirmation dialog's title.
     /// Cancels the confirmation. On iPhone (iOS 26) it is a popover whose Cancel role is implied: tapping outside
     /// cancels. Older layouts show an explicit Cancel button.
     private func cancelConfirmation() {
@@ -793,6 +795,7 @@ final class VideoActionSheetUITests: XCTestCase {
         }
     }
 
+    /// The confirmation dialog's title.
     private var confirmationTitle: XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Don't recommend")).firstMatch
     }
@@ -855,11 +858,49 @@ final class VideoActionSheetUITests: XCTestCase {
         showResults(for: "swift tutorial")
         let channel = firstChannelTitle
         let before = channelCards(channel).count
+        XCTAssertGreaterThan(before, 0)
         longPressFirstCard()
         app.buttons["Don't Recommend Channel"].firstMatch.tap()
         XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5), "Long press confirms the same way")
         cancelConfirmation()
         XCTAssertTrue(confirmationTitle.waitForNonExistence(timeout: 5))
         XCTAssertEqual(channelCards(channel).count, before, "Cancelling keeps the channel's videos")
+
+        longPressFirstCard()
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5))
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"), object: channelCards(channel))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Confirming hides the channel's videos")
+    }
+
+    /// Rows that present something close the actions sheet first, then reach their destination.
+    func testSheetRowsReachTheirDestinations() {
+        showResults(for: "swift concurrency")
+
+        openSheet()
+        app.buttons["video.action.share"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5), "The sheet closes first")
+        let share = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "Share opens the system share sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+
+        openSheet()
+        app.buttons["video.action.copyToPlaylist"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5))
+        let picker = app.navigationBars["Copy to Playlist"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "Copy to Playlist opens the playlist picker")
+        picker.buttons["Cancel"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+
+        openSheet()
+        app.buttons["video.action.openChannel"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5))
+        let channel = app.descendants(matching: .any)["channel.view"].firstMatch
+        XCTAssertTrue(channel.waitForExistence(timeout: 10), "Open Channel navigates to the channel")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.textFields["search.bar"].waitForExistence(timeout: 5))
     }
 }

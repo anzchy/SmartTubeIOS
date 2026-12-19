@@ -690,8 +690,8 @@ public struct VideoCardView: View {
     private var metadataAndMoreRow: some View {
         HStack(alignment: .center, spacing: 0) {
             metadataRow
-            // Playlist containers have no video actions, so no `···` (#4).
-            if !isPlaylistContainer {
+            // `···` shows only when the card has actions (none on playlist containers), like long press (#8).
+            if !VideoActionPolicy.actions(for: actionContext).isEmpty {
                 moreButton
             }
         }

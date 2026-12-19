@@ -40,7 +40,7 @@ extension VideoAction {
         }
     }
 
-    /// Accessibility identifier of the row or menu item.
+    /// Accessibility identifier of the sheet row (menu items are found by their title).
     var identifier: String { "video.action.\(rawValue)" }
 }
 
@@ -75,6 +75,7 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
     @State private var isConfirmingChannel = false
     @State private var resultAlert: DownloadAlertItem?
     @State private var playlistPickerMode: PlaylistPickerSheet.Mode?
+    @State private var isSharing = false
 
     static var downloadsEnabled: Bool {
         #if ENABLE_DOWNLOADS
@@ -109,7 +110,9 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
                 }
             }
             .confirmationDialog(
-                Text("Don't recommend \(video.channelTitle)?", bundle: .module),
+                video.channelTitle.isEmpty
+                    ? Text("Don't recommend this channel?", bundle: .module)
+                    : Text("Don't recommend \(video.channelTitle)?", bundle: .module),
                 isPresented: $isConfirmingChannel, titleVisibility: .visible
             ) {
                 Button(role: .destructive) {
@@ -123,7 +126,9 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
                     Text("Cancel", bundle: .module)
                 }
             } message: {
-                Text("Videos from this channel will be hidden on this device.", bundle: .module)
+                Text(
+                    "Its videos are removed from this screen, and YouTube is asked to stop recommending it.",
+                    bundle: .module)
             }
             .alert(item: $resultAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -132,6 +137,13 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
                 PlaylistPickerSheet(
                     mode: mode, video: video, sourcePlaylistId: context.playlistId, api: api,
                     onFinished: handlePlaylistPickerResult)
+            }
+            .sheet(isPresented: $isSharing) {
+                if let url = video.shareURL {
+                    ActivityView(items: [url])
+                        .presentationDetents([.medium, .large])
+                        .ignoresSafeArea()
+                }
             }
     }
 
@@ -177,7 +189,8 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
     private func perform(_ action: VideoAction) {
         switch action {
         case .share:
-            break  // ShareLink presents the share sheet itself.
+            // The long-press menu uses ShareLink; the `···` sheet dismisses first and lands here.
+            isSharing = true
         case .openChannel:
             guard let channelId = video.channelId, !channelId.isEmpty else { return }
             NotificationCenter.default.post(
@@ -220,6 +233,8 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
     }
 
     private func sendFeedback(token: String?, iconType: String) {
+        // UI tests confirm feedback actions without touching a real account.
+        guard !ProcessInfo.processInfo.arguments.contains("--uitesting-no-feedback") else { return }
         let videoId = video.id
         Task {
             if let token {
@@ -378,22 +393,16 @@ struct VideoActionSheet: View {
         .accessibilityIdentifier("video.actions.header")
     }
 
-    @ViewBuilder
+    /// Every row, Share included, dismisses the sheet before its action runs.
     private func row(_ item: VideoActionItem) -> some View {
-        if item.action == .share, let url = video.shareURL {
-            ShareLink(item: url) { rowLabel(item) }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(item.action.identifier)
-        } else {
-            Button {
-                onSelect(item.action)
-            } label: {
-                rowLabel(item)
-            }
-            .buttonStyle(.plain)
-            .disabled(item.isDisabled)
-            .accessibilityIdentifier(item.action.identifier)
+        Button {
+            onSelect(item.action)
+        } label: {
+            rowLabel(item)
         }
+        .buttonStyle(.plain)
+        .disabled(item.isDisabled)
+        .accessibilityIdentifier(item.action.identifier)
     }
 
     private func rowLabel(_ item: VideoActionItem) -> some View {
@@ -406,9 +415,21 @@ struct VideoActionSheet: View {
         }
         .font(.body)
         .foregroundStyle(item.action.isDestructive ? AppColor.destructive : AppColor.textPrimary)
-        .opacity(item.isDisabled ? 0.4 : 1)
+        .opacity(item.isDisabled ? AppMetrics.disabledOpacity : 1)
         .frame(minHeight: Self.rowHeight)
         .contentShape(Rectangle())
     }
+}
+// MARK: - ActivityView
+
+/// The system share sheet, presented after the `···` sheet has dismissed.
+private struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 #endif
