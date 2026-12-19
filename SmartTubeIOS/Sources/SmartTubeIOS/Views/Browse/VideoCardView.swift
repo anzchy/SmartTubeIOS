@@ -4,6 +4,8 @@ import os
 
 private let focusLog = Logger(subsystem: "com.smarttube", category: "focus")
 private let feedLog = Logger(subsystem: "com.smarttube", category: "feed")
+/// Thumbnail load outcomes (#5): URL, fallback step and error, to diagnose covers that never load.
+private let thumbnailLog = Logger(subsystem: appSubsystem, category: "thumbnail")
 
 // MARK: - Notification names
 
@@ -879,18 +881,31 @@ public struct VideoCardView: View {
                 switch phase {
                 case .success(let img):
                     img.resizable().scaledToFill()
-                        .onAppear { loadedThumbnailURL = url }
+                        .onAppear {
+                            loadedThumbnailURL = url
+                            thumbnailLog.debug(
+                                "loaded id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public)"
+                            )
+                        }
                         .onDisappear { if loadedThumbnailURL == url { loadedThumbnailURL = nil } }
-                case .failure:
+                case .failure(let error):
                     let nextIndex = thumbnailFallbackIndex + 1
-                    if nextIndex < fallbacks.count {
-                        placeholderThumbnail
-                            .onAppear { thumbnailFallbackIndex = nextIndex }
-                    } else {
-                        placeholderThumbnail
+                    coverPlaceholder(
+                        ThumbnailState(url: url, phase: phase, hasFallback: nextIndex < fallbacks.count)
+                    )
+                    .onAppear {
+                        thumbnailLog.debug(
+                            "failed id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public) error=\(error.localizedDescription, privacy: .public)"
+                        )
+                        if nextIndex < fallbacks.count { thumbnailFallbackIndex = nextIndex }
                     }
                 default:
-                    placeholderThumbnail.overlay(ProgressView())
+                    coverPlaceholder(ThumbnailState(url: url, phase: phase))
+                        .onAppear {
+                            thumbnailLog.debug(
+                                "requested id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public)"
+                            )
+                        }
                 }
             }
             .task(id: video.id) {
@@ -923,8 +938,19 @@ public struct VideoCardView: View {
         }
     }
 
-    private var placeholderThumbnail: some View {
-        Rectangle().fill(Color.secondary.opacity(0.2))
+    /// iOS: the design-system placeholder (#5), which shows a play indicator in every state. tvOS/macOS keep
+    /// the previous grey box with a spinner while loading.
+    @ViewBuilder
+    private func coverPlaceholder(_ state: ThumbnailState) -> some View {
+        #if os(iOS)
+        ThumbnailPlaceholder(state: state)
+        #else
+        if state.showsProgress {
+            Rectangle().fill(Color.secondary.opacity(0.2)).overlay(ProgressView())
+        } else {
+            Rectangle().fill(Color.secondary.opacity(0.2))
+        }
+        #endif
     }
 
     private func watchProgressBar(_ fraction: Double) -> some View {

@@ -34,17 +34,33 @@ struct ThumbnailFillView: View {
                         .clipped()
                 case .failure:
                     let next = fallbackIndex < 0 ? 0 : fallbackIndex + 1
-                    Color.secondary.opacity(0.15)
+                    placeholder(ThumbnailState(url: activeURL, phase: phase, hasFallback: next < fallbackURLs.count))
+                        .frame(width: geo.size.width, height: geo.size.height)
                         .onAppear {
                             if next < fallbackURLs.count { fallbackIndex = next }
                         }
                 default:
-                    Color.secondary.opacity(0.15)
-                        .overlay { ProgressView().tint(.white) }
+                    placeholder(ThumbnailState(url: activeURL, phase: phase))
+                        .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
         }
         // Reset fallback chain when the primary URL changes (new video reused in cell).
         .task(id: primaryURL) { fallbackIndex = -1 }
+    }
+
+    /// iOS: the design-system placeholder (#5); its spinner is tinted so it stays visible on light covers.
+    /// tvOS keeps the previous grey fill with a white spinner while loading.
+    @ViewBuilder
+    private func placeholder(_ state: ThumbnailState) -> some View {
+        #if os(iOS)
+        ThumbnailPlaceholder(state: state)
+        #else
+        if state.showsProgress {
+            Color.secondary.opacity(0.15).overlay { ProgressView().tint(.white) }
+        } else {
+            Color.secondary.opacity(0.15)
+        }
+        #endif
     }
 }
