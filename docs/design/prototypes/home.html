@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · Home Recommended</title>
+<link rel="stylesheet" href="proto.css">
+<!-- PROTOTYPE (throwaway): three variants of Home › Recommended (guest). ?variant=A|B|C|all &mode=dark|light -->
+<body><div id="stage" class="stage"></div>
+<script>
+const VID=[
+ ['Building a Native SwiftUI App From Scratch','Swift Weekly','128K views','2 years ago','18:42','linear-gradient(135deg,#2b5876,#4e4376)','S'],
+ ['Lo-fi Beats to Code To (Live)','Chill Stream','1.2M views','Streamed 3 days ago','3:51','linear-gradient(135deg,#614385,#516395)','C'],
+ ['Why Liquid Glass Divides Designers','Design Notes','84K views','5 months ago','12:09','linear-gradient(135deg,#134e5e,#71b280)','D'],
+ ['Mystery Café: The Full Story','Story Hour','2.3M views','1 year ago','27:15','linear-gradient(135deg,#8e2de2,#4a00e0)','M'],
+ ['Santa Adley — Winter Live Session','Adley Music','640K views','3 weeks ago','4:20','linear-gradient(135deg,#cb356b,#bd3f32)','A'],
+ ['10 Terminal Tricks You Missed','CLI Daily','312K views','8 months ago','9:33','linear-gradient(135deg,#355c7d,#c06c84)','C']];
+const SH=['linear-gradient(160deg,#f12711,#f5af19)','linear-gradient(160deg,#4776e6,#8e54e9)','linear-gradient(160deg,#11998e,#38ef7d)','linear-gradient(160deg,#fc4a1a,#f7b733)'];
+const th=(v,css='')=>`<div class="th press" style="--g:${v[5]};${css}"><div class="pl">▶</div><span class="dur">${v[4]}</span></div>`;
+const chips=(a)=>`<div class="chips">${a.map((c,i)=>`<div class="chip ${i==0?'on':''}">${c}</div>`).join('')}</div>`;
+const shorts=(h)=>`<div class="sh"><span class="s">▶</span>Shorts</div><div style="display:flex;gap:8px;padding:6px 14px 12px;overflow:hidden">${SH.map((g,i)=>`<div class="th" style="--g:${g};flex:none;width:118px;aspect-ratio:9/16;border-radius:10px"><div class="pl">▶</div><div style="position:absolute;left:8px;right:8px;bottom:8px;font:600 12px/1.2 system-ui;color:#fff">Short clip ${i+1}<br><span style="font-weight:400;opacity:.8">${(i+2)*83}K views</span></div></div>`).join('')}</div>`;
+
+// A — YouTube-faithful: app bar + chips + 1-col cards (avatar, ⋮) + in-flow Shorts shelf
+const cardA=v=>`<div style="margin-bottom:14px">${th(v,'aspect-ratio:16/9')}<div style="display:flex;gap:10px;padding:10px 6px 0 12px"><div class="av">${v[6]}</div><div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]} · ${v[2]} · ${v[3]}</div></div><div class="more">⋮</div></div></div>`;
+const A=`<div class="tb"><div class="logo"><b>▶</b>SmartTube</div><div class="sp"></div><div class="ic">⎘</div><div class="ic">🔔︎</div><div class="ic">⌕</div></div>${chips(['Recommended','Subscriptions','Home','History','Playlists'])}<div style="height:6px"></div>${cardA(VID[0])}${cardA(VID[1])}${shorts()}${cardA(VID[2])}${cardA(VID[3])}`;
+
+// B — dense 2-col: elevated cards, bordered thumbs, merged meta, shelf spans both columns
+const cardB=v=>`<div style="background:var(--elev);border-radius:12px;overflow:hidden;border:1px solid var(--border)">${th(v,'aspect-ratio:16/9')}<div style="padding:8px 4px 10px 8px;display:flex;gap:2px"><div style="flex:1;min-width:0"><div class="vt" style="font-size:13.5px">${v[0]}</div><div class="meta" style="font-size:11.5px">${v[1]}<br>${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px;height:28px">⋮</div></div></div>`;
+const B=`<div class="tb"><div style="font:700 22px system-ui">Home</div><div class="sp"></div><div class="ic">⌕</div></div>${chips(['Recommended','Subscriptions','Home','History'])}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 10px">${cardB(VID[0])}${cardB(VID[1])}${cardB(VID[2])}${cardB(VID[3])}<div style="grid-column:1/-1;margin:0 -10px">${shorts()}</div>${cardB(VID[4])}${cardB(VID[5])}</div>`;
+
+// C — editorial: underline tabs, hero + compact list rows, guest banner, Shorts as a rail
+const rowC=v=>`<div style="display:flex;gap:10px;padding:8px 6px 8px 14px">${th(v,'width:150px;flex:none;aspect-ratio:16/9;border-radius:8px')}<div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]}</div><div class="meta" style="margin-top:0">${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px">⋮</div></div>`;
+const C=`<div style="display:flex;gap:22px;padding:8px 16px 0;border-bottom:.5px solid var(--sep);font:600 15px system-ui;color:var(--t2)"><div style="color:var(--t1);border-bottom:3px solid var(--t1);padding-bottom:8px">Recommended</div><div>Subscriptions</div><div>Home</div><div>More ▾</div></div>
+<div style="margin:10px 14px;padding:10px 12px;border-radius:12px;background:var(--elev);display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:1">Sign in to sync subscriptions &amp; history</span><span class="btn" style="height:32px;padding:0 14px;font-size:13px">Sign In</span><span style="color:var(--t2)">✕</span></div>
+<div style="padding:0 14px">${th(VID[0],'aspect-ratio:16/9;border-radius:14px')}<div style="padding:10px 2px 6px;display:flex;gap:10px"><div class="av">${VID[0][6]}</div><div style="flex:1"><div class="vt" style="font-size:16px">${VID[0][0]}</div><div class="meta">${VID[0][1]} · ${VID[0][2]} · ${VID[0][3]}</div></div><div class="more">⋮</div></div></div>
+${rowC(VID[1])}${rowC(VID[2])}${shorts()}${rowC(VID[3])}${rowC(VID[4])}${rowC(VID[5])}`;
+window.VARIANTS={A:{name:'YouTube-faithful 1-column',tab:'Home',html:A},B:{name:'Dense 2-column elevated cards',tab:'Home',html:B},C:{name:'Editorial: tabs + hero + list rows',tab:'Home',html:C}};
+</script><script src="proto.js"></script>

@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · Search results</title>
+<link rel="stylesheet" href="proto.css">
+<!-- PROTOTYPE (throwaway): three variants of Search › results. ?variant=A|B|C|all &mode=dark|light -->
+<body><div id="stage" class="stage"></div>
+<script>
+const VID=[
+ ['Santa Adley — Winter Live Session','Adley Music','640K views','3 weeks ago','4:20','linear-gradient(135deg,#cb356b,#bd3f32)','A'],
+ ['Mystery Café: The Full Story','Story Hour','2.3M views','1 year ago','27:15','linear-gradient(135deg,#8e2de2,#4a00e0)','S'],
+ ['Cozy Café Jazz — 3 Hours','Chill Stream','1.2M views','Streamed 3 days ago','3:00:00','linear-gradient(135deg,#614385,#516395)','C'],
+ ['How Espresso Machines Work','Mechanism','420K views','6 months ago','11:48','linear-gradient(135deg,#134e5e,#71b280)','M'],
+ ['Café Walk in Tokyo (4K)','Walker','95K views','2 months ago','42:10','linear-gradient(135deg,#355c7d,#c06c84)','W']];
+const th=(v,css='')=>`<div class="th press" style="--g:${v[5]};${css}"><div class="pl">▶</div><span class="dur">${v[4]}</span></div>`;
+const field=(w)=>`<div class="tb" style="gap:8px"><div style="flex:1;height:40px;border-radius:20px;background:var(--card);display:flex;align-items:center;padding:0 14px;gap:8px;font-size:15px"><span style="color:var(--t2)">⌕</span><span style="flex:1">café</span><span style="color:var(--t2)">✕</span></div><div class="ic" style="width:44px;height:44px;border-radius:22px;background:var(--card)">⚟</div></div>`;
+const fchips=(a)=>`<div class="chips">${a.map((c,i)=>`<div class="chip ${i==0?'on':''}">${c}</div>`).join('')}</div>`;
+const cardA=v=>`<div style="margin-bottom:14px">${th(v,'aspect-ratio:16/9')}<div style="display:flex;gap:10px;padding:10px 6px 0 12px"><div class="av">${v[6]}</div><div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]} · ${v[2]} · ${v[3]}</div></div><div class="more">⋮</div></div></div>`;
+
+// A — 1-col cards; Filter OUTSIDE the field (44pt); quick filter chips under it
+const A=`${field()}${fchips(['All','Videos','Shorts','Today','This week','Under 4 min'])}<div style="height:8px"></div>${VID.map(cardA).join('')}`;
+
+// B — compact list rows (thumb left): max results per screen, title never truncated to 1 line
+const rowB=v=>`<div style="display:flex;gap:10px;padding:8px 4px 8px 14px">${th(v,'width:160px;flex:none;aspect-ratio:16/9;border-radius:8px')}<div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]}</div><div class="meta" style="margin-top:0">${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px">⋮</div></div>`;
+const B=`${field()}<div style="padding:2px 14px 6px;color:var(--t2);font-size:12.5px;display:flex;justify-content:space-between"><span>About 1,240 results</span><span style="color:var(--acc);font-weight:600">Sort: Relevance ▾</span></div>${VID.concat(VID).map(rowB).join('')}`;
+
+// C — Top result hero + 2-col grid below; active filter summary pill with Clear
+const cardC=v=>`<div style="background:var(--elev);border-radius:12px;overflow:hidden;border:1px solid var(--border)">${th(v,'aspect-ratio:16/9')}<div style="padding:8px 4px 10px 8px;display:flex"><div style="flex:1;min-width:0"><div class="vt" style="font-size:13.5px">${v[0]}</div><div class="meta" style="font-size:11.5px">${v[1]}<br>${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px;height:28px">⋮</div></div></div>`;
+const C=`${field()}<div style="display:flex;gap:8px;padding:2px 14px 8px;align-items:center"><div class="chip on" style="gap:6px;display:flex">Upload date: This week ✕</div><div class="chip" style="color:var(--acc)">Clear all</div></div>
+<div style="padding:0 14px 6px;font:700 13px system-ui;color:var(--t2);text-transform:uppercase;letter-spacing:.5px">Top result</div>
+<div style="padding:0 14px 12px">${th(VID[0],'aspect-ratio:16/9;border-radius:14px')}<div style="display:flex;gap:10px;padding:10px 0 0"><div class="av">${VID[0][6]}</div><div style="flex:1"><div class="vt" style="font-size:16px">${VID[0][0]}</div><div class="meta">${VID[0][1]} · ${VID[0][2]} · ${VID[0][3]}</div></div><div class="more">⋮</div></div></div>
+<div style="padding:0 14px 6px;font:700 13px system-ui;color:var(--t2);text-transform:uppercase;letter-spacing:.5px">More results</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 10px">${VID.slice(1).concat(VID.slice(1)).map(cardC).join('')}</div>`;
+window.VARIANTS={A:{name:'1-col cards + outside Filter + quick chips',tab:'Search',html:A},B:{name:'Compact list rows + result count/sort',tab:'Search',html:B},C:{name:'Top result hero + 2-col + active-filter pill',tab:'Search',html:C}};
+</script><script src="proto.js"></script>
