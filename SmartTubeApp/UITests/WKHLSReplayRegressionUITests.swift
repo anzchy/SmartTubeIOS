@@ -283,8 +283,7 @@ final class WKHLSReplayRegressionUITests: XCTestCase {
     /// On the Home feed (no Shorts chip selected), regular videos get an empty
     /// accessibilityValue; shorts embedded in the main grid get "short".
     private func firstNonShortVideoCard(timeout: TimeInterval) -> XCUIElement? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cards = app.descendants(matching: .any).matching(predicate)
+        let cards = UITestHelpers.videoCardContainers(in: app)
         let any = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
             object: cards)
@@ -303,13 +302,10 @@ final class WKHLSReplayRegressionUITests: XCTestCase {
         return cards.firstMatch
     }
 
-    /// Returns the text of the `video.card.title` element inside the given card.
+    /// Returns the title of the given card: its own play button carries `video.card.title` (#4).
     private func titleText(for card: XCUIElement) -> String? {
-        let titleEl = card.staticTexts["video.card.title"].firstMatch
-        if titleEl.exists { return titleEl.label }
-        // SwiftUI propagates identifiers to leaf nodes; look in siblings.
-        let allTitles = app.staticTexts.matching(identifier: "video.card.title")
-        return allTitles.count > 0 ? allTitles.firstMatch.label : nil
+        let titleEl = UITestHelpers.videoCardTitle(in: card)
+        return titleEl.exists ? titleEl.label : nil
     }
 }
 

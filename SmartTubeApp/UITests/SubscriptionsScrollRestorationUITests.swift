@@ -71,7 +71,7 @@ final class SubscriptionsScrollRestorationUITests: XCTestCase {
         }
 
         // 4. Wait for at least one video card inside the section feed.
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate = UITestHelpers.videoCardPredicate
         let firstCard = feedScrollView.descendants(matching: .any).matching(cardPredicate).firstMatch
         guard firstCard.waitForExistence(timeout: 20) else {
             try captureAndSkip("No video cards in Subscriptions feed within 20 s — feed may be empty", in: app)

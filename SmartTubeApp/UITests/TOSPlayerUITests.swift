@@ -124,7 +124,7 @@ final class TOSPlayerUITests: XCTestCase {
         launchApp(extraArguments: ["--uitesting-disable-sponsorblock"])
 
         // ── 1. Wait for the home feed ─────────────────────────────────────────
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let anyCard = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         guard XCTWaiter().wait(for: [anyCard], timeout: 30) == .completed else {
@@ -365,7 +365,7 @@ final class TOSPlayerUITests: XCTestCase {
         launchApp(extraArguments: ["--uitesting-disable-sponsorblock"])
 
         // ── 1. Wait for the home feed, pick the first non-short video ────────────
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let anyCard = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         guard XCTWaiter().wait(for: [anyCard], timeout: 30) == .completed else {
@@ -505,7 +505,7 @@ final class TOSPlayerUITests: XCTestCase {
         launchApp(extraArguments: ["--uitesting-disable-sponsorblock"])
 
         // ── 1. Wait for the home feed, pick the first non-short video ────────────
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let anyCard = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         guard XCTWaiter().wait(for: [anyCard], timeout: 30) == .completed else {
@@ -642,7 +642,7 @@ final class TOSPlayerUITests: XCTestCase {
         ])
 
         // ── 1. Wait for the home feed, pick the first non-short video ────────────
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let anyCard = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         guard XCTWaiter().wait(for: [anyCard], timeout: 30) == .completed else {

@@ -96,10 +96,15 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
     /// (thumbnail image + every text label). To avoid false duplicates we query
     /// only `.image` elements — each card has exactly one thumbnail image that
     /// receives the card's identifier, giving us one entry per card.
+    /// Identifiers of controls inside a card; everything else prefixed `video.card.` is a card container.
+    /// One element per video card (#4: the card is an accessibility container named `video.card.<id>`).
+    private func cardContainers() -> XCUIElementQuery {
+        UITestHelpers.videoCardContainers(in: app)
+    }
+
     private func visibleCardIdentifiers() -> [String] {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let images = app.descendants(matching: .image).matching(predicate)
-        return (0..<images.count).map { images.element(boundBy: $0).identifier }
+        let cards = cardContainers()
+        return (0..<cards.count).map { cards.element(boundBy: $0).identifier }
     }
 
     /// Returns any identifiers that appear more than once in `ids`.
@@ -398,25 +403,20 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 1.0)
 
-        // Use .image type to get one thumbnail per card (identifier propagates to all
-        // leaf elements, so .image gives exactly one representative element per card).
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cardImages = app.descendants(matching: .image).matching(predicate)
-        let count = cardImages.count
+        // One container per card (#4). Its play button is labelled with the video title, so a blank
+        // cell (from ForEach duplicate-ID rendering) shows up as a card without a titled play button.
+        let cards = cardContainers()
+        let count = cards.count
         XCTAssertGreaterThan(count, 0, "Expected at least one card")
 
-        // For each card, check that at least one of its staticText siblings
-        // (which share the card's identifier due to propagation) has a non-empty label.
-        // A blank cell (from ForEach duplicate-ID rendering) produces no visible text.
         var blankCardIds = [String]()
         for i in 0..<count {
-            let cardId = cardImages.element(boundBy: i).identifier
-            let idPredicate = NSPredicate(format: "identifier == '\(cardId)'")
-            let texts = app.descendants(matching: .staticText).matching(idPredicate)
-            let hasNonEmptyText = (0..<texts.count).contains { idx in
-                !texts.element(boundBy: idx).label.isEmpty
+            let card = cards.element(boundBy: i)
+            // The card's own play button must carry the title; More/channel labels don't count.
+            let title = UITestHelpers.videoCardTitle(in: card)
+            if !title.exists || title.label.trimmingCharacters(in: .whitespaces).isEmpty {
+                blankCardIds.append(card.identifier)
             }
-            if !hasNonEmptyText { blankCardIds.append(cardId) }
         }
 
         XCTAssertTrue(

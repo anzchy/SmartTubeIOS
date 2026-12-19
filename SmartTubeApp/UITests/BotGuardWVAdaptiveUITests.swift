@@ -98,7 +98,7 @@ final class BotGuardWVAdaptiveUITests: XCTestCase {
         if backBtn.waitForExistence(timeout: 2) { backBtn.tap() }
         UITestHelpers.tapTab(named: "Home", in: app)
 
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         guard cards.count > index else {
             XCTFail("[\(id)] Only \(cards.count) cards, need index \(index)")

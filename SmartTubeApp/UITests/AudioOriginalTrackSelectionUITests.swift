@@ -108,7 +108,7 @@ final class AudioOriginalTrackSelectionUITests: XCTestCase {
     /// Returns the audio track row button if a dubbed video was found (more menu still open).
     /// Returns `nil` if no dubbed video is found after `maxVideos` attempts.
     private func openMoreMenuWithAudioTrackRow(maxVideos: Int) -> XCUIElement? {
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate = UITestHelpers.videoCardPredicate
 
         for attempt in 0..<maxVideos {
             if attempt > 0 {

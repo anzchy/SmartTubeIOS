@@ -84,7 +84,7 @@ final class TOSPlayerSwipeNavigationUITests: XCTestCase {
     // MARK: - Helpers (mirrors TOSPlayerIOSUITests)
 
     private func waitForVideoCards(timeout: TimeInterval = 30) -> XCUIElementQuery? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let anyCard = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         guard XCTWaiter().wait(for: [anyCard], timeout: timeout) == .completed else {

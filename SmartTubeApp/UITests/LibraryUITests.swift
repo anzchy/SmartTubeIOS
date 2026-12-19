@@ -140,7 +140,7 @@ final class LibraryUITests: XCTestCase {
         }
 
         let countBefore = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .count
 
         app.swipeUp(velocity: .fast)
@@ -149,7 +149,7 @@ final class LibraryUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
 
         let countAfter = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .count
 
         XCTAssertGreaterThanOrEqual(
@@ -178,7 +178,7 @@ final class LibraryUITests: XCTestCase {
         }
 
         let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .firstMatch
 
         app.swipeUp(velocity: .fast)
@@ -262,7 +262,7 @@ final class LibraryUITests: XCTestCase {
         }
 
         let countBefore = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .count
 
         app.swipeUp(velocity: .fast)
@@ -271,7 +271,7 @@ final class LibraryUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
 
         let countAfter = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .count
 
         XCTAssertGreaterThanOrEqual(
@@ -300,7 +300,7 @@ final class LibraryUITests: XCTestCase {
         }
 
         let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .firstMatch
 
         app.swipeUp(velocity: .fast)
@@ -449,7 +449,7 @@ final class LibraryUITests: XCTestCase {
         }
 
         let playlistCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .firstMatch
         playlistCard.tap()
 
@@ -467,7 +467,7 @@ final class LibraryUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
 
         let firstCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
             .firstMatch
         let firstCardMaxYAfterScroll = firstCard.frame.maxY
         guard firstCardMaxYAfterScroll < 100 else {
@@ -516,7 +516,7 @@ final class LibraryUITests: XCTestCase {
             try captureAndSkip("No video cards in playlist", in: app)
         }
 
-        let cardsPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardsPredicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(cardsPredicate)
         let initialCount = cards.count
         guard initialCount >= 15 else {

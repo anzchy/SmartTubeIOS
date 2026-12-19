@@ -80,8 +80,9 @@ public struct AppSettings: Codable {
     public var perDeviceRecommendationsEnabled: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
-    /// Video grid column count when the window is taller than wide (ignored on tvOS).
-    public var gridColumnsPortrait: Int
+    /// Saved video grid column count when the window is taller than wide (ignored on tvOS).
+    /// `nil` until the user picks one; read through `gridColumnsPortrait(phone:)` (#4).
+    public var gridColumnsPortrait: Int?
     /// Video grid column count when the window is wider than tall (ignored on tvOS).
     public var gridColumnsLandscape: Int
     /// Ordered list of section types visible in the sidebar/tab bar.
@@ -203,6 +204,14 @@ public struct AppSettings: Codable {
 
     public static let availableGridColumnCounts: ClosedRange<Int> = 1...3
 
+    /// Portrait column default when nothing is saved (#4): one column on iPhone, two elsewhere.
+    public static func defaultGridColumnsPortrait(phone: Bool) -> Int { phone ? 1 : 2 }
+
+    /// Effective portrait column count: the saved choice, else the per-device default.
+    public func gridColumnsPortrait(phone: Bool) -> Int {
+        gridColumnsPortrait ?? Self.defaultGridColumnsPortrait(phone: phone)
+    }
+
     /// `.system` keeps the `AccentColor` asset from the app bundle.
     public enum AccentColorChoice: String, Codable, CaseIterable, Sendable {
         case system, red, orange, yellow, green, mint, teal, blue, indigo, purple, pink
@@ -288,7 +297,7 @@ public struct AppSettings: Codable {
         perDeviceRecommendationsEnabled = true
         themeName = .system
         accentColor = .system
-        gridColumnsPortrait = 2
+        gridColumnsPortrait = nil
         gridColumnsLandscape = 3
         enabledSections = BrowseSection.defaultSections.map(\.type)
         historyState = .enabled
@@ -446,9 +455,8 @@ extension AppSettings {
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: d.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: d.accentColor)
         let columns = Self.availableGridColumnCounts
-        gridColumnsPortrait = min(
-            max(c.safeDecode(Int.self, forKey: .gridColumnsPortrait, default: d.gridColumnsPortrait), columns.lowerBound),
-            columns.upperBound)
+        gridColumnsPortrait = c.safeDecode(Int?.self, forKey: .gridColumnsPortrait, default: nil)
+            .map { min(max($0, columns.lowerBound), columns.upperBound) }
         gridColumnsLandscape = min(
             max(c.safeDecode(Int.self, forKey: .gridColumnsLandscape, default: d.gridColumnsLandscape), columns.lowerBound),
             columns.upperBound)

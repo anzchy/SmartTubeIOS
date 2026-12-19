@@ -37,11 +37,46 @@ let videoGridRowSpacing: CGFloat = 40
 let videoGridRowSpacing: CGFloat = 12
 
 /// Fixed (not adaptive) columns avoid the rotation hit-test mismatch of issue #82.
+@MainActor
 func videoGridColumns(_ settings: AppSettings, landscape: Bool) -> [GridItem] {
-    let count = landscape ? settings.gridColumnsLandscape : settings.gridColumnsPortrait
+    let count = landscape ? settings.gridColumnsLandscape : settings.gridColumnsPortrait(phone: isPhoneIdiom)
     return Array(repeating: GridItem(.flexible(), spacing: videoGridRowSpacing), count: count)
 }
+
+/// `true` on iPhone; picks the unset portrait column default (#4).
+@MainActor
+var isPhoneIdiom: Bool {
+    #if os(iOS)
+    UIDevice.current.userInterfaceIdiom == .phone
+    #else
+    false
+    #endif
+}
 #endif
+
+// MARK: - Card selection (#4)
+
+/// The card's own `onSelect` for rows wrapped in `cardRowTap`: iOS cards own their play button; tvOS and
+/// macOS get `nil` and keep the caller's tap gesture exactly as before.
+func iosCardSelect(_ action: @escaping () -> Void) -> (() -> Void)? {
+    #if os(iOS)
+    action
+    #else
+    nil
+    #endif
+}
+
+extension View {
+    /// Tap handler for a padded card row. On iOS it makes the row insets open the video too (the card's
+    /// buttons still take their own taps); on tvOS and macOS it is the original caller tap gesture.
+    func cardRowTap(_ action: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        contentShape(Rectangle()).onTapGesture(perform: action)
+        #else
+        onTapGesture(perform: action)
+        #endif
+    }
+}
 
 // MARK: - Layout orientation
 
@@ -55,6 +90,9 @@ extension EnvironmentValues {
         get { self[IsLandscapeLayoutKey.self] }
         set { self[IsLandscapeLayoutKey.self] = newValue }
     }
+
+    /// `true` inside multi-column video grids: cards sit on `surfaceElevated` with a border (#4).
+    @Entry var videoCardElevated = false
 }
 
 // MARK: - Accent color
@@ -154,6 +192,10 @@ enum AppSymbol {
     static let xmark = "xmark"
     static let xmarkCircle = "xmark.circle.fill"
     static let share = "square.and.arrow.up"
+    /// Play glyph on loaded video covers (#4) and thumbnail placeholders (#5).
+    static let playFill = "play.fill"
+    /// Horizontal `···` overflow for video cards and list rows (design style §5: vertical `⋮` is page-level only).
+    static let more = "ellipsis"
     static let copyDoc = "doc.on.doc"
     static let download = "arrow.down.to.line"
     static let watchLater = "clock.badge"

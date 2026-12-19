@@ -85,9 +85,8 @@ final class WrongVideoRegressionUITests: XCTestCase {
     /// Returns all non-Shorts video cards currently accessible in the UI tree.
     /// Short cards carry `accessibilityValue == "short"` (set by VideoGridSection).
     private func nonShortsCardQuery() -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'video.card.' AND value != 'short'")
-        )
+        // Card containers only (#4): the controls inside a card share the `video.card.` prefix.
+        UITestHelpers.videoCardContainers(in: app).matching(NSPredicate(format: "value != 'short'"))
     }
 
     /// Dismisses the full-screen player via its back button, then closes the

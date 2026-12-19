@@ -163,17 +163,18 @@ public struct ChannelView: View {
             if compact {
                 LazyVStack(spacing: 0) {
                     ForEach(videos) { video in
-                        VideoCardView(video: video, compact: true)
+                        let select: () -> Void = {
+                            #if os(iOS)
+                            playerRouter.open(video: video, api: api)
+                            #else
+                            selectedVideo = video
+                            #endif
+                        }
+                        VideoCardView(video: video, compact: true, onSelect: iosCardSelect(select))
                             .padding(.horizontal)
                             .padding(.vertical, 6)
                             .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
-                                #if os(iOS)
-                                playerRouter.open(video: video, api: api)
-                                #else
-                                selectedVideo = video
-                                #endif
-                            }
+                            .cardRowTap(select)
                             .onAppear {
                                 if video.id == vm.videos.last?.id { vm.loadMore() }
                             }
@@ -211,21 +212,28 @@ public struct ChannelView: View {
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(videos) { video in
-                        VideoCardView(video: video, compact: false)
-                            .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
+                        VideoCardView(
+                            video: video, compact: false,
+                            onSelect: {
                                 #if os(iOS)
                                 playerRouter.open(video: video, api: api)
                                 #else
                                 selectedVideo = video
                                 #endif
+
                             }
-                            .onAppear {
-                                if video.id == vm.videos.last?.id { vm.loadMore() }
-                            }
+                        )
+                        .accessibilityIdentifier("video.card.\(video.id)")
+                        .onAppear {
+                            if video.id == vm.videos.last?.id { vm.loadMore() }
+                        }
                     }
                 }
                 .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Multi-column grids lift cards onto an elevated surface (#4).
+                .environment(
+                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1
+                )
                 .padding()
                 #endif
             }
@@ -236,9 +244,9 @@ public struct ChannelView: View {
         let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(videos) { video in
-                VideoCardView(video: video)
+                VideoCardView(video: video, onSelect: iosCardSelect { selectShort(video, from: videos) })
                     .aspectRatio(9 / 16, contentMode: .fit)
-                    .onTapGesture { selectShort(video, from: videos) }
+                    .cardRowTap { selectShort(video, from: videos) }
             }
         }
         .padding(.horizontal)

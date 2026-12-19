@@ -324,7 +324,13 @@ public struct SettingsView: View {
             }
             .accessibilityIdentifier("settings.thumbnailStylePicker")
             #if !os(tvOS)
-            Picker("Columns (Portrait)", selection: $store.settings.gridColumnsPortrait) {
+            Picker(
+                "Columns (Portrait)",
+                selection: Binding(
+                    get: { store.settings.gridColumnsPortrait(phone: isPhoneIdiom) },
+                    set: { store.settings.gridColumnsPortrait = $0 }
+                )
+            ) {
                 ForEach(AppSettings.availableGridColumnCounts, id: \.self) { Text("\($0)").tag($0) }
             }
             .disabled(store.settings.compactThumbnails)
