@@ -125,6 +125,14 @@ One component: symbol (40 pt), title (`.headline`, `textPrimary`), one line of h
 ### Settings rows
 Native grouped `Form` on `groupedCanvas`/`surfaceElevated`. Group as Account · Appearance · Feed · SponsorBlock · Privacy · Danger zone. SponsorBlock categories live on a sub-page. Disabled rows are dimmed (0.4) with the reason shown. Reset / clear actions use `.confirmationDialog`.
 
+### Overflow menu and bottom sheets
+- **Icon rule (ours):** horizontal `···` for the overflow of any video card or list row; vertical `⋮` only for a page-level menu in the navigation bar. The official app is not consistent about this (see the reference doc); we pick one rule so it is predictable.
+- Tapping `···` opens a **bottom sheet** (`surfaceElevated`, 16 pt top radius): video preview + title, rows of leading icon + label (`Play next`, `Add to queue`, `Save to Watch later`, `Share`, `Open channel`, `Hide this channel`), hairline divider, explicit `Cancel` row. These are the actions the current long-press `contextMenu` already offers; the sheet makes them discoverable.
+- Player settings use the same pattern: `Quality · Auto`, `Captions · Off`, `Playback speed · Normal`, `More`, `Cancel`.
+
+### Watch page
+Order, taken from the official app (observed 2026-12-18): player (16:9, overlay controls, thin red progress line) → title (bold, up to 2 lines) → one meta line (`@channel · views · age · more`) → horizontally scrolling action row (channel avatar, inverted **Subscribe** pill, like/dislike pill, share, save) → rounded `surfaceContainer` comments preview card → recommended videos as full-bleed 16:9 cards with avatar and `···`. No equivalent of the official AI button is planned.
+
 ### Tab bar
 Keep the system `TabView` (Home, Search, Library, Settings). Do not restyle `UITabBarAppearance` until the Settings hit-area bug (P01) has a device repro. Whether to go opaque is an open question below.
 
