@@ -189,6 +189,10 @@ public final class HomeViewModel {
             sections[i].videos.removeAll { $0.id == id }
         }
         mergedVideos.removeAll { $0.id == id }
+        #if os(iOS)
+        // The Shorts shelf in the feed is fetched separately (#6); prune it too on iOS (#8).
+        shortsVideos.removeAll { $0.id == id }
+        #endif
     }
 
     public func removeChannel(id: String) {
@@ -196,6 +200,9 @@ public final class HomeViewModel {
             sections[i].videos.removeAll { $0.channelId == id }
         }
         mergedVideos.removeAll { $0.channelId == id }
+        #if os(iOS)
+        shortsVideos.removeAll { $0.channelId == id }
+        #endif
     }
 
     /// Cancels all in-flight and background work (the main load task, the

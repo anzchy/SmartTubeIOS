@@ -35,12 +35,14 @@ public struct VideoCardView: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
-    #if os(iOS)
-    @Environment(PlayerRouter.self) private var playerRouter
-    #endif
     @State private var localProgress: Double?
+    #if os(iOS)
+    /// The `···` video actions sheet (#8).
+    @State private var showsActionSheet = false
+    #else
     @State private var watchLaterAlert: DownloadAlertItem?
     @State private var playlistPickerMode: PlaylistPickerSheet.Mode?
+    #endif
     /// Index into `video.thumbnailFallbackURLs`. -1 = use primary `thumbnailURL`.
     @State private var thumbnailFallbackIndex: Int = -1
     /// The cover URL that is currently displayed; the play glyph shows only while it matches the requested
@@ -157,7 +159,15 @@ public struct VideoCardView: View {
             #endif
             #endif
         }
-        .modifier(VideoActionsMenu(enabled: showsVideoActions, actions: { videoActions }, preview: { contextPreview }))
+        #if os(iOS)
+        // #8: long press and `···` share one action list, handlers and confirmation.
+        .modifier(
+            VideoActionsModifier(
+                video: video, context: actionContext, isSheetPresented: $showsActionSheet,
+                preview: { contextPreview }))
+        #else
+        .modifier(VideoActionsMenu(enabled: true, actions: { videoActions }, preview: { contextPreview }))
+        #endif
         #if !os(tvOS)
         // Download state is observed at app-root level (RootView) so the alert
         // survives context menu dismiss animations that would otherwise reset
@@ -174,25 +184,20 @@ public struct VideoCardView: View {
         video.id == "WL" || video.id == "LL" || (video.playlistId != nil && video.playlistId == video.id)
     }
 
-    /// Long-press and `···` actions are for playable entries on iOS; tvOS and macOS keep their existing menu.
-    private var showsVideoActions: Bool {
-        #if os(iOS)
-        !isPlaylistContainer
-        #else
-        true
-        #endif
+    #if os(iOS)
+    /// What decides the card's actions; `VideoActionPolicy` turns it into the list (#8).
+    private var actionContext: VideoActionContext {
+        VideoActionContext(
+            card: .video, isSignedIn: authService.isSignedIn, hasShareURL: video.shareURL != nil,
+            hasChannel: !(video.channelId ?? "").isEmpty, playlistId: effectivePlaylistId,
+            isUpcoming: video.isUpcoming, isPlaylistContainer: isPlaylistContainer,
+            supportsDownloads: VideoActionsModifier<EmptyView>.downloadsEnabled)
     }
+    #else
+    /// tvOS and native macOS keep their long-press menu unchanged (#8 is iOS only).
+    private var offersPlaybackActions: Bool { true }
 
-    /// Queue, incognito and download actions need a playable video; upcoming premieres keep the rest (#4).
-    private var offersPlaybackActions: Bool {
-        #if os(iOS)
-        !video.isUpcoming
-        #else
-        true
-        #endif
-    }
-
-    /// The video actions, shared by the long-press context menu and the `···` menu (#4).
+    /// The tvOS and native macOS long-press actions.
     @ViewBuilder
     private var videoActions: some View {
         #if !os(tvOS)
@@ -304,13 +309,6 @@ public struct VideoCardView: View {
             } label: {
                 Label("Play Next", systemImage: "text.insert")
             }
-            #if os(iOS)
-            Button {
-                playerRouter.open(video: video, api: api, incognito: true)
-            } label: {
-                Label("Play Incognito", systemImage: "eyeglasses")
-            }
-            #endif
         }
         if authService.isSignedIn {
             Button(role: .destructive) {
@@ -364,6 +362,7 @@ public struct VideoCardView: View {
         }
         #endif
     }
+    #endif
 
     private var contextPreview: some View {
         Group {
@@ -428,12 +427,10 @@ public struct VideoCardView: View {
                     onFinished: handlePlaylistPickerResult
                 )
             }
-        #else
+        #elseif os(macOS)
         cardContent
-            #if os(macOS)
-        // macOS keeps the pre-#4 layout; the whole card is the click target.
-        .modifier(SelectTap(action: onSelect))
-            #endif
+            // macOS keeps the pre-#4 layout; the whole card is the click target.
+            .modifier(SelectTap(action: onSelect))
             .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
             .alert(item: $watchLaterAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -444,9 +441,14 @@ public struct VideoCardView: View {
                     onFinished: handlePlaylistPickerResult
                 )
             }
+        #else
+        // iOS: results, the playlist picker and confirmations live in `VideoActionsModifier` (#8).
+        cardContent
+            .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         #endif
     }
 
+    #if !os(iOS)
     private func handlePlaylistPickerResult(_ result: Result<PlaylistInfo, Error>) {
         switch result {
         case .success(let playlist):
@@ -462,6 +464,7 @@ public struct VideoCardView: View {
             )
         }
     }
+    #endif
 
     // MARK: Layout dispatch
 
@@ -687,7 +690,8 @@ public struct VideoCardView: View {
     private var metadataAndMoreRow: some View {
         HStack(alignment: .center, spacing: 0) {
             metadataRow
-            if showsVideoActions {
+            // `···` shows only when the card has actions (none on playlist containers), like long press (#8).
+            if !VideoActionPolicy.actions(for: actionContext).isEmpty {
                 moreButton
             }
         }
@@ -795,10 +799,10 @@ public struct VideoCardView: View {
         }
     }
 
-    /// `···` opens the same actions as long press. #8 replaces this menu with the bottom sheet.
+    /// `···` opens the video actions sheet: the same actions as long press (#8).
     private var moreButton: some View {
-        Menu {
-            videoActions
+        Button {
+            showsActionSheet = true
         } label: {
             Image(systemName: AppSymbol.more)
                 .font(.subheadline.weight(.semibold))
@@ -806,6 +810,7 @@ public struct VideoCardView: View {
                 .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("More actions", bundle: .module))
         .accessibilityIdentifier("video.card.moreButton")
     }

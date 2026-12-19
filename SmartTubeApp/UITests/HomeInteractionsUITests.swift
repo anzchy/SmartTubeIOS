@@ -277,11 +277,13 @@ final class HomeInteractionsUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 5), "Each video card must show a `···` control")
         more.tap()
         XCTAssertTrue(
-            app.buttons["Add to Queue"].firstMatch.waitForExistence(timeout: 5),
-            "`···` must open the video actions")
+            app.buttons["video.action.addToQueue"].firstMatch.waitForExistence(timeout: 5),
+            "`···` must open the video actions sheet")
         XCTAssertFalse(
             app.staticTexts["player.titleLabel"].firstMatch.exists,
             "`···` must not open the player")
+        app.buttons["video.actions.cancel"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5))
     }
 
     func testChannelNameOpensChannelWithoutPlaying() throws {
@@ -701,5 +703,204 @@ final class SearchFilterSheetLargeTextUITests: XCTestCase {
         }
         longVideos.tap()
         XCTAssertTrue(app.buttons["search.filter.apply"].isEnabled, "Chips stay usable at large text sizes")
+    }
+}
+
+// MARK: - VideoActionSheetUITests (#8)
+
+/// The `···` video actions sheet and the long-press menu: same actions, Cancel, and the Don't Recommend Channel
+/// confirmation from both entry points. Signed in (no token needed: Search runs as a guest request), so every
+/// signed-in action is listed. One shared launch; each test leaves no sheet or dialog open.
+final class VideoActionSheetUITests: XCTestCase {
+    private static var sharedApp: XCUIApplication!
+    private var app: XCUIApplication { Self.sharedApp }
+
+    /// Every action a signed-in user has on a regular search result, in sheet order.
+    private static let signedInActions = [
+        "share", "openChannel", "saveToWatchLater", "copyToPlaylist", "addToQueue", "playNext", "playIncognito",
+        "notInterested", "dontRecommendChannel",
+    ]
+
+    override class func setUp() {
+        super.setUp()
+        sharedApp = XCUIApplication()
+        // No feedback requests leave the simulator, even if it holds real credentials.
+        sharedApp.launchArguments += [
+            "--uitesting", "--uitesting-reset-settings", "--uitesting-signed-in", "--uitesting-no-feedback",
+        ]
+        sharedApp.launch()
+    }
+
+    override class func tearDown() {
+        sharedApp.terminate()
+        sharedApp = nil
+        super.tearDown()
+    }
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        let cancel = app.buttons["video.actions.cancel"]
+        if cancel.exists, cancel.isHittable {
+            cancel.tap()
+            _ = cancel.waitForNonExistence(timeout: 5)
+        }
+        super.tearDown()
+    }
+
+    private func showResults(for query: String) {
+        UITestHelpers.tapTab(named: "Search", in: app)
+        let bar = app.textFields["search.bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.tap()
+        let clear = app.buttons["search.clearButton"].firstMatch
+        if clear.waitForExistence(timeout: 1) { clear.tap() }
+        bar.typeText(query)
+        app.keyboards.buttons["search"].firstMatch.tap()
+        XCTAssertNotNil(UITestHelpers.waitForVideoCards(in: app, timeout: 25), "Search results must load")
+    }
+
+    private var firstMore: XCUIElement { app.buttons["video.card.moreButton"].firstMatch }
+
+    /// The channel shown on the first card, whose row also holds the first `···`.
+    private var firstChannelTitle: String {
+        app.buttons["video.card.channelName"].firstMatch.label
+    }
+
+    private func openSheet() {
+        XCTAssertTrue(firstMore.waitForExistence(timeout: 5))
+        firstMore.tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForExistence(timeout: 5), "The actions sheet opens")
+    }
+
+    private func longPressFirstCard() {
+        let card = app.descendants(matching: .any).matching(UITestHelpers.videoCardPredicate).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Add to Queue"].firstMatch.waitForExistence(timeout: 5), "The long-press menu opens")
+    }
+
+    /// Cancels the confirmation. On iPhone (iOS 26) it is a popover whose Cancel role is implied: tapping outside
+    /// cancels. Older layouts show an explicit Cancel button.
+    private func cancelConfirmation() {
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists, cancel.isHittable {
+            cancel.tap()
+        } else {
+            // Empty space right of the quick chips: nothing underneath reacts if the tap passes through.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.155)).tap()
+        }
+    }
+
+    /// The confirmation dialog's title.
+    private var confirmationTitle: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Don't recommend")).firstMatch
+    }
+
+    private func channelCards(_ channel: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier == 'video.card.channelName' AND label == %@", channel))
+    }
+
+    func testMoreReadsAsMoreActionsAndListsEveryAction() {
+        showResults(for: "swift programming")
+        XCTAssertTrue(firstMore.waitForExistence(timeout: 5))
+        XCTAssertEqual(firstMore.label, "More actions", "VoiceOver reads `···` as More actions")
+        openSheet()
+        XCTAssertTrue(app.descendants(matching: .any)["video.actions.header"].exists, "The sheet previews the video")
+        for action in Self.signedInActions {
+            XCTAssertTrue(app.buttons["video.action.\(action)"].exists, "\(action) must be in the sheet")
+        }
+        app.buttons["video.actions.cancel"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5), "Cancel closes the sheet")
+        XCTAssertFalse(app.staticTexts["player.titleLabel"].exists, "Nothing plays")
+    }
+
+    func testLongPressListsTheSameActions() {
+        showResults(for: "swift programming")
+        longPressFirstCard()
+        for title in [
+            "Share", "Open Channel", "Save to Watch Later", "Copy to Playlist", "Add to Queue", "Play Next",
+            "Play Incognito", "Not Interested", "Don't Recommend Channel",
+        ] {
+            XCTAssertTrue(app.buttons[title].firstMatch.exists, "\(title) must be in the long-press menu")
+        }
+        // Tap the dimmed backdrop beside the menu.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)).tap()
+        XCTAssertTrue(app.buttons["Add to Queue"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    func testDontRecommendChannelAsksFirstFromTheSheet() {
+        showResults(for: "swift programming")
+        let channel = firstChannelTitle
+        let before = channelCards(channel).count
+        XCTAssertGreaterThan(before, 0)
+
+        openSheet()
+        app.buttons["video.action.dontRecommendChannel"].tap()
+        XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5), "Don't Recommend Channel asks for confirmation")
+        cancelConfirmation()
+        XCTAssertTrue(confirmationTitle.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(channelCards(channel).count, before, "Cancelling keeps the channel's videos")
+
+        openSheet()
+        app.buttons["video.action.dontRecommendChannel"].tap()
+        XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5))
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"), object: channelCards(channel))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Confirming hides the channel's videos")
+    }
+
+    func testDontRecommendChannelAsksFirstFromLongPress() {
+        showResults(for: "swift tutorial")
+        let channel = firstChannelTitle
+        let before = channelCards(channel).count
+        XCTAssertGreaterThan(before, 0)
+        longPressFirstCard()
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5), "Long press confirms the same way")
+        cancelConfirmation()
+        XCTAssertTrue(confirmationTitle.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(channelCards(channel).count, before, "Cancelling keeps the channel's videos")
+
+        longPressFirstCard()
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        XCTAssertTrue(confirmationTitle.waitForExistence(timeout: 5))
+        app.buttons["Don't Recommend Channel"].firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"), object: channelCards(channel))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Confirming hides the channel's videos")
+    }
+
+    /// Rows that present something close the actions sheet first, then reach their destination.
+    func testSheetRowsReachTheirDestinations() {
+        showResults(for: "swift concurrency")
+
+        openSheet()
+        app.buttons["video.action.share"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5), "The sheet closes first")
+        let share = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "Share opens the system share sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+
+        openSheet()
+        app.buttons["video.action.copyToPlaylist"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5))
+        let picker = app.navigationBars["Copy to Playlist"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "Copy to Playlist opens the playlist picker")
+        picker.buttons["Cancel"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+
+        openSheet()
+        app.buttons["video.action.openChannel"].tap()
+        XCTAssertTrue(app.buttons["video.actions.cancel"].waitForNonExistence(timeout: 5))
+        let channel = app.descendants(matching: .any)["channel.view"].firstMatch
+        XCTAssertTrue(channel.waitForExistence(timeout: 10), "Open Channel navigates to the channel")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.textFields["search.bar"].waitForExistence(timeout: 5))
     }
 }

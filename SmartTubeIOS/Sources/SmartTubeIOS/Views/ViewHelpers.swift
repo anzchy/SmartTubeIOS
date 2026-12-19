@@ -205,6 +205,15 @@ enum AppSymbol {
     static let watchLater = "clock.badge"
     static let audioOnly = "waveform.circle"
 
+    // MARK: - Video actions (#8)
+    static let copyToPlaylist = "rectangle.stack.badge.plus"
+    static let moveToPlaylist = "arrow.right.circle"
+    static let addToQueue = "text.badge.plus"
+    static let playNext = "text.insert"
+    static let playIncognito = "eyeglasses"
+    static let notInterested = "hand.raised"
+    static let dontRecommendChannel = "person.slash"
+
     // MARK: - Status / info
     static let warning = "exclamationmark.triangle.fill"
     static let clock = "clock"
