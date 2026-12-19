@@ -345,6 +345,16 @@ private extension KeyedDecodingContainer {
 }
 
 extension AppSettings {
+    /// "Reset All Settings" (#3): general defaults, keeping the parental-controls PIN so the lock stays
+    /// enforced. PIN changes and removal only go through the verified parental-controls flow.
+    public func resettingGeneralSettings() -> AppSettings {
+        var reset = AppSettings()
+        reset.settingsPINHash = settingsPINHash
+        return reset
+    }
+}
+
+extension AppSettings {
     // Explicit CodingKeys keep JSON key names stable even if Swift property names change.
     enum CodingKeys: String, CodingKey {
         case settingsVersion

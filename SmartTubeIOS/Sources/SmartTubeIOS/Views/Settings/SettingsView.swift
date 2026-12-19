@@ -22,6 +22,8 @@ public struct SettingsView: View {
     /// seen the tab switch away and back.
     @State private var isUnlocked = false
     @State private var parentalControlsSheetMode: ParentalControlsMode?
+    @State private var confirmClearLocalHistory = false
+    @State private var confirmResetAll = false
 
     public init() {}
 
@@ -55,11 +57,15 @@ public struct SettingsView: View {
         #if os(macOS)
         .formStyle(.grouped)
         #endif
-        // Hide the blank navigation bar on iOS and tvOS — a visible nav bar on tvOS
-        // conflicts with the TabView tab bar scroll-hide animation (issue #102 / gh-34).
+        // Hide the navigation bar on tvOS only — a visible nav bar there conflicts with the
+        // TabView tab bar scroll-hide animation (issue #102 / gh-34). On iOS a hidden bar let
+        // the form scroll under the status bar (#3), so iOS shows a large title instead.
         // .navigationBar placement is unavailable on macOS.
-        #if !os(macOS)
+        #if os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
+        #elseif os(iOS)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
         #endif
         #if os(tvOS)
         .sheet(isPresented: $showGithubQR) {
@@ -237,9 +243,22 @@ public struct SettingsView: View {
             }
             if !LocalWatchHistoryStore.shared.entries.isEmpty {
                 Button("Clear Watch History on This Device", role: .destructive) {
-                    LocalWatchHistoryStore.shared.clear()
+                    confirmClearLocalHistory = true
                 }
                 .accessibilityIdentifier("settings.clearLocalHistoryButton")
+                .confirmationDialog(
+                    "Clear Watch History on This Device?",
+                    isPresented: $confirmClearLocalHistory,
+                    titleVisibility: .visible
+                ) {
+                    Button("Clear History", role: .destructive) { LocalWatchHistoryStore.shared.clear() }
+                        .accessibilityIdentifier("settings.clearLocalHistoryConfirmButton")
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(
+                        "Removes the videos listed in this device's watch history. Your YouTube account history and saved playback positions are kept."
+                    )
+                }
             }
             Toggle("Sync to iCloud", isOn: $store.settings.iCloudSyncEnabled)
                 .accessibilityIdentifier("settings.iCloudSyncToggle")
@@ -465,13 +484,39 @@ public struct SettingsView: View {
                     Label("Report Sent", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 } else {
-                    Label("Send Diagnostic Report", systemImage: "ladybug")
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Send Diagnostic Report")
+                            if store.settings.disableAnalytics {
+                                // Disabled rows show why (#3).
+                                Text("Unavailable while analytics and crash reporting are disabled.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "ladybug")
+                    }
                 }
             }
             .disabled(reportSent || store.settings.disableAnalytics)
             .accessibilityIdentifier("settings.sendDiagnosticReportButton")
-            Button("Reset All Settings", role: .destructive) { store.reset() }
+            Button("Reset All Settings", role: .destructive) { confirmResetAll = true }
                 .accessibilityIdentifier("settings.resetAllButton")
+                .confirmationDialog(
+                    "Reset All Settings?",
+                    isPresented: $confirmResetAll,
+                    titleVisibility: .visible
+                ) {
+                    Button("Reset Settings", role: .destructive) { store.reset() }
+                        .accessibilityIdentifier("settings.resetAllConfirmButton")
+                    Button("Cancel", role: .cancel) {}
+                        .accessibilityIdentifier("settings.resetAllCancelButton")
+                } message: {
+                    Text(
+                        "Restores every setting to its default. Your parental-controls PIN, sign-in, watch history and subscriptions are kept."
+                    )
+                }
         } header: {
             Text("About")
         }

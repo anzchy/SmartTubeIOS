@@ -215,13 +215,44 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             XCTFail("settings.resetAllButton not found")
             return
         }
+        // #3: reset asks first; Cancel keeps everything, confirming resets.
         resetButton.tap()
-        if app.alerts.firstMatch.waitForExistence(timeout: 2) {
-            app.alerts.firstMatch.buttons.firstMatch.tap()
+        // The popover exposes the action twice in the accessibility tree.
+        let confirm = app.buttons["settings.resetAllConfirmButton"].firstMatch
+        XCTAssertTrue(
+            confirm.waitForExistence(timeout: 5),
+            "Reset All Settings must ask for confirmation before resetting")
+        // iOS 26 shows the dialog as a popover whose Cancel is "tap outside"; older systems show a Cancel row.
+        let cancel = app.buttons["settings.resetAllCancelButton"]
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         }
+        let dismissed = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: dismissed, object: confirm)], timeout: 5),
+            .completed,
+            "Cancel must dismiss the confirmation and return to Settings")
+        XCTAssertTrue(resetButton.exists, "Settings must still be showing after cancelling")
+
+        resetButton.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Confirmation must reappear")
+        confirm.tap()
+        XCTAssertTrue(
+            resetButton.waitForExistence(timeout: 5),
+            "Settings should still be showing after confirming the reset")
         XCTAssertEqual(
             app.state, .runningForeground,
             "App should still be running after Reset All Settings")
+    }
+
+    /// #3: Settings shows a navigation bar on iOS so the form cannot scroll under the status bar.
+    func testSettingsShowsNavigationBarTitle() {
+        openSettings()
+        XCTAssertTrue(
+            app.navigationBars["Settings"].waitForExistence(timeout: 5),
+            "Settings must show its navigation bar with the 'Settings' title on iOS")
     }
 
     func testAudioOnlyToggleAbsentFromSettings() {

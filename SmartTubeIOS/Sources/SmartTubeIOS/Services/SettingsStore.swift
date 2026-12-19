@@ -80,8 +80,9 @@ public final class SettingsStore {
         iCloudSyncManager.shared.syncEnabled = settings.iCloudSyncEnabled
     }
 
+    /// Restores general defaults; keeps the parental-controls PIN (see `AppSettings.resettingGeneralSettings`).
     public func reset() {
-        settings = AppSettings()
+        settings = settings.resettingGeneralSettings()
     }
 }
 
