@@ -69,6 +69,16 @@ Other dark-mode observations:
 - **Library chips** in dark: unselected `#272727` with a faint outline; selected = `#F1F1F1` fill, black text.
 - **Settings is flat, not grouped cards:** full-screen with a close ✕ and large title; bold section headings ("Account", "Video and audio preferences"); each row = leading outline icon + label; sections separated by a hairline; no elevated card containers. Detail pages (e.g. General) are label rows with the value on the right or a switch on the right, with a one-line secondary description under the label (e.g. "Off"). Switch off-state = gray track with a light-gray thumb.
 
+### Fullscreen / landscape player (both appearances)
+(The mirror window shows landscape rotated 90°; positions below are in the landscape orientation.)
+- **Top-left:** video title (bold, white) with the `@channel` handle under it. No collapse chevron here.
+- **Top-right, left to right:** autoplay toggle pill, cast, captions, settings gear.
+- **Centre:** previous, play/pause (larger), next, as translucent dark circles.
+- **Bottom:** time chip (`0:23 / 12:44`) above a full-width progress bar with a red scrubber; below the bar a strip with like/dislike/comments/share on the left and a thumbnail card of the next video plus the exit-fullscreen button on the right.
+- **Captions** render as white text on a dark translucent box above the bar. A toast ("captions enabled") appears as a black rounded card.
+- **Settings in landscape** is a full-width bottom panel (about 70% of the height) over a dimmed video: rows of icon + label with the current value on the right followed by `›` (`Quality  Auto (360p) ›`, `Playback speed  Normal ›`, `Captions  Off ›`), a collapsed `More ⌄`, a divider and `Cancel`. Light mode `#FFFFFF`, dark mode `#212121`.
+- With controls hidden, only a thin red progress line and captions remain.
+
 ## What this changes in our design
 
 | Item | Before (our docs/prototypes) | Evidence from the official app | Action |

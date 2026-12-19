@@ -2,6 +2,8 @@
 
 Source material: [Codex + Agy review](ui-review/README.md) · [design style](smarttube-ios-design-style.md) · [official YouTube reference](youtube-ios-reference.md) · [B-direction journey prototype](prototypes/journey-b.html).
 
+**Issues (created 2026-12-19 on `anzchy/SmartTubeIOS`):** epic #15; children in order: #2 design-system foundation · #3 Settings nav bar + confirmations · #4 video card · #5 thumbnail states · #6 Home · #7 Search · #8 overflow sheet · #9 empty state / Library / RSS / sign-in · #10 PIN keypad · #11 Settings restructure · #12 tab-bar spike · #13 watch-page and landscape-player spike · #14 accessibility pass. The `#A1…#A13` markers in the text below are placeholders for these numbers (A1 = #2 … A13 = #14).
+
 This file is the **source text for the GitHub issues**. Each `## Issue N` section below is one issue body; the epic is `## Epic`. Once the issues exist, they are the plan of record and this file only points at them.
 
 Ground rules that apply to every issue (from AGENTS.md): Swift 6 strict concurrency; no `ObservableObject`/Combine in new code; `SmartTubeIOSCore` stays Foundation-only; SF Symbols via `AppSymbol`; accessibility identifiers via `AccessibilityID`; never hand-edit `project.pbxproj`; wrap UIKit-only API in `#if os(iOS)` and keep tvOS/macOS branches compiling; Conventional Commits with the issue number; run `just ci` before commit (note: `swift test` currently fails to build on native macOS for a pre-existing reason, see AGENTS.md).

@@ -30,6 +30,10 @@ code{background:var(--chip);padding:0 5px;border-radius:5px;font-size:12px}
 .nt{background:var(--elev);border:1px solid var(--border);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px}
 footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
 .phone.notab .scroll{bottom:0}
+
+.phone.land{width:844px;height:390px;border-radius:44px;background:#000}
+.phone.land .lbody{position:absolute;inset:0;overflow:hidden;background:#000;color:#fff}
+.mini.l{zoom:.15;width:864px}.big.l{zoom:.5}
 .sheet{position:absolute;inset:0;background:#0009}.sheet .sp2{position:absolute;left:0;right:0;bottom:0;top:46px;background:var(--bg);border-radius:20px 20px 0 0;overflow:hidden}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:6px auto 0}
 </style>
@@ -154,6 +158,24 @@ S.S21={g:'Player',t:'视频 ··· 菜单',tab:null,enter:'任意视频卡右侧
 S.S22={g:'Player',t:'播放器设置弹窗',tab:null,enter:'S18 右上角 ⚙',
  html:sheetBottom(S.S18.html,shRow('☰','Quality','Auto (480p)')+shRow('CC','Captions','Off')+shRow('▶','Playback speed','Normal')+shRow('⚙','More')+`<div style="height:.5px;background:var(--sep);margin:4px 0"></div>`+shRow('✕','Cancel')),
  chg:['行 = 图标 + 名称 + 当前值,和官方一致','SponsorBlock 开关可放进 More 页,不占播放器主面板']};
+
+const vidL=(inner)=>`<div style="position:absolute;left:75px;right:75px;top:0;bottom:0;background:linear-gradient(135deg,#2b5876,#4e4376)">${inner}</div>`;
+const ctrlBtn=(t,sz)=>`<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:#0007;display:grid;place-items:center;font-size:${Math.round(sz/2.4)}px">${t}</span>`;
+const sbBar=(pos)=>`<div style="position:absolute;left:36px;right:36px;bottom:46px;height:4px;background:#fff4;border-radius:2px"><i style="position:absolute;left:18%;width:7%;height:4px;background:#00c853"></i><i style="position:absolute;left:52%;width:4%;height:4px;background:#3ea6ff"></i><i style="position:absolute;left:0;width:${pos}%;height:4px;background:var(--redg);border-radius:2px"></i><i style="position:absolute;left:${pos}%;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:7px;background:var(--redg)"></i></div>`;
+S.S23={g:'Player',land:true,t:'全屏(横屏)· 控件隐藏',enter:'S18 点全屏图标;系统旋转为横屏',
+ html:vidL(`<div class="pl" style="position:absolute;inset:0;display:grid;place-items:center;color:#fff3;font-size:56px">▶</div><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:22px;background:#000a;padding:3px 12px;border-radius:4px;font:500 15px system-ui;white-space:nowrap">Great walkthrough, the part about SwiftUI state saved me hours</div>`)+`<div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff3"><i style="display:block;width:6%;height:3px;background:var(--redg)"></i></div>`,
+ chg:['横屏沉浸:不画状态栏和 Home 指示条以外的任何东西,视频按 16:9 居中,两侧黑边','只保留底边 3pt 红色进度线和字幕(官方行为);点一下视频唤出控件','与竖屏播放页是同一个播放器实例,旋转不重新加载']};
+S.S24={g:'Player',land:true,t:'全屏(横屏)· 控件显示',enter:'S23 点一下视频',
+ html:vidL('')+`<div style="position:absolute;inset:0;background:linear-gradient(#000b,#0000 32%,#0000 58%,#000c)"></div>
+<div style="position:absolute;top:12px;left:36px;right:36px;display:flex;align-items:flex-start;gap:14px"><div style="flex:1;min-width:0"><div style="font:700 17px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${VID[0][0]}</div><div style="font:500 12px system-ui;opacity:.7;margin-top:2px">@swiftweekly</div></div><span style="width:44px;height:26px;border-radius:13px;background:#fff3;display:grid;place-items:center;font-size:11px">▶</span><span style="font-size:20px;width:30px;text-align:center">⎘</span><span style="font:700 12px system-ui;border:1.5px solid #fff;border-radius:4px;padding:0 3px;margin:3px 6px 0">CC</span><span style="font-size:20px;width:30px;text-align:center">⚙</span></div>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:56px">${ctrlBtn('⏮',52)}${ctrlBtn('❚❚',72)}${ctrlBtn('⏭',52)}</div>
+<div style="position:absolute;left:36px;bottom:92px;font:600 12px system-ui;background:#0007;padding:2px 8px;border-radius:10px">0:03 / 12:44</div>${sbBar(2).replace('bottom:46px','bottom:78px')}
+<div style="position:absolute;left:36px;right:30px;bottom:10px;height:54px;display:flex;align-items:center;gap:10px"><span style="height:36px;padding:0 14px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;gap:12px;font:600 13px system-ui">👍 2.4K <i style="width:1px;height:16px;background:#fff5"></i> 👎</span><span style="height:36px;padding:0 12px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;font:600 13px system-ui">💬 120</span><span style="height:36px;padding:0 12px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;font:600 13px system-ui">↗ Share</span><span class="sp"></span><span style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:10px;background:#fff2"><span class="th" style="--g:${VID[1][5]};width:62px;aspect-ratio:16/9;border-radius:6px"></span><span style="font:600 11px/1.2 system-ui;max-width:90px">Up next<br><span style="font-weight:400;opacity:.8">Lo-fi Beats…</span></span></span><span style="width:36px;height:36px;border-radius:18px;background:#0007;display:grid;place-items:center;font-size:16px">⤡</span></div>
+<div style="position:absolute;right:36px;top:62px;font:500 11px system-ui;opacity:.9"><i style="display:inline-block;width:8px;height:8px;background:#00c853;margin-right:4px"></i>Sponsor <i style="display:inline-block;width:8px;height:8px;background:#3ea6ff;margin:0 4px 0 12px"></i>Intro</div>`,
+ chg:['布局取自官方横屏实测帧:左上是视频标题 + @频道(不是收起箭头),右上依次是自动播放开关、投屏、字幕、设置','中央上一条·暂停·下一条;时间胶囊在进度条左上方;进度条下方是一条底栏:左侧点赞/评论/分享,右侧"下一个视频"缩略图 + 退出全屏','进度条上叠加 SponsorBlock 片段色条与图例(我们独有,色值取自 SponsorBlockColors)','按钮 ≥ 44pt;控件 3 秒无操作自动淡出;切换字幕等动作用底部 toast 反馈']};
+S.S25={g:'Player',land:true,t:'全屏(横屏)· 设置面板',enter:'S24 点 ⚙',
+ html:vidL('')+`<div style="position:absolute;inset:0;background:#0009"></div><div style="position:absolute;left:0;right:0;bottom:0;background:var(--elev);border-radius:16px 16px 0 0;color:var(--t1);padding:6px 0 8px">${[['☰','Quality','Auto (360p)'],['▶','Playback speed','Normal'],['CC','Captions','Off'],['⏭','SponsorBlock','Skip sponsor']].map(r=>`<div style="display:flex;align-items:center;gap:18px;min-height:38px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">${r[0]}</span><span style="flex:1">${r[1]}</span><span style="color:var(--t2);font-size:14px">${r[2]} ›</span></div>`).join('')}<div style="display:flex;align-items:center;gap:18px;min-height:38px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">⚙</span><span style="flex:1">More</span><span style="color:var(--t2)">⌄</span></div><div style="height:.5px;background:var(--sep);margin:2px 0"></div>${shRow('✕','Cancel').replace('min-height:50px','min-height:38px')}</div>`,
+ chg:['横屏下设置是全宽底部面板(约 70% 高度),标题/视频在上方变暗;行 = 图标 + 名称,当前值靠右并带 › (官方横屏实测;竖屏 S22 的行内 "· 值" 写法与此不同,实现时统一为一种)','SponsorBlock 在此加一行入口(现有功能)','Cancel 行始终可见']};
 S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › Feed layout › Excluded channels',
  html:nav('‹ Feed layout','Excluded Channels')+empty('⊘','No excluded channels','Hide a channel from its ··· menu on any video card.'),
  chg:['空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
@@ -167,13 +189,14 @@ const J=[
  ['J2 · 搜索并播放','目标:找到一个视频并打开。',['S07','S08','S09','S18','S22']],
  ['J3 · 登录(设备码)','目标:用 Google 账号登录。入口:Home 横幅、Settings 头部、Library 空态,全部同一个 sheet。',['S01','S04','S05','S06']],
  ['J4 · 资料库(Library)','目标:管理订阅、历史、播放列表和 RSS。',['S10','S11','S12','S13']],
- ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']]];
-const ph=(k)=>{const s=S[k];return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
+ ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']],
+ ['J6 · 全屏播放(横屏)','目标:把视频转为横屏观看,并在横屏里用控件和设置。进入点是 S18 的全屏图标。',['S18','S23','S24','S25']]];
+const ph=(k)=>{const s=S[k];if(s.land)return `<div class="phone land"><div class="lbody">${s.html}</div></div>`;return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
 window.tabbar=function(on){return '<div class="tabbar">'+[['Home','⌂'],['Search','⌕'],['Library','▤'],['Settings','⚙']].map(t=>'<div class="tab '+(t[0]===on?'on':'')+'"><i>'+t[1]+'</i>'+t[0]+'</div>').join('')+'</div>'};
 function build(){
- document.getElementById('jr').innerHTML=J.map(([t,g,ids])=>`<div class="journey"><h3>${t}</h3><p class="goal">${g}</p><div class="flow">${ids.map((id,i)=>`${i?'<div class="arrow">→</div>':''}<div class="step"><a href="#${id}"><div class="mini">${ph(id)}</div><div class="cap">${id} ${S[id].t.split(' · ').pop()}</div></a></div>`).join('')}</div></div>`).join('');
+ document.getElementById('jr').innerHTML=J.map(([t,g,ids])=>`<div class="journey"><h3>${t}</h3><p class="goal">${g}</p><div class="flow">${ids.map((id,i)=>`${i?'<div class="arrow">→</div>':''}<div class="step"><a href="#${id}"><div class="mini ${S[id].land?'l':''}">${ph(id)}</div><div class="cap">${id} ${S[id].t.split(' · ').pop()}</div></a></div>`).join('')}</div></div>`).join('');
  const groups=['Home','Search','Library','Settings','Player'];
- document.getElementById('sc').innerHTML=groups.map(g=>`<div class="grp">${g}</div><div class="grid">${Object.keys(S).filter(k=>S[k].g===g).sort().map(k=>{const s=S[k];return `<article class="card" id="${k}"><div class="shot"><div class="big">${ph(k)}</div></div><div class="body"><h4><span class="id">${k}</span>${s.t}</h4><dl><dt>进入</dt><dd>${s.enter}</dd><dt>改动</dt><dd><ul>${s.chg.map(c=>`<li>${c}</li>`).join('')}</ul></dd></dl></div></article>`}).join('')}</div>`).join('');
+ document.getElementById('sc').innerHTML=groups.map(g=>`<div class="grp">${g}</div><div class="grid">${Object.keys(S).filter(k=>S[k].g===g).sort().map(k=>{const s=S[k];return `<article class="card" id="${k}"><div class="shot"><div class="big ${s.land?'l':''}">${ph(k)}</div></div><div class="body"><h4><span class="id">${k}</span>${s.t}</h4><dl><dt>进入</dt><dd>${s.enter}</dd><dt>改动</dt><dd><ul>${s.chg.map(c=>`<li>${c}</li>`).join('')}</ul></dd></dl></div></article>`}).join('')}</div>`).join('');
 }
 function mode(m){document.documentElement.dataset.mode=m;document.body.dataset.mode=m;document.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));history.replaceState(null,'','?mode='+m+location.hash)}
 document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>mode(b.dataset.m));
