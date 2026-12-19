@@ -38,6 +38,12 @@ public struct SettingsView: View {
         .onDisappear {
             if store.settings.settingsPINHash != nil { isUnlocked = false }
         }
+        #if os(iOS)
+        // Whoever just set the PIN has entered it twice: keep this visit open; the next visit locks (#10).
+        .onChange(of: store.settings.settingsPINHash) { old, new in
+            if old == nil, new != nil { isUnlocked = true }
+        }
+        #endif
     }
 
     private var settingsForm: some View {

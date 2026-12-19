@@ -227,6 +227,7 @@ enum AppSymbol {
     static let personCircleQuestion = "person.crop.circle.badge.questionmark"
     static let personCircleWarning = "person.crop.circle.badge.exclamationmark"
     static let personBadgePlus = "person.badge.plus"
+    static let pinDelete = "delete.left"
     static let excludedChannel = "person.crop.circle.badge.minus"
 
     // MARK: - Content

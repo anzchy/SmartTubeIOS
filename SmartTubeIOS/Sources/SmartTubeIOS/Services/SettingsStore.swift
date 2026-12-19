@@ -71,6 +71,12 @@ public final class SettingsStore {
         {
             self.settings.historyState = .disabled
         }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+            let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--uitesting-accent=") }),
+            let accent = AppSettings.AccentColorChoice(rawValue: String(arg.dropFirst("--uitesting-accent=".count)))
+        {
+            self.settings.accentColor = accent
+        }
         #endif
         if ProcessInfo.processInfo.arguments.contains("--uitesting-hide-shorts") {
             self.settings.hideShorts = true
