@@ -63,6 +63,15 @@ struct HomeSectionPolicyTests {
                 .contains(.shorts))
     }
 
+    @Test("When filtering removes every chip, Home remains")
+    func neverEmpty() {
+        let visible = HomeSectionPolicy.visibleSections(
+            enabled: [.shorts], isSignedIn: true, hideShorts: true, recommendedWhenSignedIn: false)
+        #expect(types(visible) == [.home])
+        let reconciled = HomeSectionPolicy.reconciled(BrowseSection(type: .recommended), in: visible)
+        #expect(reconciled.type == .home)
+    }
+
     @Test("An empty saved list falls back to the default sections")
     func emptyFallsBack() {
         let visible = HomeSectionPolicy.visibleSections(enabled: [], isSignedIn: true, hideShorts: false)
@@ -165,26 +174,29 @@ struct HomeFeedLayoutTests {
 
 @Suite("Guest sign-in banner dismissal (#6)")
 struct DeviceLocalPreferencesTests {
-    private func freshDefaults() throws -> UserDefaults {
+    /// Runs `body` with an empty, uniquely named defaults domain and removes the domain afterwards.
+    private func withFreshDefaults(_ body: (UserDefaults) throws -> Void) throws {
         let name = "DeviceLocalPreferencesTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
-        return defaults
+        defer { defaults.removePersistentDomain(forName: name) }
+        try body(defaults)
     }
 
     @Test("The banner shows until it is dismissed, and the dismissal is stored on the device")
     func dismissalPersists() throws {
-        let defaults = try freshDefaults()
-        #expect(!DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
-        DeviceLocalPreferences.dismissSignInBanner(in: defaults)
-        #expect(DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
+        try withFreshDefaults { defaults in
+            #expect(!DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
+            DeviceLocalPreferences.dismissSignInBanner(in: defaults)
+            #expect(DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
+        }
     }
 
     @Test("Reset All Settings brings the banner back")
     func resetClears() throws {
-        let defaults = try freshDefaults()
-        DeviceLocalPreferences.dismissSignInBanner(in: defaults)
-        DeviceLocalPreferences.reset(in: defaults)
-        #expect(!DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
+        try withFreshDefaults { defaults in
+            DeviceLocalPreferences.dismissSignInBanner(in: defaults)
+            DeviceLocalPreferences.reset(in: defaults)
+            #expect(!DeviceLocalPreferences.isSignInBannerDismissed(in: defaults))
+        }
     }
 }

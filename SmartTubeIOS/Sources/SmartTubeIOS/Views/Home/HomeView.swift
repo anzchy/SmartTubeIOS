@@ -29,6 +29,10 @@ public struct HomeView: View {
     /// Device-local; cleared by Reset All Settings (`SettingsStore.reset`).
     @AppStorage(DeviceLocalPreferences.signInBannerDismissedKey) private var signInBannerDismissed = false
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    /// Whether the last auth update carried a token; detects sign-out.
+    @State private var hadAuthToken = false
+    /// Global frame of the Shorts shelf; the section swipe ignores drags that start on it.
+    @State private var shortsShelfFrame: CGRect = .null
     #endif
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: Video?
@@ -161,12 +165,22 @@ public struct HomeView: View {
         }
         // A section that is not visible for the new settings or sign-in state falls back to the first chip.
         .onChange(of: visibleSections) { _, newSections in
-            selectedSection = HomeSectionPolicy.reconciled(selectedSection, in: newSections)
+            let next = HomeSectionPolicy.reconciled(selectedSection, in: newSections)
+            // `select` also switches `sectionVM`, so a hidden section is never reloaded first.
+            if next != selectedSection { select(next) }
         }
         .task(id: auth.accessToken) {
             sectionVM.setSettingsProvider(store)
             await homeVM.updateAuthToken(auth.accessToken)
             await sectionVM.updateAuthToken(auth.accessToken)
+            #if os(iOS)
+            // Sign-in reloads the active section (`updateAuthToken`); on sign-out reload it too, so the previous
+            // account's feed, playlists or history never stays on screen (#6: refresh the section in place).
+            if hadAuthToken, auth.accessToken == nil, selectedSection.type != .home {
+                sectionVM.reload(section: selectedSection)
+            }
+            hadAuthToken = auth.accessToken != nil
+            #endif
         }
         .task(id: selectedSection) {
             // Reset auto-retry flags when switching sections to prevent stale
@@ -216,11 +230,14 @@ public struct HomeView: View {
                         chipButton(section: section).id(section.id)
                     }
                 }
-                .padding(.horizontal, 16)
                 #if os(iOS)
+                .padding(.leading, 16)
+                // Wider than the trailing fade, so the last chip sits clear of it at the end of the strip.
+                .padding(.trailing, AppMetrics.Spacing.xLarge + AppMetrics.Spacing.small)
                 // Chips carry a 44 pt hit area around a 32 pt capsule, so less outer padding keeps the strip height.
                 .padding(.vertical, 5)
                 #else
+                .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 #endif
             }
@@ -228,15 +245,21 @@ public struct HomeView: View {
             .mask(chipBarFade)
             #endif
             // Keep the selected chip in view when the section changes by swipe (#159) or App Intent.
-            .onChange(of: selectedSection) { _, section in
-                #if os(iOS)
-                // No anchor: scroll only when the chip is not fully visible, and only as far as needed, so
-                // tapping a visible chip does not move the strip (#6).
-                withAnimation { proxy.scrollTo(section.id) }
-                #else
-                withAnimation { proxy.scrollTo(section.id, anchor: .center) }
-                #endif
+            #if os(iOS)
+            // No anchor: scroll only when the chip is not fully visible, and only as far as needed, so tapping a
+            // visible chip does not move the strip (#6). `initial`: an opening chip past the edge is shown on launch.
+            .onChange(of: selectedSection, initial: true) { old, section in
+                if old == section {
+                    proxy.scrollTo(section.id)
+                } else {
+                    withAnimation { proxy.scrollTo(section.id) }
+                }
             }
+            #else
+            .onChange(of: selectedSection) { _, section in
+                withAnimation { proxy.scrollTo(section.id, anchor: .center) }
+            }
+            #endif
         }
         .accessibilityIdentifier("home.chipBar")
         #endif
@@ -338,7 +361,7 @@ public struct HomeView: View {
                 .font(.title3)
                 .foregroundStyle(AppColor.textSecondary)
                 .accessibilityHidden(true)
-            Text("Sign in for your subscriptions, history and playlists")
+            Text("Sign in for your feed and history")
                 .font(.subheadline)
                 .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -379,8 +402,11 @@ public struct HomeView: View {
     /// only to the vertical feeds, not the horizontal Shorts row, whose own scrolling would
     /// otherwise also change the section.
     private var sectionSwipe: some Gesture {
-        DragGesture(minimumDistance: 30)
+        // Global coordinates so the start point can be compared with the Shorts shelf's frame (#6): a swipe
+        // that starts on the shelf scrolls the shelf and must not also switch sections.
+        DragGesture(minimumDistance: 30, coordinateSpace: .global)
             .onEnded { value in
+                guard !shortsShelfFrame.contains(value.startLocation) else { return }
                 let dx = value.translation.width
                 let dy = value.translation.height
                 guard abs(dx) > 80, abs(dx) > abs(dy) * 2 else { return }
@@ -572,6 +598,13 @@ public struct HomeView: View {
                 accessibilityID: id,
                 loadMore: loadMore
             )
+            // Tracks where the row is on screen (it moves as the feed scrolls) for `sectionSwipe`.
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                shortsShelfFrame = $0
+            }
+            .onDisappear { shortsShelfFrame = .null }
         }
         .padding(.vertical, AppMetrics.Spacing.small)
     }

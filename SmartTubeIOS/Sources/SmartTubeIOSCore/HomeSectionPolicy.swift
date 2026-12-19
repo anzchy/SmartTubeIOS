@@ -36,7 +36,8 @@ public enum HomeSectionPolicy {
         if hideShorts {
             sections.removeAll { $0.type == .shorts }
         }
-        return sections
+        // Never an empty strip (e.g. Shorts as the only saved section with Hide Shorts on).
+        return sections.isEmpty ? [BrowseSection(type: .home)] : sections
     }
 
     /// The section Home opens on: `Recommended` for guests (videos without extra taps), otherwise the first chip.
