@@ -87,6 +87,15 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
 
     private func openSettings() {
         UITestHelpers.tapTab(named: "Settings", in: app)
+        // #11: Settings has sub-pages, and the tab bar stays visible over them, so a previous test may have left
+        // one open. Pop back to the root.
+        var pops = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 1) && pops < 3 {
+            let back = app.navigationBars.buttons.firstMatch
+            guard back.exists else { break }
+            back.tap()
+            pops += 1
+        }
     }
 
     /// Collects all currently visible `video.card.*` element identifiers.
@@ -129,10 +138,17 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
 
     func testPlayerSectionVisible() {
         openSettings()
+        // #11: player settings live on the Playback page.
+        let form = app.collectionViews.firstMatch
+        let playback = form.buttons["settings.playbackLink"]
+        UITestHelpers.scrollUntilVisible(playback, in: form)
+        XCTAssertTrue(playback.waitForExistence(timeout: 5), "Feed group links to Playback")
+        playback.tap()
+        XCTAssertTrue(app.navigationBars["Playback"].waitForExistence(timeout: 5))
         let speedRow = app.cells.containing(.staticText, identifier: "Playback Speed").firstMatch
         XCTAssertTrue(
             speedRow.waitForExistence(timeout: 5),
-            "'Playback Speed' row must be visible in the Player section")
+            "'Playback Speed' row must be visible on the Playback page")
     }
 
     func testHideShortsToggleToggles() {
@@ -156,6 +172,8 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         openSettings()
         let form = app.collectionViews.firstMatch
         let link = form.cells.containing(.staticText, identifier: "Visible Sections").firstMatch
+        // The shared app may have left the form scrolled past it.
+        scrollUpUntilVisible(link, in: form)
         UITestHelpers.scrollUntilVisible(link, in: form)
         XCTAssertTrue(
             link.waitForExistence(timeout: 5),
@@ -176,36 +194,29 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             toggleQuery.waitForExistence(timeout: 5),
             "settings.sponsorBlockToggle must be present in the SponsorBlock section")
 
+        // #11: the categories are on a sub-page, reached from the Segments row that shows while enabled.
+        let segments = form.buttons["settings.sponsorBlockSegmentsLink"]
+        // Tap the switch itself (right edge); a centre tap lands on the label on iOS 26.
         if (toggleQuery.value as? String) == "1" {
-            toggleQuery.tap()
-            Thread.sleep(forTimeInterval: 1.5)
+            toggleQuery.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            XCTAssertTrue(segments.waitForNonExistence(timeout: 5), "Turning SponsorBlock off hides its segments")
         }
 
         let enableToggle = app.switches["settings.sponsorBlockToggle"].firstMatch
         XCTAssertTrue(
             enableToggle.waitForExistence(timeout: 5),
             "settings.sponsorBlockToggle must still be present after turning it off")
-        enableToggle.tap()
+        enableToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
 
+        XCTAssertTrue(segments.waitForExistence(timeout: 5), "Turning SponsorBlock on shows the Segments row")
+        segments.tap()
         let excludedChannelsRow = app.buttons
             .matching(NSPredicate(format: "label BEGINSWITH 'Excluded Channels'"))
             .firstMatch
-        UITestHelpers.scrollUntilVisible(excludedChannelsRow, in: form)
+        UITestHelpers.scrollUntilVisible(excludedChannelsRow, in: app.collectionViews.firstMatch)
         XCTAssertTrue(
             excludedChannelsRow.waitForExistence(timeout: 6),
             "SponsorBlock category pickers should appear when SponsorBlock is enabled")
-
-        Thread.sleep(forTimeInterval: 0.5)
-        let restoreToggle = app.switches["settings.sponsorBlockToggle"].firstMatch
-        var scrollBack = 0
-        while !restoreToggle.exists && scrollBack < 10 {
-            form.swipeDown()
-            scrollBack += 1
-        }
-        XCTAssertTrue(
-            restoreToggle.waitForExistence(timeout: 5),
-            "settings.sponsorBlockToggle must still be present for cleanup")
-        restoreToggle.tap()
     }
 
     func testAboutSectionResetButtonVisible() {

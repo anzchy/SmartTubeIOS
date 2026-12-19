@@ -189,3 +189,113 @@ final class PINKeypadUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Change PIN"].waitForNonExistence(timeout: 5))
     }
 }
+
+// MARK: - Settings restructure (#11)
+
+final class SettingsRestructureUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        // Guest, default settings.
+        app.launchArguments += ["--uitesting", "--uitesting-reset-settings"]
+        app.launch()
+        UITestHelpers.tapTab(named: "Settings", in: app)
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    private var form: XCUIElement { app.collectionViews.firstMatch }
+
+    private func open(_ identifier: String, title: String) {
+        let link = form.buttons[identifier]
+        UITestHelpers.scrollUntilVisible(link, in: form)
+        XCTAssertTrue(link.waitForExistence(timeout: 5), identifier)
+        link.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "\(title) page")
+    }
+
+    func testRootIsGrouped() {
+        for header in ["Account", "Appearance", "Feed", "SponsorBlock", "Privacy", "About", "Danger Zone"] {
+            let text = form.staticTexts[header].firstMatch
+            UITestHelpers.scrollUntilVisible(text, in: form)
+            XCTAssertTrue(text.waitForExistence(timeout: 5), "\(header) group")
+        }
+        // Category pickers moved to the SponsorBlock page.
+        XCTAssertFalse(form.buttons["settings.sponsorBlock.sponsor"].exists)
+    }
+
+    func testAccentColorIsAPushedListWithACheckmark() {
+        open("settings.accentColorLink", title: "Accent Color")
+        let system = app.buttons["settings.accent.system"]
+        XCTAssertTrue(system.waitForExistence(timeout: 5))
+        // The list is lazy: scroll to the last option rather than counting rows.
+        let pink = app.buttons["settings.accent.pink"]
+        UITestHelpers.scrollUntilVisible(pink, in: app.collectionViews.firstMatch)
+        XCTAssertTrue(pink.waitForExistence(timeout: 5), "Every accent option is listed, through Pink")
+        var swipes = 0
+        while !system.isHittable && swipes < 4 {
+            app.collectionViews.firstMatch.swipeDown()
+            swipes += 1
+        }
+        XCTAssertTrue(system.isSelected, "Default is selected after a reset")
+        XCTAssertEqual(system.label, "Default")
+
+        let yellow = app.buttons["settings.accent.yellow"]
+        yellow.tap()
+        XCTAssertTrue(yellow.isSelected)
+        XCTAssertFalse(system.isSelected)
+
+        app.navigationBars["Accent Color"].buttons.firstMatch.tap()
+        let link = form.buttons["settings.accentColorLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.label.contains("Yellow"), "The root row shows the choice: \(link.label)")
+    }
+
+    func testSponsorBlockPageRenamesActions() {
+        let segments = form.buttons["settings.sponsorBlockSegmentsLink"]
+        UITestHelpers.scrollUntilVisible(segments, in: form)
+        XCTAssertTrue(segments.waitForExistence(timeout: 5))
+        XCTAssertTrue(segments.label.contains("2 skipped, 4 with a skip button"), segments.label)
+        segments.tap()
+        XCTAssertTrue(app.navigationBars["SponsorBlock"].waitForExistence(timeout: 5))
+        let intro = app.buttons["settings.sponsorBlock.intro"].firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 5))
+        XCTAssertTrue(intro.label.contains("Show skip button"), intro.label)
+        let outro = app.buttons["settings.sponsorBlock.outro"].firstMatch
+        XCTAssertTrue(outro.label.contains("Play through"), outro.label)
+    }
+
+    /// Guests: Recommended is listed as visible and locked; hiding History removes its Home chip.
+    func testVisibleSectionsMatchHomeForGuests() {
+        open("settings.visibleSectionsLink", title: "Visible Sections")
+        let recommended = app.descendants(matching: .any)["sections.visible.recommended"].firstMatch
+        XCTAssertTrue(recommended.waitForExistence(timeout: 5), "Recommended is listed as visible, as on Home")
+        XCTAssertFalse(app.buttons["sections.hide.recommended"].exists, "Guests cannot hide Recommended")
+        XCTAssertTrue(app.staticTexts["Always shown while signed out"].exists)
+
+        let hideHistory = app.buttons["sections.hide.history"]
+        XCTAssertTrue(hideHistory.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(hideHistory.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(hideHistory.frame.height, 44)
+        hideHistory.tap()
+        XCTAssertTrue(app.buttons["sections.show.history"].waitForExistence(timeout: 5))
+
+        // Edit shows drag handles; Done ends editing.
+        let edit = app.buttons["sections.editButton"]
+        XCTAssertEqual(edit.label, "Edit")
+        edit.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["sections.hide.subscriptions"].exists, "Editing hides the remove buttons")
+        app.buttons["sections.editButton"].tap()
+
+        UITestHelpers.tapTab(named: "Home", in: app)
+        let chipBar = app.scrollViews["home.chipBar"].firstMatch
+        XCTAssertTrue(chipBar.waitForExistence(timeout: 10), "Home chip bar")
+        XCTAssertTrue(chipBar.buttons["Recommended"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(chipBar.buttons["History"].exists, "A hidden section has no Home chip")
+    }
+}

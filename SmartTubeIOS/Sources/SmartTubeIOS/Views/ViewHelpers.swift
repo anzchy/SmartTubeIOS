@@ -228,6 +228,10 @@ enum AppSymbol {
     static let personCircleWarning = "person.crop.circle.badge.exclamationmark"
     static let personBadgePlus = "person.badge.plus"
     static let pinDelete = "delete.left"
+    // Visible Sections editor (#11)
+    static let sectionLocked = "lock.fill"
+    static let sectionHide = "minus.circle.fill"
+    static let sectionShow = "plus.circle.fill"
     static let excludedChannel = "person.crop.circle.badge.minus"
 
     // MARK: - Content

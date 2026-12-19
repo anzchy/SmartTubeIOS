@@ -22,6 +22,24 @@ extension SponsorSegment.Category {
         }
     }
 
+    /// The Settings dot (#11): the canonical colour, lightened in dark mode where it would fall below 3:1 on a
+    /// dark row (Outro/Credits and Filler). The player timeline keeps `color`. Pinned by SettingsRestructureTests.
+    var dotToken: ColorToken {
+        switch self {
+        case .sponsor: ColorToken(light: .init(hex: 0x00D400), dark: .init(hex: 0x00D400))
+        case .selfPromo: ColorToken(light: .init(hex: 0xFFFF00), dark: .init(hex: 0xFFFF00))
+        case .interaction: ColorToken(light: .init(hex: 0xCC00FF), dark: .init(hex: 0xCC00FF))
+        case .intro: ColorToken(light: .init(hex: 0x00FFFF), dark: .init(hex: 0x00FFFF))
+        case .outro: ColorToken(light: .init(hex: 0x0202ED), dark: .init(hex: 0x6B6BFF))
+        case .preview: ColorToken(light: .init(hex: 0x008FD6), dark: .init(hex: 0x008FD6))
+        case .filler: ColorToken(light: .init(hex: 0x7300AB), dark: .init(hex: 0xB266E6))
+        case .musicOfftopic: ColorToken(light: .init(hex: 0xFF9900), dark: .init(hex: 0xFF9900))
+        case .poiHighlight: ColorToken(light: .init(hex: 0xFF1684), dark: .init(hex: 0xFF1684))
+        }
+    }
+
+    var dotColor: Color { Color(token: dotToken) }
+
     /// Human-readable label shown in the skip toast and settings UI.
     var displayName: String {
         switch self {
