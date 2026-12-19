@@ -78,16 +78,23 @@ enum UITestHelpers {
 
     /// Waits up to `timeout` for at least one `video.card.*` element to appear.
     /// Returns the first card element or `nil` if the feed stays empty.
+    /// Also returns `nil` immediately when the guest "Sign in to see your feed"
+    /// empty state appears (BrowseView.emptyState), since no cards will ever load.
     @discardableResult
     static func waitForVideoCards(in app: XCUIApplication, timeout: TimeInterval = 20) -> XCUIElement? {
-        let cards = app.descendants(matching: .any).matching(videoCardPredicate)
+        let cardPredicate = videoCardPredicate
+        let cardsOrSignIn = app.descendants(matching: .any).matching(
+            NSCompoundPredicate(orPredicateWithSubpredicates: [
+                cardPredicate, NSPredicate(format: "label == 'Sign in to see your feed'"),
+            ]))
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
-            object: cards)
+            object: cardsOrSignIn)
         guard XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed else {
             return nil
         }
-        return cards.firstMatch
+        let firstCard = app.descendants(matching: .any).matching(cardPredicate).firstMatch
+        return firstCard.exists ? firstCard : nil
     }
 
     // MARK: - Player
