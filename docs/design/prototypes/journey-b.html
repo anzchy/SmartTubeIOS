@@ -1,0 +1,167 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · SmartTube iOS 用户旅程(B 方案重绘)</title>
+<link rel="stylesheet" href="proto.css">
+<!-- PROTOTYPE (throwaway): every journey screen redrawn in the "B" direction. Structure mirrors ../user-journey/index.html -->
+<style>
+body{display:block;padding:0}
+header,main,nav.toc,footer{max-width:1500px;margin:0 auto;padding-left:40px;padding-right:40px}
+header{padding-top:28px}header h1{font:700 24px system-ui;margin-bottom:6px}header p{color:var(--t2);max-width:980px;font-size:14px}
+nav.toc{position:sticky;top:0;z-index:20;display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px;background:var(--pg);max-width:none}
+nav.toc a,.mode button{padding:4px 12px;border-radius:999px;background:var(--chip);color:var(--t1);text-decoration:none;font:13px system-ui;border:0;cursor:pointer}
+.mode button.on{background:var(--chipon);color:var(--chipont)}
+.mode{display:inline-flex;gap:6px;margin:12px 0}
+h2{font:700 20px system-ui;margin:34px 0 4px}.sub{color:var(--t2);margin-bottom:14px;font-size:13.5px}
+.journey{background:var(--elev);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.journey h3{font:700 16px system-ui}.goal{color:var(--t2);font-size:13px;margin:2px 0 12px}
+.flow{display:flex;align-items:flex-start;overflow-x:auto;padding-bottom:6px}
+.step{flex:0 0 auto;text-align:center;width:132px}.step a{color:inherit;text-decoration:none;display:block}
+.mini{zoom:.3;display:block;margin:4px auto 6px;width:410px}.mini .phone{box-shadow:0 0 0 8px #000}
+.step .cap{font-size:12px;line-height:1.35}.step small{display:block;color:var(--t2)}
+.arrow{flex:0 0 26px;align-self:center;color:var(--t2);text-align:center;margin-top:-30px}
+.grp{font:700 15px system-ui;margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:18px}
+.card{background:var(--elev);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.card .shot{background:var(--pg);padding:16px 0;display:flex;justify-content:center}
+.big{zoom:.78}.card .body{padding:12px 16px 16px;font-size:13px}
+.card h4{font:700 14.5px system-ui;margin-bottom:4px}.card h4 .id{color:var(--t2);font-weight:500;margin-right:6px}
+.card dl{display:grid;grid-template-columns:64px 1fr;gap:3px 8px;margin-top:6px}.card dt{color:var(--t2)}.card dd{margin:0}
+.card ul{margin:4px 0 0 18px}.card li{margin:2px 0}
+code{background:var(--chip);padding:0 5px;border-radius:5px;font-size:12px}
+.nt{background:var(--elev);border:1px solid var(--border);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px}
+footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
+.phone.notab .scroll{bottom:0}
+.sheet{position:absolute;inset:0;background:#0009}.sheet .sp2{position:absolute;left:0;right:0;bottom:0;top:46px;background:var(--bg);border-radius:20px 20px 0 0;overflow:hidden}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:6px auto 0}
+</style>
+<body>
+<header>
+ <h1>SmartTube iOS · 用户旅程(B 方案重绘)</h1>
+ <p>结构与 <code>../user-journey/index.html</code> 一一对应(J1–J5 旅程、S01–S20 界面),但每个界面都按 B 方向重画:密集的双列卡片 / 紧凑列表行、卡片带边框的分层、外置 Filter、统一空状态、"You"式设置页。依据:<code>../ui-review/</code> 的 Codex + Agy 评审,色彩与组件见 <code>../smarttube-ios-design-style.md</code>。</p>
+ <div class="mode"><button data-m="dark" class="on">深色</button><button data-m="light">浅色</button></div>
+</header>
+<nav class="toc"><a href="#journeys">旅程</a><a href="#screens">界面索引</a><a href="#notes">说明与局限</a></nav>
+<main>
+ <section id="journeys"><h2>1 · 用户旅程</h2><p class="sub">与现状相同的五条旅程;缩略图是实时渲染的稿,点击跳到对应界面卡。</p><div id="jr"></div></section>
+ <section id="screens"><h2>2 · 界面索引</h2><p class="sub">每张卡:重绘稿、进入方式、相对现状改了什么(括号里是评审依据)。</p><div id="sc"></div></section>
+ <section id="notes"><h2>3 · 说明与局限</h2>
+  <div class="nt">稿件是静态 HTML:渐变色代替真实封面,CSS 画的底栏代替 Liquid Glass,没有 Dynamic Type。它回答"布局和层级对不对",不回答"真机上渲染得怎样"。</div>
+  <div class="nt">B 方案在 Home/Search/Settings 之外的页面(Library、sheet、PIN、播放器等)是我按 B 的原则推演的,评审里没有对应的 A/B/C 对比,请当作建议稿。</div>
+  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18 播放器在模拟器里是黑屏,这里按常见布局示意,不代表现有实现。</div>
+ </section>
+</main>
+<footer>PROTOTYPE — throwaway · 色彩 token 见 smarttube-ios-design-style.md · 登录态、iPad、横屏未覆盖</footer>
+
+<script>
+/* ---------- helpers ---------- */
+const VID=[
+ ['Building a Native SwiftUI App From Scratch','Swift Weekly','128K views','2 years ago','18:42','linear-gradient(135deg,#2b5876,#4e4376)'],
+ ['Lo-fi Beats to Code To (Live)','Chill Stream','1.2M views','3 days ago','3:51','linear-gradient(135deg,#614385,#516395)'],
+ ['Why Liquid Glass Divides Designers','Design Notes','84K views','5 months ago','12:09','linear-gradient(135deg,#134e5e,#71b280)'],
+ ['Mystery Café: The Full Story','Story Hour','2.3M views','1 year ago','27:15','linear-gradient(135deg,#8e2de2,#4a00e0)'],
+ ['Santa Adley — Winter Live Session','Adley Music','640K views','3 weeks ago','4:20','linear-gradient(135deg,#cb356b,#bd3f32)'],
+ ['10 Terminal Tricks You Missed','CLI Daily','312K views','8 months ago','9:33','linear-gradient(135deg,#355c7d,#c06c84)']];
+const SH=['linear-gradient(160deg,#f12711,#f5af19)','linear-gradient(160deg,#4776e6,#8e54e9)','linear-gradient(160deg,#11998e,#38ef7d)','linear-gradient(160deg,#fc4a1a,#f7b733)'];
+const th=(v,css='')=>`<div class="th press" style="--g:${v[5]};${css}"><div class="pl">▶</div><span class="dur">${v[4]}</span></div>`;
+const chips=(a,on=0)=>`<div class="chips">${a.map((c,i)=>`<div class="chip ${i==on?'on':''}">${c}</div>`).join('')}</div>`;
+const tbar=(t,r='')=>`<div class="tb"><div style="font:700 22px system-ui">${t}</div><div class="sp"></div>${r}</div>`;
+const cardB=v=>`<div style="background:var(--elev);border-radius:12px;overflow:hidden;border:1px solid var(--border)">${th(v,'aspect-ratio:16/9')}<div style="padding:8px 4px 10px 8px;display:flex;gap:2px"><div style="flex:1;min-width:0"><div class="vt" style="font-size:13.5px">${v[0]}</div><div class="meta" style="font-size:11.5px">${v[1]}<br>${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px;height:28px">⋮</div></div></div>`;
+const grid2=l=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 10px">${l.join('')}</div>`;
+const rowL=v=>`<div style="display:flex;gap:10px;padding:8px 4px 8px 14px">${th(v,'width:160px;flex:none;aspect-ratio:16/9;border-radius:8px')}<div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]}</div><div class="meta" style="margin-top:0">${v[2]} · ${v[3]}</div></div><div class="more" style="width:28px">⋮</div></div>`;
+const shorts=()=>`<div class="sh"><span class="s">▶</span>Shorts</div><div style="display:flex;gap:8px;padding:6px 14px 12px;overflow:hidden">${SH.map((g,i)=>`<div class="th" style="--g:${g};flex:none;width:118px;aspect-ratio:9/16;border-radius:10px"><div class="pl">▶</div><div style="position:absolute;left:8px;right:8px;bottom:8px;font:600 12px/1.2 system-ui;color:#fff">Short clip ${i+1}<br><span style="font-weight:400;opacity:.8">${(i+2)*83}K views</span></div></div>`).join('')}</div>`;
+const btn=(t,c='')=>`<span class="btn ${c}">${t}</span>`;
+const empty=(sym,t,m,cta,cta2)=>`<div style="padding:70px 32px 0;text-align:center"><div style="font-size:40px;color:var(--t2)">${sym}</div><div style="font:600 19px system-ui;margin:10px 0 6px">${t}</div><div style="color:var(--t2);font-size:14px;margin-bottom:18px">${m}</div>${cta?btn(cta):''}${cta2?`<div style="margin-top:12px">${btn(cta2,'sec')}</div>`:''}</div>`;
+const field=(txt,ph)=>`<div class="tb" style="gap:8px"><div style="flex:1;height:40px;border-radius:20px;background:var(--card);display:flex;align-items:center;padding:0 14px;gap:8px"><span style="color:var(--t2)">⌕</span><span style="flex:1;${txt?'':'color:var(--t2)'}">${txt||ph}</span>${txt?'<span style="color:var(--t2)">✕</span>':''}</div><div class="ic" style="width:44px;height:44px;border-radius:22px;background:var(--card)">⚟</div></div>`;
+const row=(l,v,o={})=>`<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep);${o.d?'color:var(--err)':''}${o.dim?';opacity:.45':''}"><span style="flex:1">${l}</span>${v?`<span style="color:var(--t2)">${v}</span>`:''}${o.nav?'<span style="color:var(--t2)">›</span>':''}</div>`;
+const tog=(l,on)=>`<div style="display:flex;align-items:center;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><span style="flex:1">${l}</span><span style="width:46px;height:28px;border-radius:14px;background:${on?'var(--acc)':'var(--sep)'};position:relative"><i style="position:absolute;top:2px;${on?'right':'left'}:2px;width:24px;height:24px;border-radius:12px;background:#fff"></i></span></div>`;
+const grp=(t,body,f)=>`<div style="margin:14px 14px 0"><div style="font:600 12px system-ui;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;padding:0 4px 6px">${t}</div><div style="background:var(--elev);border-radius:12px;overflow:hidden;border:1px solid var(--border)">${body.replace(/border-top:\.5px solid var\(--sep\);/,'')}</div>${f?`<div style="font-size:12px;color:var(--t2);padding:6px 4px">${f}</div>`:''}</div>`;
+const tile=(i,t,s)=>`<div style="background:var(--elev);border:1px solid var(--border);border-radius:14px;padding:14px"><div style="font-size:22px">${i}</div><div style="font-weight:600;margin-top:8px">${t}</div><div class="meta">${s}</div></div>`;
+const nav=(l,t,r)=>`<div class="tb" style="justify-content:space-between"><span style="color:var(--acc);min-width:60px">${l||''}</span><b>${t}</b><span style="color:var(--acc);min-width:60px;text-align:right">${r||''}</span></div>`;
+const sheet=(body)=>`<div class="sheet"><div class="sp2"><div class="grab"></div>${body}</div></div>`;
+const seg=(a,on)=>chips(a,on);
+const dot=c=>`<i style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${c};margin-right:6px"></i>`;
+const banner=`<div style="margin:6px 14px;padding:10px 12px;border-radius:12px;background:var(--elev);border:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:13px"><span style="flex:1">Sign in to sync subscriptions &amp; history</span><span class="btn" style="height:32px;padding:0 14px;font-size:13px">Sign In</span><span style="color:var(--t2)">✕</span></div>`;
+const homeTop=tbar('Home','<div class="ic">⌕</div>');
+const homeChips=(on)=>chips(['Recommended','Subscriptions','Home','History','Playlists'],on);
+
+/* ---------- screens ---------- */
+const S={};
+S.S01={g:'Home',t:'Home · 游客默认落地',tab:'Home',enter:'冷启动',
+ html:homeTop+homeChips(0)+banner+grid2([cardB(VID[0]),cardB(VID[1]),cardB(VID[2]),cardB(VID[3])]),
+ chg:['游客直接落在 Recommended,不再是只有一个 Sign In 的空页(Codex/Agy 一致)','登录入口降级为可关闭的横幅,不挡住内容','chip 条右侧加渐隐,提示可横滑']};
+S.S02={g:'Home',t:'Home · Recommended',tab:'Home',enter:'Home › Recommended chip',
+ html:homeTop+homeChips(0)+grid2([cardB(VID[0]),cardB(VID[1]),cardB(VID[2]),cardB(VID[3]),`<div style="grid-column:1/-1;margin:0 -10px">${shorts()}</div>`,cardB(VID[4]),cardB(VID[5])]),
+ chg:['卡片有 1pt 边框 + 抬升底色,深色下不再融进黑底','缩略图只留右下时长;日期并进元数据行,统一 textSecondary','每张卡有显式 ⋮ 菜单;缩略图+标题是一个整体按钮','Shorts 变成带标题、随页滚动的区块,不再吸顶']};
+S.S03={g:'Home',t:'Home · Subscriptions(空)',tab:'Home',enter:'Home › Subscriptions chip',
+ html:homeTop+homeChips(1)+empty('♡','Follow channels','Subscribe to channels to see their latest videos here.','Find channels'),
+ chg:['空状态统一成一个组件:40pt 图标 + 标题 + 一行说明 + 一个主按钮','左右 32pt 内边距,文案不再贴边','按钮改叫 "Find channels" 并聚焦搜索框,而不只是切 Tab']};
+S.S04={g:'Home',t:'登录 · 连接中',tab:null,enter:'S01 横幅 / Settings › Sign in',
+ html:sheet(nav('Cancel','Sign In')+`<div style="padding:150px 32px 0;text-align:center"><div style="width:34px;height:34px;border:3px solid var(--sep);border-top-color:var(--acc);border-radius:50%;margin:0 auto 18px"></div><div style="font:600 18px system-ui">Connecting to Google…</div><div style="color:var(--t2);font-size:14px;margin-top:6px">This usually takes a few seconds.</div></div>`),
+ chg:['保留 Cancel,主文案放大,补一行等待说明','失败/重试做成同位置的可见状态(现有 alert 保留)']};
+S.S05={g:'Home',t:'登录 · 激活页',tab:null,enter:'S04 之后',
+ html:sheet(nav('Cancel','Sign In')+`<div style="padding:18px 24px;text-align:center"><div style="color:var(--t2);font-size:13px">Step 1 of 2</div><div style="font:600 18px system-ui;margin:4px 0 12px">Go to the activation page</div><div style="margin-bottom:14px">${btn('Open google.com/device')}</div><div style="color:var(--t2);font-size:13px;margin-bottom:6px">…then enter this code</div><div style="font:700 36px ui-monospace,monospace;letter-spacing:3px;padding:14px;border-radius:14px;background:var(--card)">ABCD-EFGH</div><div style="margin:16px auto;width:130px;height:130px;border-radius:12px;background:repeating-conic-gradient(var(--t1) 0 25%,var(--bg) 0 50%) 0 0/16px 16px;border:6px solid var(--bg);outline:1px solid var(--border)"></div><div class="meta">Or scan with your phone</div></div>`),
+ chg:['验证码放在二维码上方,首屏就能看到(现状需要滚动,P08)','按钮、验证码、二维码按操作顺序排列,加 Step 1 of 2','设备码为占位文字']};
+S.S06={g:'Home',t:'登录 · 等待授权',tab:null,enter:'S05 输入代码后',
+ html:sheet(nav('Cancel','Sign In')+`<div style="padding:60px 24px;text-align:center"><div style="font:700 36px ui-monospace,monospace;letter-spacing:3px;padding:14px;border-radius:14px;background:var(--card)">ABCD-EFGH</div><div style="width:28px;height:28px;border:3px solid var(--sep);border-top-color:var(--acc);border-radius:50%;margin:26px auto 12px"></div><div style="font:600 16px system-ui">Waiting for approval…</div><div style="color:var(--t2);font-size:13px;margin:6px 0 20px">Code expires in 29:40</div>${btn('Get a new code','sec')}</div>`),
+ chg:['等待态单独成屏,显示倒计时和"换新码"','与 S05 共用同一个 sheet,不再另开 NavigationStack']};
+S.S07={g:'Search',t:'Search · 空态',tab:'Search',enter:'底栏 Search',
+ html:field('','Search videos')+`<div style="padding:4px 16px 6px;display:flex;font:700 16px system-ui"><span style="flex:1">Recent</span><span style="color:var(--acc);font-size:13px;font-weight:600">Clear</span></div>`+['café','swiftui tutorial'].map(t=>`<div style="display:flex;align-items:center;min-height:48px;padding:0 16px;gap:12px;border-top:.5px solid var(--sep)"><span style="color:var(--t2)">↺</span><span style="flex:1">${t}</span><span class="ic" style="color:var(--t2)">↖</span></div>`).join('')+`<div style="padding:16px 16px 6px;font:700 16px system-ui">Suggested</div>`+['music','gaming highlights','cooking','travel vlog','tech news'].map(t=>`<div style="display:flex;align-items:center;min-height:48px;padding:0 16px;gap:12px;border-top:.5px solid var(--sep)"><span style="color:var(--t2)">⌕</span><span style="flex:1">${t}</span><span class="ic" style="color:var(--t2)">↖</span></div>`).join(''),
+ chg:['Filter 在输入框外,44×44 独立按钮','Clear 放到 Recent 标题右侧,去掉错位分隔线的整行','建议词去掉年份(music 2025 → music);右侧 ↖ 填入按钮有 44pt 热区','搜索框底色用 surfaceContainer,深色下看得见轮廓']};
+S.S08={g:'Search',t:'Search · 结果',tab:'Search',enter:'输入关键词并提交',
+ html:field('café')+chips(['All','Videos','Shorts','Today','This week'])+`<div style="padding:4px 14px 2px;color:var(--t2);font-size:12.5px;display:flex;justify-content:space-between"><span>About 1,240 results</span><span style="color:var(--acc);font-weight:600">Sort: Relevance ▾</span></div>`+VID.concat(VID.slice(0,2)).map(rowL).join(''),
+ chg:['紧凑列表行:缩略图左、文字右,标题不再被双列截断','结果数 + 排序一行;常用筛选做成 chip,不必先开弹窗','缩略图失败时保留占位与播放图标,卡片仍可点','移除外层 onTapGesture(与卡片手势竞争)']};
+S.S09={g:'Search',t:'Search · 过滤面板',tab:null,enter:'S08 点 Filter',
+ html:sheet(nav('Cancel','Filters','Apply')+[['Sort by',['Relevance','Upload date','View count','Rating'],0],['Upload date',['Anytime','Last hour','Today','This week'],0],['Type',['All','Video','Channel','Playlist'],0]].map(([t,o,s])=>grp(t,o.map((x,i)=>`<div style="display:flex;align-items:center;min-height:44px;padding:0 16px;border-top:.5px solid var(--sep)"><span style="flex:1">${x}</span>${i==s?'<span style="color:var(--acc)">✓</span>':''}</div>`).join(''))).join('')+`<div style="margin:16px 14px">${btn('Reset filters','sec').replace('class="btn sec"','class="btn sec" style="width:100%;color:var(--err)"')}</div>`),
+ chg:['默认 .large 弹出,一屏能看到更多条件','Reset 放进表单末尾,不再是浮在选项上的底栏玻璃胶囊','Apply 仅在有改动时可用']};
+S.S10={g:'Library',t:'Library · Subs',tab:'Library',enter:'底栏 Library',
+ html:tbar('Library')+chips(['Subs','History','Playlists','RSS Feeds'],0)+empty('♡','No followed channels','Follow channels to see them here.','Find channels'),
+ chg:['有页标题 Library;分段改为与 Home 同款 chip 条,大字号下不再挤成 "RSS…"','与 Home Subscriptions 共用同一个空状态组件','Find channels 打开搜索并聚焦输入框']};
+S.S11={g:'Library',t:'Library · History',tab:'Library',enter:'Library › History',
+ html:tbar('Library')+chips(['Subs','History','Playlists','RSS Feeds'],1)+`<div style="padding:6px 16px;font:700 16px system-ui">On this device</div>`+VID.slice(0,3).map(rowL).join('')+`<div style="margin:12px 14px;padding:14px;border-radius:12px;background:var(--elev);border:1px solid var(--border)"><div style="font-weight:600">YouTube account history</div><div class="meta" style="margin:4px 0 10px">Sign in to see history from your Google account.</div>${btn('Sign In')}</div>`,
+ chg:['说明"本机记录"和"账号历史"的范围,而不是只有一个 Sign In','Sign In 与 Home/Settings 一样用 .sheet,不再 NavigationLink 推入嵌套 NavigationStack']};
+S.S12={g:'Library',t:'Library · Playlists',tab:'Library',enter:'Library › Playlists',
+ html:tbar('Library')+chips(['Subs','History','Playlists','RSS Feeds'],2)+empty('☰','Your playlists live in your account','Sign in to see and play your YouTube playlists.','Sign In'),
+ chg:['明示"登录后才有账号播放列表"','与 S11 共用空状态与 sheet 登录']};
+S.S13={g:'Library',t:'Library · RSS Feeds',tab:'Library',enter:'Library › RSS Feeds',
+ html:tbar('Library','<div class="ic">＋</div><div class="ic">☰</div>')+chips(['Subs','History','Playlists','RSS Feeds'],3)+empty('◉','No RSS feeds yet','Add a channel RSS feed to follow it without an account.','Add RSS Feed'),
+ chg:['删掉内页重复的 "RSS Feeds" 标题栏,操作放进 Library 的导航栏','零订阅源时只保留中央一个 CTA;有源后 ＋ / Manage 才出现在工具栏','两个图标各 44×44']};
+S.S14={g:'Settings',t:'Settings · 顶部',tab:'Settings',enter:'底栏 Settings',
+ html:tbar('Settings')+`<div style="margin:6px 14px;padding:14px;border-radius:16px;background:var(--elev);border:1px solid var(--border);display:flex;gap:12px;align-items:center"><div class="av" style="width:52px;height:52px;font-size:20px;background:var(--ph);color:var(--t2)">?</div><div style="flex:1"><div style="font-weight:600">Guest</div><div class="meta">Sign in to sync subscriptions &amp; history</div></div>${btn('Sign In').replace('class="btn"','class="btn" style="height:36px;padding:0 16px;font-size:14px"')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px">${tile('◐','Appearance','System · YouTube Blue')}${tile('▤','Feed layout','1 column · Shorts shown')}${tile('⏭','SponsorBlock','5 categories active')}${tile('🔒︎','Parental controls','PIN off')}</div>`+grp('General',tog('Background playback',false)+tog('Autoplay next video',true)+row('Language','English ▾'))+grp('About',row('Version','1.4.0')+row('Disable analytics','On')+row('Reset all settings','',{d:1})),
+ chg:['恢复 iOS 导航栏与标题,滚动内容不再穿过状态栏(P02)','账号头部 + 四个快捷方块,取代 6 屏平铺的长表单','Reset 要二次确认;摘要值用 textSecondary']};
+S.S15={g:'Settings',t:'Settings · SponsorBlock 子页',tab:'Settings',enter:'S14 › SponsorBlock 方块',
+ html:nav('‹ Settings','SponsorBlock')+grp('',tog('Enabled',true))+grp('Categories',[['#3ea6ff','Sponsor','Skip'],['#ff4e45','Self-promotion','Skip'],['#ffb300','Interaction reminder','Show skip button'],['#00c853','Intro','Skip'],['#aa66ff','Outro / Credits','Play through']].map(([c,n,a])=>row(dot(c)+n,a+' ▾')).join(''),'“Show skip button” shows a button instead of skipping automatically.'),
+ chg:['SponsorBlock 九个分类从根页收进子页(Codex/Agy 一致)','Show Toast / Nothing 改成 Show skip button / Play through,并有脚注说明','圆点色在深色下要保持可见(Outro 深蓝换成浅紫)']};
+S.S16={g:'Settings',t:'Settings · Visible Sections',tab:'Settings',enter:'S14 › Feed layout › Visible sections',
+ html:nav('‹ Feed layout','Visible Sections','Done')+grp('Visible — drag to reorder',['Home','Recommended 🔒','Subscriptions','History','Playlists'].map(n=>`<div style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><span style="color:var(--err);width:44px">${n.includes('🔒')?'':'⊖'}</span><span style="flex:1">${n}</span><span style="color:var(--t2)">≡</span></div>`).join(''),'Recommended is shown whenever Home is visible.')+grp('Hidden',['Trending','Music'].map(n=>`<div style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><span style="color:#00c853;width:44px">⊕</span><span style="flex:1">${n}</span></div>`).join('')),
+ chg:['Recommended 不再被列进 Hidden:显示为锁定项并说明原因','Edit/Done 模式下才有 ≡ 拖拽把手;⊕/⊖ 有 44pt 热区','VoiceOver 标签 "Show/Hide [section]"']};
+S.S17={g:'Settings',t:'Settings · Set PIN',tab:null,enter:'S14 › Parental controls › Set PIN',
+ html:sheet(nav('Cancel','Set PIN')+`<div style="text-align:center;padding:10px 0 0"><div style="color:var(--t2);font-size:13px">Step 1 of 2</div><div style="font:600 17px system-ui;margin:4px 0 14px">Enter a 4-digit PIN</div><div style="display:flex;gap:16px;justify-content:center;margin-bottom:22px">${[1,1,0,0].map(f=>`<i style="width:14px;height:14px;border-radius:7px;border:1.5px solid var(--t1);background:${f?'var(--t1)':'transparent'}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(3,72px);gap:14px;justify-content:center">${['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k===''?'<i></i>':`<div style="width:72px;height:72px;border-radius:36px;background:var(--card);border:1px solid var(--border);display:grid;place-items:center;font:500 26px system-ui;color:var(--t1)">${k}</div>`).join('')}</div></div>`),
+ chg:['数字与按键用 textPrimary / surfaceContainer,不再继承蓝色 tint(Agy)','72pt 键帽 + 1pt 边框 + 按下态;Delete 有同样键帽','Step 1 of 2 / 2 of 2,并让 VoiceOver 读出']};
+S.S18={g:'Player',t:'播放器(示意)',tab:null,enter:'点任意视频卡',
+ html:`<div style="background:#000;aspect-ratio:16/9;position:relative;margin-top:-1px"><div class="pl" style="position:absolute;inset:0;display:grid;place-items:center;color:#fff8;font-size:40px">▶</div><div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff3"><i style="display:block;width:34%;height:3px;background:var(--redg)"></i></div></div><div style="padding:12px 14px 4px"><div style="font:600 16px/1.3 system-ui">${VID[0][0]}</div><div class="meta">${VID[0][2]} · ${VID[0][3]}</div></div><div style="display:flex;align-items:center;gap:10px;padding:8px 14px"><div class="av">S</div><div style="flex:1"><b>Swift Weekly</b></div>${btn('Subscribe').replace('class="btn"','class="btn" style="height:36px;padding:0 16px;font-size:14px"')}</div>${chips(['👍 Like','Share','Save','SponsorBlock'],-1)}<div class="sh" style="font-size:15px">Up next</div>${VID.slice(1,5).map(rowL).join('')}`,
+ chg:['模拟器里现有播放器是黑屏,这是按常见布局的示意稿','标题 / 频道 / 操作 chip / Up next 用同一套卡片与列表行组件']};
+S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › Feed layout › Excluded channels',
+ html:nav('‹ Feed layout','Excluded Channels')+empty('⊘','No excluded channels','Hide a channel from its ⋮ menu on any video card.'),
+ chg:['空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
+S.S20={g:'Settings',t:'Settings · Accent Color',tab:'Settings',enter:'S14 › Appearance › Accent Color',
+ html:nav('‹ Appearance','Accent Color')+grp('',[['YouTube Blue','var(--acc)',1],['Red','#ff3b30'],['Orange','#ff9500'],['Green','#34c759'],['Teal','#30b0c7'],['Purple','#af52de'],['Pink','#ff2d55']].map(([n,c,s])=>`<div style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><i style="width:18px;height:18px;border-radius:9px;background:${c}"></i><span style="flex:1">${n}</span>${s?'<span style="color:var(--acc)">✓</span>':''}</div>`).join(''),'The accent applies to links and toggles. Buttons and chips keep fixed high-contrast colours.'),
+ chg:['11 项长弹窗菜单改为原生选择列表,保留色点与勾选','Default 与 Blue 重复的问题消失:默认就是 YouTube Blue','脚注说明主按钮/chip 不跟随 accent(保证对比度)']};
+
+/* ---------- journeys ---------- */
+const J=[
+ ['J1 · 游客首次打开并浏览','目标:不登录也能看到内容。现在默认就是 Recommended。',['S01','S02','S03','S18']],
+ ['J2 · 搜索并播放','目标:找到一个视频并打开。',['S07','S08','S09','S18']],
+ ['J3 · 登录(设备码)','目标:用 Google 账号登录。入口:Home 横幅、Settings 头部、Library 空态,全部同一个 sheet。',['S01','S04','S05','S06']],
+ ['J4 · 资料库(Library)','目标:管理订阅、历史、播放列表和 RSS。',['S10','S11','S12','S13']],
+ ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']]];
+const ph=(k)=>{const s=S[k];return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
+window.tabbar=function(on){return '<div class="tabbar">'+[['Home','⌂'],['Search','⌕'],['Library','▤'],['Settings','⚙']].map(t=>'<div class="tab '+(t[0]===on?'on':'')+'"><i>'+t[1]+'</i>'+t[0]+'</div>').join('')+'</div>'};
+function build(){
+ document.getElementById('jr').innerHTML=J.map(([t,g,ids])=>`<div class="journey"><h3>${t}</h3><p class="goal">${g}</p><div class="flow">${ids.map((id,i)=>`${i?'<div class="arrow">→</div>':''}<div class="step"><a href="#${id}"><div class="mini">${ph(id)}</div><div class="cap">${id} ${S[id].t.split(' · ').pop()}</div></a></div>`).join('')}</div></div>`).join('');
+ const groups=['Home','Search','Library','Settings','Player'];
+ document.getElementById('sc').innerHTML=groups.map(g=>`<div class="grp">${g}</div><div class="grid">${Object.keys(S).filter(k=>S[k].g===g).sort().map(k=>{const s=S[k];return `<article class="card" id="${k}"><div class="shot"><div class="big">${ph(k)}</div></div><div class="body"><h4><span class="id">${k}</span>${s.t}</h4><dl><dt>进入</dt><dd>${s.enter}</dd><dt>改动</dt><dd><ul>${s.chg.map(c=>`<li>${c}</li>`).join('')}</ul></dd></dl></div></article>`}).join('')}</div>`).join('');
+}
+function mode(m){document.documentElement.dataset.mode=m;document.body.dataset.mode=m;document.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));history.replaceState(null,'','?mode='+m+location.hash)}
+document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>mode(b.dataset.m));
+build();mode(new URLSearchParams(location.search).get('mode')||'dark');
+</script>
+</body>

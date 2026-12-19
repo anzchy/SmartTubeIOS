@@ -153,6 +153,8 @@ SmartTubeIOS/Sources/SmartTubeIOS/DesignSystem/
 | Search | 1-col, outside Filter, quick chips | Compact list rows, count + sort | Top-result hero + 2-col + active-filter pill |
 | Settings | Grouped list, large title, sub-page | Profile header + shortcut tiles | Search-first accordions |
 
+If B is adopted for all three, [`prototypes/journey-b.html`](prototypes/journey-b.html) redraws the full journey (J1–J5, S01–S20) in that direction, mirroring [`user-journey/index.html`](user-journey/index.html). Screens outside Home/Search/Settings in that file are extrapolated from B's principles, not compared against alternatives.
+
 The prototypes use gradient thumbnails and a CSS-drawn tab bar; they say nothing about real cover art, Liquid Glass rendering, or Dynamic Type.
 
 ## 9. Open questions
