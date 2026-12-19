@@ -3,8 +3,11 @@ import SwiftUI
 // Shared design-system components. Spec: docs/design/smarttube-ios-design-style.md §5–6.
 // Views adopt these in the follow-up issues of #15; this file only defines them.
 
+/// Chip shape for Home and Search chip bars (background and hit shape).
+typealias AppChipShape = Capsule
+
 /// The primary tap target of a video card (thumbnail + title). Gives visible pressed feedback in light and dark.
-/// Scale is dropped under Reduce Motion; the opacity change stays.
+/// Scale is dropped under Reduce Motion; the opacity change stays. Disabled cards are dimmed.
 struct VideoCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         PressedBody(configuration: configuration)
@@ -13,12 +16,13 @@ struct VideoCardButtonStyle: ButtonStyle {
     private struct PressedBody: View {
         let configuration: Configuration
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            let pressed = configuration.isPressed
+            let pressed = configuration.isPressed && isEnabled
             configuration.label
                 .contentShape(Rectangle())
-                .opacity(pressed ? AppMetrics.Press.opacity : 1)
+                .opacity(isEnabled ? (pressed ? AppMetrics.Press.opacity : 1) : AppMetrics.disabledOpacity)
                 .scaleEffect(pressed && !reduceMotion ? AppMetrics.Press.scale : 1)
                 .animation(.easeOut(duration: AppMetrics.Press.duration), value: pressed)
         }
@@ -44,7 +48,9 @@ struct PrimaryPillButtonStyle: ButtonStyle {
                 .frame(minHeight: AppMetrics.minTouchTarget)
                 .background(Capsule().fill(AppColor.ctaFill))
                 .contentShape(Capsule())
-                .opacity(isEnabled ? (configuration.isPressed ? AppMetrics.Press.opacity : 1) : AppMetrics.disabledOpacity)
+                .opacity(
+                    isEnabled ? (configuration.isPressed ? AppMetrics.Press.opacity : 1) : AppMetrics.disabledOpacity
+                )
                 .animation(.easeOut(duration: AppMetrics.Press.duration), value: configuration.isPressed)
         }
     }

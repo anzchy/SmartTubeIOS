@@ -39,9 +39,11 @@ enum AppPalette {
     static let chipSelectedText = ColorToken(light: .init(hex: 0xFFFFFF), dark: .init(hex: 0x0F0F0F))
     static let chipUnselected = ColorToken(light: .init(hex: 0xF2F2F2), dark: .init(hex: 0x272727))
     static let chipUnselectedText = ColorToken(light: .init(hex: 0x0F0F0F), dark: .init(hex: 0xF1F1F1))
-    /// Media state only (watch progress, LIVE badge, Shorts glyph); never a button or link color.
-    /// Light uses `#CC0000` because the LIVE badge carries white text; `#FF0033` is graphics-only on white.
-    static let brandRed = ColorToken(light: .init(hex: 0xCC0000), dark: .init(hex: 0xFF0033))
+    /// Media-state graphics only (watch-progress bar, Shorts glyph); never text, a button or a link color.
+    /// `#FF0033` is 3.96:1 on white, which is why it carries no text.
+    static let brandRed = ColorToken(light: .init(hex: 0xFF0033), dark: .init(hex: 0xFF0033))
+    /// LIVE badge fill behind white text (`#CC0000`, 5.89:1 with white in both modes).
+    static let liveBadge = ColorToken(light: .init(hex: 0xCC0000), dark: .init(hex: 0xCC0000))
     static let destructive = ColorToken(light: .init(hex: 0xCC0000), dark: .init(hex: 0xFF4E45))
     /// Behind white badge text (duration) on thumbnails.
     static let scrim = ColorToken(
@@ -70,6 +72,7 @@ enum AppColor {
     static let chipUnselected = Color(token: AppPalette.chipUnselected)
     static let chipUnselectedText = Color(token: AppPalette.chipUnselectedText)
     static let brandRed = Color(token: AppPalette.brandRed)
+    static let liveBadge = Color(token: AppPalette.liveBadge)
     static let destructive = Color(token: AppPalette.destructive)
     static let scrim = Color(token: AppPalette.scrim)
 }

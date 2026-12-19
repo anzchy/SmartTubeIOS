@@ -2,8 +2,6 @@ import CoreGraphics
 import Foundation
 
 // Design-system metrics. Values: docs/design/smarttube-ios-design-style.md §4 ("Spacing, radius, size").
-// Chips on Home and Search are `Capsule` shapes, so there is no chip radius token.
-
 enum AppMetrics {
     /// The spacing scale: 4 · 8 · 12 · 16 · 24.
     enum Spacing {
@@ -29,12 +27,12 @@ enum AppMetrics {
     static let minTouchTarget: CGFloat = 44
     /// Visual chip height; the hit area is still `minTouchTarget`.
     static let chipHeight: CGFloat = 32
-    static let chipGap: CGFloat = 8
+    static let chipGap: CGFloat = Spacing.small
     static let avatarSize: CGFloat = 36
     static let borderWidth: CGFloat = 1
 
     /// Primary pill button horizontal padding.
-    static let pillHorizontalPadding: CGFloat = 24
+    static let pillHorizontalPadding: CGFloat = Spacing.xLarge
 
     /// Pressed feedback shared by card and pill button styles.
     enum Press {
