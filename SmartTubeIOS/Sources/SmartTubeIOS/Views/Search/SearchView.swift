@@ -44,11 +44,11 @@ public struct SearchView: View {
                     noResultsView
                 }
                 #else
-                if isSearchFocused {
-                    suggestionsListView
-                } else if vm.isLoading || !vm.results.isEmpty {
+                // One suggestions branch, so a focus change does not rebuild the list mid-tap (that swallowed
+                // Clear History when the field lost focus on the same tap).
+                if !isSearchFocused, vm.isLoading || !vm.results.isEmpty {
                     resultsView
-                } else if !vm.query.isEmpty {
+                } else if !isSearchFocused, !vm.query.isEmpty {
                     noResultsView
                 } else {
                     suggestionsListView
@@ -106,7 +106,7 @@ public struct SearchView: View {
                     }
                 if !vm.query.isEmpty {
                     Button {
-                        vm.query = ""
+                        vm.clearQuery()
                     } label: {
                         Image(systemName: AppSymbol.xmarkCircle)
                             .foregroundStyle(AppColor.textSecondary)
@@ -159,8 +159,7 @@ public struct SearchView: View {
                 ForEach(SearchQuickFilter.allCases, id: \.self) { chip in
                     let selected = chip.isSelected(in: vm.filter)
                     Button {
-                        isSearchFocused = false
-                        vm.applyFilter(chip.toggled(in: vm.filter))
+                        applyQuickFilter(chip.toggled(in: vm.filter))
                     } label: {
                         SearchChipLabel(title: LocalizedStringKey(chip.label), isSelected: selected)
                     }
@@ -170,8 +169,7 @@ public struct SearchView: View {
                 }
                 ForEach(sheetOnlyCriteria, id: \.label) { criterion in
                     Button {
-                        isSearchFocused = false
-                        vm.applyFilter(criterion.cleared)
+                        applyQuickFilter(criterion.cleared)
                     } label: {
                         SearchChipLabel(
                             title: LocalizedStringKey(criterion.label), isSelected: true, removable: true)
@@ -184,6 +182,18 @@ public struct SearchView: View {
             }
             .padding(.horizontal)
         }
+    }
+
+    /// While typing, a chip submits the typed term like keyboard Search (recorded in Recent); otherwise it only
+    /// re-runs the current search with the new filter. Either way editing ends so the results show.
+    private func applyQuickFilter(_ filter: SearchFilter) {
+        if isSearchFocused {
+            vm.filter = filter
+            vm.search()
+        } else {
+            vm.applyFilter(filter)
+        }
+        isSearchFocused = false
     }
 
     /// Applied criteria that no quick chip shows: sort order, duration, other content types and dates.
@@ -414,7 +424,17 @@ public struct SearchView: View {
                         Text("Clear History")
                             .font(.subheadline)
                             .frame(maxWidth: .infinity)
+                            #if os(iOS)
+                        .foregroundStyle(AppColor.destructive)
+                        .frame(minHeight: AppMetrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                            #endif
                     }
+                    #if os(iOS)
+                    // Plain style, like the other rows: a list-row button loses its tap to the list's
+                    // dismiss-keyboard gesture while the field is focused.
+                    .buttonStyle(.plain)
+                    #endif
                     .accessibilityIdentifier("search.history.clearAll")
                 }
             }

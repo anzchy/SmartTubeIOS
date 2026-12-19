@@ -392,13 +392,15 @@ final class HomeInteractionsUITests: XCTestCase {
         }
         clearAll.tap()
 
-        Thread.sleep(forTimeInterval: 0.3)
-        XCTAssertFalse(
-            app.buttons["search.history.clear all test a"].exists,
+        // The suggestions list must still be showing, so a hidden list cannot pass the checks below.
+        XCTAssertTrue(bar.exists)
+        XCTAssertTrue(
+            app.buttons["search.history.clear all test a"].waitForNonExistence(timeout: 5),
             "All history entries should be removed after Clear History")
-        XCTAssertFalse(
-            app.buttons["search.history.clear all test b"].exists,
+        XCTAssertTrue(
+            app.buttons["search.history.clear all test b"].waitForNonExistence(timeout: 5),
             "All history entries should be removed after Clear History")
+        XCTAssertFalse(clearAll.exists, "Clear History hides once history is empty")
     }
 
     // MARK: - Tests (from WatchLaterContextMenuUITests)
@@ -493,8 +495,11 @@ final class SearchFiltersUITests: XCTestCase {
         app.buttons["search.quickFilter.\(label)"]
     }
 
-    private func waitUntil(_ format: String, _ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)
+    private func waitUntil(
+        _ format: String, _ element: XCUIElement, value: String? = nil, timeout: TimeInterval = 5
+    ) -> Bool {
+        let predicate = value.map { NSPredicate(format: format, $0) } ?? NSPredicate(format: format)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
@@ -588,6 +593,7 @@ final class SearchFiltersUITests: XCTestCase {
         app.buttons["search.filter.apply"].tap()
         let active = app.buttons["search.activeFilter.Over 20 minutes"]
         XCTAssertTrue(active.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil("exists == false", app.otherElements["search.filterSheet"]))
 
         openSheet()
         XCTAssertTrue(waitUntil("isEnabled == true", reset))
@@ -619,10 +625,14 @@ final class SearchFiltersUITests: XCTestCase {
         bar.typeText("swift")
         let fill = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'search.suggestion.fill.'"))
             .firstMatch
-        if fill.waitForExistence(timeout: 8) {
-            XCTAssertGreaterThanOrEqual(fill.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(fill.frame.height, 44)
-        }
+        XCTAssertTrue(fill.waitForExistence(timeout: 8), "Suggestions show a fill button")
+        XCTAssertGreaterThanOrEqual(fill.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(fill.frame.height, 44)
+        let suggestion = String(fill.identifier.dropFirst("search.suggestion.fill.".count))
+        fill.tap()
+        XCTAssertTrue(
+            waitUntil("value == %@", bar, value: suggestion), "Fill copies the suggestion into the field")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Fill does not submit")
         XCTAssertTrue(chip("Videos").waitForExistence(timeout: 5))
         chip("Videos").tap()
         XCTAssertTrue(waitUntil("exists == false", app.keyboards.firstMatch), "A chip tap ends editing")
@@ -641,5 +651,55 @@ final class SearchFiltersUITests: XCTestCase {
             XCTAssertTrue(element.waitForExistence(timeout: 3), "\(id) missing")
             XCTAssertTrue(element.isHittable, "\(id) should be visible without scrolling")
         }
+    }
+}
+
+// MARK: - SearchFilterSheetLargeTextUITests (#7)
+
+/// At the largest accessibility text size the filter sheet scrolls, and every group, Reset, and Apply stay reachable.
+final class SearchFilterSheetLargeTextUITests: XCTestCase {
+    func testEveryGroupAndActionIsReachableAtLargestTextSize() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "--uitesting", "--uitesting-reset-settings",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        defer { app.terminate() }
+
+        UITestHelpers.tapTab(named: "Search", in: app)
+        let bar = app.textFields["search.bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.tap()
+        bar.typeText("swift")
+        app.keyboards.buttons["search"].firstMatch.tap()
+        let filter = app.buttons["search.filterButton"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.tap()
+        XCTAssertTrue(app.otherElements["search.filterSheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["search.filter.apply"].isHittable, "Apply stays in the toolbar")
+
+        let form = app.collectionViews.firstMatch
+        for id in [
+            "search.filter.sort.3", "search.filter.uploadDate.5", "search.filter.type.4", "search.filter.duration.3",
+            "search.filter.reset",
+        ] {
+            let element = app.buttons[id]
+            var swipes = 0
+            while !(element.exists && element.isHittable), swipes < 12 {
+                form.swipeUp()
+                swipes += 1
+            }
+            XCTAssertTrue(element.isHittable, "\(id) should be reachable by scrolling")
+        }
+        let longVideos = app.buttons["search.filter.duration.3"]
+        var swipes = 0
+        while !longVideos.isHittable, swipes < 6 {
+            form.swipeDown()
+            swipes += 1
+        }
+        longVideos.tap()
+        XCTAssertTrue(app.buttons["search.filter.apply"].isEnabled, "Chips stay usable at large text sizes")
     }
 }

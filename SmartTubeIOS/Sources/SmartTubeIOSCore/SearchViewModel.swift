@@ -74,6 +74,18 @@ public final class SearchViewModel {
         Task { await recordSearch(trimmed) }
     }
 
+    /// Empties the query and drops results, pagination, errors and any in-flight request. The applied filter
+    /// stays (#7).
+    public func clearQuery() {
+        query = ""
+        searchTask?.cancel()
+        searchGeneration += 1
+        results = []
+        nextPageToken = nil
+        isLoading = false
+        error = nil
+    }
+
     // MARK: - History management
 
     /// Loads history from the store into the published `history` property.
@@ -122,6 +134,7 @@ public final class SearchViewModel {
         searchTask?.cancel()
         searchGeneration += 1
         let generation = searchGeneration
+        isLoading = true
         let filter = filter
         searchTask = Task {
             await performSearch(
@@ -132,7 +145,7 @@ public final class SearchViewModel {
     private func performSearch(
         query: String, continuationToken: String?, filter: SearchFilter, generation: Int
     ) async {
-        isLoading = true
+        guard generation == searchGeneration, !Task.isCancelled else { return }
         defer { if generation == searchGeneration { isLoading = false } }
         do {
             let group = try await retryWithBackoff(label: "SearchVM") {

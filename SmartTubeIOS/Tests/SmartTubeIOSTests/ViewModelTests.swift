@@ -943,6 +943,37 @@ struct SearchViewModelTests {
         vm.loadMore()
         await waitForTasks(until: { mock.calls.filter { $0.method == "search" }.count == 3 })
         #expect(mock.calls.last?.args == ["swift", "new"], "Pagination continues the newer request")
+        gate.release(videos, with: VideoGroup(title: "R", videos: []))
+        await waitForTasks(until: { !vm.isLoading })
+    }
+
+    @Test("Clear empties the query, drops results, and ignores the in-flight response (#7)")
+    func clearQueryResetsState() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = VideoGroup(title: "R", videos: [makeVideo("old_AAAAAAA")], nextPageToken: "t")
+        let vm = makeSearchViewModel(api: mock)
+        vm.query = "swift"
+        vm.search()
+        await waitForTasks(until: { !vm.results.isEmpty })
+
+        let gate = SearchGate()
+        mock.searchHandler = { await gate.wait(for: $0) }
+        let videos = SearchFilter(type: .video)
+        vm.applyFilter(videos)
+        await waitForTasks(until: { gate.count == 1 })
+        vm.clearQuery()
+        #expect(vm.query.isEmpty)
+        #expect(vm.results.isEmpty)
+        #expect(!vm.isLoading)
+        #expect(vm.filter == videos, "Clear keeps the applied filter")
+
+        gate.release(videos, with: VideoGroup(title: "R", videos: [makeVideo("late_AAAAAA")]))
+        await waitForTasks(until: { gate.count == 0 })
+        await waitForTasks()
+        #expect(vm.results.isEmpty, "A response that lands after Clear is dropped")
+        vm.loadMore()
+        await waitForTasks()
+        #expect(gate.count == 0, "No pagination continues after Clear")
     }
 
     @Test("A superseded search does not clear the newer request's loading state (#7)")
