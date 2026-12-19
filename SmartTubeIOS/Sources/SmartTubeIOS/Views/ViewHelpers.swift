@@ -226,8 +226,16 @@ enum AppSymbol {
     static let personRectangle = "person.crop.rectangle"
     static let personCircleQuestion = "person.crop.circle.badge.questionmark"
     static let personCircleWarning = "person.crop.circle.badge.exclamationmark"
+    static let personBadgePlus = "person.badge.plus"
+    static let excludedChannel = "person.crop.circle.badge.minus"
 
     // MARK: - Content
+    static let historyOff = "clock.badge.xmark"
+    static let currentQueue = "list.number"
+    static let rssFeed = "dot.radiowaves.left.and.right"
+    static let manageFeeds = "list.bullet.indent"
+    static let disclosure = "chevron.right"
+    static let plus = "plus"
     static let stackLayers = "square.stack"
     static let tvMediabox = "tv.and.mediabox"
     static let tvPlay = "play.tv"

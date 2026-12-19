@@ -86,6 +86,21 @@ public final class SearchViewModel {
         error = nil
     }
 
+    /// Set by `findChannels()`; the search view focuses its field and calls `consumeFocusRequest()` (#9).
+    public private(set) var isFocusRequested = false
+
+    /// Find channels from an empty Subscriptions or Channels section: an empty query, default filters, the
+    /// history kept, and the field focused (#9).
+    public func findChannels() {
+        clearQuery()
+        filter = .default
+        isFocusRequested = true
+    }
+
+    public func consumeFocusRequest() {
+        isFocusRequested = false
+    }
+
     // MARK: - History management
 
     /// Loads history from the store into the published `history` property.

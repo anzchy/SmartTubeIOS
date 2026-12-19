@@ -14,6 +14,9 @@ public final class RSSFeedsViewModel {
 
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
+    /// Feeds the user added, active or not; nil until the first load. Zero means only the add-feed CTA shows
+    /// (#9).
+    public private(set) var configuredFeedCount: Int?
     public var error: Error?
 
     // MARK: - Dependencies
@@ -72,7 +75,9 @@ public final class RSSFeedsViewModel {
     }
 
     private func fetchAll() async {
-        let activeFeeds = await feedStore.allFeeds().filter { $0.isActive }
+        let feeds = await feedStore.allFeeds()
+        configuredFeedCount = feeds.count
+        let activeFeeds = feeds.filter { $0.isActive }
         guard !activeFeeds.isEmpty else {
             videos = []
             return

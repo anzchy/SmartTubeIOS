@@ -24,6 +24,8 @@ enum AppMetrics {
     static let screenInset: CGFloat = 14
     /// Horizontal inset for empty states.
     static let emptyStateInset: CGFloat = 32
+    /// Symbol size in an empty state.
+    static let emptyStateSymbolSize: CGFloat = 40
 
     /// Minimum hit area for any control, in points (Apple HIG).
     static let minTouchTarget: CGFloat = 44

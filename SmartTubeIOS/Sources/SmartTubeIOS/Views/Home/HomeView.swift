@@ -445,10 +445,44 @@ public struct HomeView: View {
             channelListFeed
                 .accessibilityIdentifier("home.sectionContainer")
         } else {
-            sectionFeed
-                .accessibilityIdentifier("home.sectionContainer")
+            Group {
+                #if os(iOS)
+                // History turned off, or an account-only section for a guest (#9): shown without loading first.
+                if let blocking = FeedEmptyStatePolicy.blockingState(
+                    for: selectedSection.type, isSignedIn: auth.isSignedIn, historyEnabled: historyEnabled)
+                {
+                    emptySection(blocking)
+                } else {
+                    sectionFeed
+                }
+                #else
+                sectionFeed
+                #endif
+            }
+            .accessibilityIdentifier("home.sectionContainer")
         }
     }
+
+    #if os(iOS)
+    private var historyEnabled: Bool { store.settings.historyState == .enabled }
+
+    /// An empty or blocked section. Playlists keeps the local Current Queue reachable above it, for guests too.
+    private func emptySection(_ state: FeedEmptyState) -> some View {
+        VStack(spacing: 0) {
+            if selectedSection.type == .playlists, queueVideosCount > 0 {
+                currentQueueRow
+            }
+            FeedEmptyStateView(
+                state: state,
+                onSignIn: { showSignIn = true },
+                onRefresh: { sectionVM.loadContent(refresh: true) }
+            )
+        }
+        // A container, so the section's identifier does not replace the queue row's and the CTA's.
+        .accessibilityElement(children: .contain)
+        .simultaneousGesture(sectionSwipe)
+    }
+    #endif
 
     @ViewBuilder
     private var channelListFeed: some View {
@@ -467,7 +501,17 @@ public struct HomeView: View {
         }
     }
 
+    @ViewBuilder
     private var homeSignedOutPrompt: some View {
+        #if os(iOS)
+        AppEmptyStateView(
+            symbol: AppSymbol.personCircleQuestion,
+            title: "Sign in to see your feed",
+            message: "Your Home feed comes from your Google account.",
+            primary: AppEmptyStateAction("Sign In", identifier: "emptyState.signIn") { showSignIn = true }
+        )
+        .simultaneousGesture(sectionSwipe)
+        #else
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
                 .font(.system(size: 60))
@@ -480,8 +524,6 @@ public struct HomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        #if os(iOS)
-        .simultaneousGesture(sectionSwipe)
         #endif
     }
 
@@ -936,7 +978,7 @@ public struct HomeView: View {
 
     @ViewBuilder private var currentQueueRow: some View {
         HStack(spacing: 12) {
-            Image(systemName: "list.number")
+            Image(systemName: AppSymbol.currentQueue)
                 .font(.title2)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(Color.accentColor)
@@ -950,7 +992,7 @@ public struct HomeView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: "chevron.right")
+            Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -968,7 +1010,14 @@ public struct HomeView: View {
         Divider().padding(.horizontal)
     }
 
+    @ViewBuilder
     private var feedEmptyState: some View {
+        #if os(iOS)
+        emptySection(
+            FeedEmptyStatePolicy.emptyState(
+                for: selectedSection.type, isSignedIn: auth.isSignedIn, historyEnabled: historyEnabled,
+                authRequired: sectionVM.isAuthRequired))
+        #else
         VStack(spacing: 16) {
             if sectionVM.isAuthRequired && !auth.isSignedIn {
                 Image(systemName: AppSymbol.personCircleWarning)
@@ -994,7 +1043,7 @@ public struct HomeView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button("Search") {
-                    NotificationCenter.default.post(name: .navigateToSearch, object: nil)
+                    NotificationCenter.default.post(name: .findChannels, object: nil)
                 }
                 .buttonStyle(.borderedProminent)
             } else {
@@ -1010,8 +1059,6 @@ public struct HomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        #if os(iOS)
-        .simultaneousGesture(sectionSwipe)
         #endif
     }
 

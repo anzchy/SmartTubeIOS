@@ -904,3 +904,177 @@ final class VideoActionSheetUITests: XCTestCase {
         XCTAssertTrue(app.textFields["search.bar"].waitForExistence(timeout: 5))
     }
 }
+// MARK: - EmptyStatesUITests (#9)
+
+/// One empty-state component and one sign-in sheet across Home, Library and Settings; Find channels; guest
+/// History and Current Queue. Guests only (`--uitesting-sign-out`); on-device stores are seeded per test.
+final class EmptyStatesUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    private func launch(_ extra: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments +=
+            [
+                "--uitesting", "--uitesting-reset-settings", "--uitesting-sign-out", "--uitesting-follows=none",
+            ] + extra
+        app.launch()
+    }
+
+    private func selectChip(_ title: String) {
+        UITestHelpers.tapTab(named: "Home", in: app)
+        let chipBar = app.scrollViews["home.chipBar"].firstMatch
+        XCTAssertTrue(chipBar.waitForExistence(timeout: 10), "Home chip bar")
+        let chip = chipBar.buttons[title].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "\(title) chip")
+        UITestHelpers.scrollChipIntoView(chip, in: chipBar, app: app)
+        chip.tap()
+    }
+
+    private func selectLibrarySegment(_ title: String) {
+        UITestHelpers.tapTab(named: "Library", in: app)
+        let segment = app.buttons["library.picker.\(title.lowercased())"].firstMatch
+        XCTAssertTrue(segment.waitForExistence(timeout: 5), "\(title) segment")
+        segment.tap()
+    }
+
+    /// Opens the sign-in sheet with `button`, checks it is a sheet (its own Cancel), and closes it.
+    private func assertSignInSheet(from button: XCUIElement, _ origin: String) {
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(origin): Sign In button")
+        button.tap()
+        let signIn = app.navigationBars["Sign In"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5), "\(origin): sign-in sheet")
+        signIn.buttons["Cancel"].tap()
+        XCTAssertTrue(signIn.waitForNonExistence(timeout: 5), "\(origin): sheet closes")
+    }
+
+    func testSignInIsASheetFromHomeLibraryAndSettings() {
+        launch()
+        selectChip("Home")
+        assertSignInSheet(from: app.buttons["emptyState.signIn"].firstMatch, "Home")
+
+        selectLibrarySegment("Playlists")
+        assertSignInSheet(from: app.buttons["emptyState.signIn"].firstMatch, "Library")
+        // Back on Library, not pushed anywhere: the segment picker is still there.
+        XCTAssertTrue(app.segmentedControls["library.sectionPicker"].exists)
+
+        UITestHelpers.tapTab(named: "Settings", in: app)
+        assertSignInSheet(from: app.buttons["settings.signInButton"].firstMatch, "Settings")
+    }
+
+    func testSubscriptionsEmptyStateIsIdenticalInHomeAndLibrary() {
+        launch()
+        let title = app.staticTexts["Follow channels to see their latest videos here"]
+        let help = app.staticTexts["Search for a channel and tap Follow."]
+        let findChannels = app.buttons["emptyState.findChannels"]
+
+        selectChip("Subscriptions")
+        XCTAssertTrue(findChannels.waitForExistence(timeout: 15), "Home Subscriptions empty state")
+        XCTAssertTrue(title.exists && help.exists)
+        XCTAssertEqual(findChannels.label, "Find channels")
+
+        selectLibrarySegment("Subs")
+        XCTAssertTrue(findChannels.waitForExistence(timeout: 15), "Library Subs empty state")
+        XCTAssertTrue(title.exists && help.exists)
+        XCTAssertEqual(findChannels.label, "Find channels")
+    }
+
+    /// Find channels opens Search empty and focused; opening the Search tab directly never forces focus (#7).
+    func testFindChannelsFocusesAnEmptySearchField() {
+        launch()
+        UITestHelpers.tapTab(named: "Search", in: app)
+        let field = app.textFields["search.bar"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Search field")
+        XCTAssertFalse(hasFocus(field), "Opening Search directly does not focus the field")
+        field.tap()
+        field.typeText("leftover")
+        // Tapping the suggestions list unfocuses the field, so the keyboard no longer covers the tab bar.
+        app.staticTexts["Suggestions"].firstMatch.tap()
+        XCTAssertTrue(app.tabBars.buttons["Library"].waitForExistence(timeout: 5))
+        UITestHelpers.tapTab(named: "Library", in: app)
+
+        let findChannels = app.buttons["emptyState.findChannels"]
+        XCTAssertTrue(findChannels.waitForExistence(timeout: 15), "Library Subs Find channels")
+        findChannels.tap()
+
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate { element, _ in (element as? XCUIElement).map(self.hasFocus) ?? false },
+            object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "The search field is focused")
+        XCTAssertTrue(app.tabBars.buttons["Search"].isSelected)
+        XCTAssertEqual(field.value as? String ?? "", "Search YouTube", "The query is cleared (placeholder shows)")
+    }
+
+    /// A hardware keyboard can hide the software one, so read focus from the element itself.
+    private func hasFocus(_ element: XCUIElement) -> Bool {
+        (element.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+    }
+
+    func testGuestHistoryShowsLocalEntriesInHomeAndLibrary() {
+        launch(["--uitesting-history=seeded"])
+        let entry = app.staticTexts["Fixture video"].firstMatch
+
+        selectChip("History")
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Home History shows the local entry to a guest")
+        XCTAssertFalse(app.buttons["emptyState.signIn"].exists)
+
+        selectLibrarySegment("History")
+        XCTAssertTrue(entry.waitForExistence(timeout: 15), "Library History shows the local entry to a guest")
+        XCTAssertFalse(app.buttons["emptyState.signIn"].exists)
+    }
+
+    func testGuestHistoryEmptyIsLocalNotSignIn() {
+        launch(["--uitesting-history=empty"])
+        selectLibrarySegment("History")
+        XCTAssertTrue(app.staticTexts["No watch history yet"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["emptyState.signIn"].exists)
+    }
+
+    func testHistoryDisabledHasItsOwnStateAndTurnsBackOn() {
+        launch(["--uitesting-history=seeded", "--uitesting-history-disabled"])
+        selectLibrarySegment("History")
+        let turnOn = app.buttons["emptyState.turnOnHistory"]
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Watch history is off"].exists)
+        XCTAssertFalse(app.staticTexts["Fixture video"].exists, "Entries stay hidden while History is off")
+
+        turnOn.tap()
+        XCTAssertTrue(app.staticTexts["Fixture video"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    func testGuestReachesCurrentQueueBesidePlaylistsSignIn() {
+        launch(["--uitesting-queue=seeded"])
+        selectLibrarySegment("Playlists")
+        let queue = app.descendants(matching: .any)["library.currentQueueRow"].firstMatch
+        XCTAssertTrue(queue.waitForExistence(timeout: 10), "Library: Current Queue row for a guest")
+        XCTAssertTrue(app.buttons["emptyState.signIn"].exists, "Library: Playlists sign-in stays alongside")
+
+        queue.tap()
+        XCTAssertTrue(app.staticTexts["Fixture video"].firstMatch.waitForExistence(timeout: 10), "Queue opens")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        selectChip("Playlists")
+        let homeQueue = app.descendants(matching: .any)["home.currentQueueRow"].firstMatch
+        XCTAssertTrue(homeQueue.waitForExistence(timeout: 10), "Home: Current Queue row for a guest")
+        XCTAssertTrue(app.buttons["emptyState.signIn"].exists, "Home: Playlists sign-in stays alongside")
+    }
+
+    func testExcludedChannelsEmptyHasNoEditButton() {
+        launch()
+        UITestHelpers.tapTab(named: "Settings", in: app)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Excluded Channels'")).firstMatch
+        let form = app.collectionViews.firstMatch
+        UITestHelpers.scrollUntilVisible(row, in: form)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["No Excluded Channels"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Excluded Channels"].buttons["Edit"].exists, "Nothing to edit")
+    }
+}

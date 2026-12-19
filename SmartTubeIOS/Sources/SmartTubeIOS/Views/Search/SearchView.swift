@@ -80,6 +80,16 @@ public struct SearchView: View {
         .onChange(of: isSearchFocused) { _, focused in
             if focused { Task { await vm.updateSuggestions(for: vm.query) } }
         }
+        #if os(iOS)
+        // Find channels (#9) asks for focus; opening the tab directly never does, so a previous search stays as
+        // it was (#7). `initial` covers the request arriving before this tab's view first appears.
+        .onChange(of: vm.isFocusRequested, initial: true) { _, requested in
+            guard requested else { return }
+            vm.consumeFocusRequest()
+            // The field only accepts focus once the tab switch has put it in a window.
+            Task { @MainActor in isSearchFocused = true }
+        }
+        #endif
     }
 
     // MARK: - Search bar

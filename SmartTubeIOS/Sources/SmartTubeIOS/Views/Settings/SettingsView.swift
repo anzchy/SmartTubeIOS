@@ -720,21 +720,24 @@ struct SponsorBlockExcludedChannelsView: View {
         @Bindable var store = store
         let sortedChannels = store.settings.sponsorBlockExcludedChannels
             .sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-        return List {
+        return Group {
             if sortedChannels.isEmpty {
-                ContentUnavailableView(
-                    "No Excluded Channels",
-                    systemImage: "person.crop.circle.badge.minus",
-                    description: Text(
-                        "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.")
+                // Outside the List and without Edit: there is nothing to edit (#9).
+                AppEmptyStateView(
+                    symbol: AppSymbol.excludedChannel,
+                    title: "No Excluded Channels",
+                    message: "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here."
                 )
+                .accessibilityIdentifier("excludedChannels.empty")
             } else {
-                ForEach(sortedChannels, id: \.key) { channelId, title in
-                    Text(title)
-                }
-                .onDelete { indices in
-                    let ids = indices.map { sortedChannels[$0].key }
-                    ids.forEach { store.settings.sponsorBlockExcludedChannels.removeValue(forKey: $0) }
+                List {
+                    ForEach(sortedChannels, id: \.key) { channelId, title in
+                        Text(title)
+                    }
+                    .onDelete { indices in
+                        let ids = indices.map { sortedChannels[$0].key }
+                        ids.forEach { store.settings.sponsorBlockExcludedChannels.removeValue(forKey: $0) }
+                    }
                 }
             }
         }
@@ -743,7 +746,9 @@ struct SponsorBlockExcludedChannelsView: View {
         .toolbar(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            EditButton()
+            if !sortedChannels.isEmpty {
+                EditButton()
+            }
         }
         #endif
     }
