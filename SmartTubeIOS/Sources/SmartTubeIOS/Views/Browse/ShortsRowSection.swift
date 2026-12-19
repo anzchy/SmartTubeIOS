@@ -143,6 +143,11 @@ struct ShortsRowSection: View {
                         .frame(maxWidth: .infinity)
                         .aspectRatio(9 / 16, contentMode: .fit)
                         .accessibilityIdentifier("shorts.card.\(video.id)")
+                        .onAppear {
+                            // iOS 17 has no `onScrollGeometryChange` (below). This list is lazy, so the last card
+                            // appearing means the user reached the end: page from here (#6, Home's See all).
+                            if #unavailable(iOS 18), video.id == videos.last?.id { loadMore?() }
+                        }
                 }
             }
             .padding(.horizontal)

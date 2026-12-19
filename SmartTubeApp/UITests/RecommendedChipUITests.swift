@@ -226,15 +226,18 @@ final class RecommendedChipUITests: XCTestCase {
         XCTAssertTrue(homeChip.isSelected, "Home chip must be selected after tapping back")
         XCTAssertFalse(recChip.isSelected, "Recommended chip must be deselected after switching back to Home")
 
-        // The home feed should be visible again.
-        let cardPredicate = UITestHelpers.videoCardPredicate
-        let cards = app.descendants(matching: .any).matching(cardPredicate)
+        // The Home content should be visible again: video cards when signed in, or the guest prompt (#6:
+        // guests open on Recommended; the Home chip keeps its sign-in prompt).
+        let homeContent = app.descendants(matching: .any).matching(
+            NSCompoundPredicate(orPredicateWithSubpredicates: [
+                UITestHelpers.videoCardPredicate, NSPredicate(format: "label == 'Sign in to see your feed'"),
+            ]))
         let feedLoaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
-            object: cards)
+            object: homeContent)
         XCTAssertEqual(
             XCTWaiter().wait(for: [feedLoaded], timeout: 20), .completed,
-            "Home feed should show video cards after switching back from Recommended")
+            "Home should show its feed (or the guest prompt) after switching back from Recommended")
     }
 
     /// When not signed in, the Recommended feed must load more videos after

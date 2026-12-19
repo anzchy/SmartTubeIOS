@@ -425,3 +425,166 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
                 + "Blank cells usually mean duplicate video IDs reached ForEach.")
     }
 }
+
+// MARK: - HomeGuestUITests (#6)
+
+/// Guest Home (#6): opens on Recommended with videos, shows a dismissible sign-in banner, keeps the chip strip
+/// still when a visible chip is tapped, and places a titled Shorts shelf inside the scrolling feed.
+/// Each test launches its own signed-out app (`--uitesting-sign-out` clears only the in-memory session).
+final class HomeGuestUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .portrait
+        #endif
+    }
+
+    override func tearDown() {
+        app?.terminate()
+        app = nil
+        super.tearDown()
+    }
+
+    private func launchGuest(resetSettings: Bool = true, extra: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments =
+            ["--uitesting", "--uitesting-sign-out"] + (resetSettings ? ["--uitesting-reset-settings"] : []) + extra
+        app.launch()
+    }
+
+    private func chip(_ title: String) -> XCUIElement {
+        app.scrollViews["home.chipBar"].buttons[title].firstMatch
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func waitUntil(_ format: String, _ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    func testGuestOpensOnRecommendedWithVideos() throws {
+        launchGuest()
+        let recommended = chip("Recommended")
+        XCTAssertTrue(recommended.waitForExistence(timeout: 10), "Guests must see a Recommended chip")
+        XCTAssertTrue(recommended.isSelected, "Guests should open on Recommended")
+        guard UITestHelpers.waitForVideoCards(in: app, timeout: 30) != nil else {
+            throw XCTSkip("The public feed did not load (network)")
+        }
+        XCTAssertFalse(
+            app.staticTexts["Sign in to see your feed"].exists, "Guests should see videos, not the sign-in prompt")
+    }
+
+    func testTappingVisibleChipDoesNotMoveStrip() {
+        launchGuest()
+        let home = chip("Home")
+        let subscriptions = chip("Subscriptions")
+        XCTAssertTrue(subscriptions.waitForExistence(timeout: 10))
+        XCTAssertTrue(subscriptions.isHittable, "Subscriptions should be fully visible without scrolling")
+        let before = home.frame.minX
+        subscriptions.tap()
+        XCTAssertTrue(waitUntil("isSelected == true", subscriptions), "The tapped chip should become selected")
+        XCTAssertEqual(home.frame.minX, before, accuracy: 0.5, "Tapping a visible chip must not scroll the strip")
+    }
+
+    /// #159's section swipe still works, but a swipe on the Shorts shelf scrolls the shelf only (#6).
+    func testSectionSwipeIgnoresShortsShelf() throws {
+        launchGuest()
+        // Positive control on a surface without buttons (guest Home's prompt uses the same swipe): a press that
+        // starts on a card's play button is a tap, so cards cannot host this check.
+        let home = chip("Home")
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        home.tap()
+        let prompt = app.staticTexts["Sign in to see your feed"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch
+        let y = (prompt.frame.minY - 120) / window.frame.height
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: y))
+            .press(
+                forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: y)),
+                withVelocity: .default, thenHoldForDuration: 0)
+        XCTAssertTrue(
+            waitUntil("isSelected == true", chip("Recommended")), "Swiping left on Home should open Recommended")
+
+        guard UITestHelpers.waitForVideoCards(in: app, timeout: 30) != nil else {
+            throw XCTSkip("The public feed did not load (network)")
+        }
+        let shelf = element("recommended.shortsRow")
+        guard shelf.waitForExistence(timeout: 20) else { throw XCTSkip("No Shorts loaded (network)") }
+        let feed = app.scrollViews.containing(NSPredicate(format: "identifier == 'recommended.shortsRow'")).firstMatch
+        UITestHelpers.scrollUntilVisible(shelf, in: feed)
+        let start = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.2))
+        start.press(
+            forDuration: 0.05, thenDragTo: shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2)),
+            withVelocity: .default, thenHoldForDuration: 0)
+        XCTAssertTrue(chip("Recommended").isSelected, "Swiping the Shorts shelf must not switch sections")
+    }
+
+    func testSignInBannerDismissalSurvivesRelaunchAndReset() {
+        launchGuest()
+        XCTAssertTrue(element("home.signInBanner").waitForExistence(timeout: 10), "Guests should see the banner")
+        app.buttons["home.signInBanner.dismiss"].tap()
+        XCTAssertTrue(waitUntil("exists == false", element("home.signInBanner")), "Dismiss should hide the banner")
+
+        // Relaunch without resetting settings: the dismissal is remembered on the device.
+        app.terminate()
+        launchGuest(resetSettings: false)
+        XCTAssertTrue(chip("Recommended").waitForExistence(timeout: 10))
+        XCTAssertFalse(element("home.signInBanner").exists, "A dismissed banner must stay hidden after relaunch")
+
+        // Reset All Settings brings it back.
+        UITestHelpers.tapTab(named: "Settings", in: app)
+        let form = app.collectionViews.firstMatch
+        let reset = form.buttons["settings.resetAllButton"]
+        UITestHelpers.scrollUntilVisible(reset, in: form, maxSwipes: 15)
+        XCTAssertTrue(reset.waitForExistence(timeout: 5), "settings.resetAllButton not found")
+        reset.tap()
+        let confirm = app.buttons["settings.resetAllConfirmButton"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        UITestHelpers.tapTab(named: "Home", in: app)
+        XCTAssertTrue(
+            element("home.signInBanner").waitForExistence(timeout: 10), "Reset All Settings should restore the banner")
+    }
+
+    func testShortsShelfSitsInFeedAndSeeAllOpensShorts() throws {
+        launchGuest(extra: ["--uitesting-enable-shorts"])
+        guard UITestHelpers.waitForVideoCards(in: app, timeout: 30) != nil else {
+            throw XCTSkip("The public feed did not load (network)")
+        }
+        let shelf = element("recommended.shortsRow")
+        guard shelf.waitForExistence(timeout: 30) else { throw XCTSkip("No Shorts loaded (network)") }
+
+        // The shelf follows the third ordinary video (one column on iPhone portrait) and is not pinned on top.
+        // The vertical feed is the scroll view that contains the shelf (the shelf is itself a horizontal one).
+        let feed = app.scrollViews.containing(NSPredicate(format: "identifier == 'recommended.shortsRow'")).firstMatch
+        let cards = UITestHelpers.videoCardContainers(in: app)
+        XCTAssertGreaterThanOrEqual(cards.count, 3, "Expected at least three ordinary videos")
+        XCTAssertLessThanOrEqual(
+            cards.element(boundBy: 2).frame.maxY, shelf.frame.minY + 1, "The shelf should follow the third video")
+        if cards.count > 3 {
+            XCTAssertGreaterThanOrEqual(
+                cards.element(boundBy: 3).frame.minY, shelf.frame.maxY - 1, "The fourth video should follow the shelf")
+        }
+
+        // It scrolls with the feed.
+        UITestHelpers.scrollUntilVisible(shelf, in: feed)
+        let shownAt = shelf.frame.minY
+        feed.swipeUp()
+        XCTAssertLessThan(shelf.frame.minY, shownAt, "The shelf should scroll away with the feed")
+
+        // See all opens the dedicated Shorts section. Scroll back above the shelf, then down to See all.
+        feed.swipeDown()
+        feed.swipeDown()
+        let seeAll = app.buttons["home.shortsShelf.seeAll"]
+        UITestHelpers.scrollUntilVisible(seeAll, in: feed)
+        XCTAssertTrue(seeAll.waitForExistence(timeout: 5), "See all should show when the Shorts section is enabled")
+        seeAll.tap()
+        XCTAssertTrue(waitUntil("isSelected == true", chip("Shorts"), timeout: 10), "See all should select Shorts")
+    }
+}
