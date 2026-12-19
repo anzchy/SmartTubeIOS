@@ -72,6 +72,13 @@ struct HomeSectionPolicyTests {
         #expect(reconciled.type == .home)
     }
 
+    @Test("Without the fallback (tvOS and native macOS) an emptied strip stays empty, as before")
+    func emptyWithoutFallback() {
+        let visible = HomeSectionPolicy.visibleSections(
+            enabled: [.shorts], isSignedIn: true, hideShorts: true, recommendedWhenSignedIn: false, neverEmpty: false)
+        #expect(visible.isEmpty)
+    }
+
     @Test("An empty saved list falls back to the default sections")
     func emptyFallsBack() {
         let visible = HomeSectionPolicy.visibleSections(enabled: [], isSignedIn: true, hideShorts: false)

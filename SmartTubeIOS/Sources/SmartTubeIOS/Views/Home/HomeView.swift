@@ -32,7 +32,9 @@ public struct HomeView: View {
     /// Whether the last auth update carried a token; detects sign-out.
     @State private var hadAuthToken = false
     /// Global frame of the Shorts shelf; the section swipe ignores drags that start on it.
-    @State private var shortsShelfFrame: CGRect = .null
+    /// Global frames of the Shorts shelves on screen, keyed by shelf and section, so a shelf that is leaving
+    /// cannot clear the frame of the one replacing it. The section swipe ignores drags that start on them.
+    @State private var shortsShelfFrames: [String: CGRect] = [:]
     #endif
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: Video?
@@ -70,10 +72,16 @@ public struct HomeView: View {
     }
 
     private var visibleSections: [BrowseSection] {
-        HomeSectionPolicy.visibleSections(
+        #if os(iOS)
+        let neverEmpty = true
+        #else
+        let neverEmpty = false  // tvOS and native macOS keep master's behaviour
+        #endif
+        return HomeSectionPolicy.visibleSections(
             enabled: store.settings.enabledSections,
             isSignedIn: !isGuest,
-            hideShorts: store.settings.hideShorts
+            hideShorts: store.settings.hideShorts,
+            neverEmpty: neverEmpty
         )
     }
 
@@ -176,8 +184,12 @@ public struct HomeView: View {
             #if os(iOS)
             // Sign-in reloads the active section (`updateAuthToken`); on sign-out reload it too, so the previous
             // account's feed, playlists or history never stays on screen (#6: refresh the section in place).
-            if hadAuthToken, auth.accessToken == nil, selectedSection.type != .home {
-                sectionVM.reload(section: selectedSection)
+            if hadAuthToken, auth.accessToken == nil {
+                subscriptionsChannelFilter = nil
+                // While Home is selected, `sectionVM` still caches the last non-Home section; reload that too so
+                // reopening it never shows the previous account's data.
+                let cached = selectedSection.type != .home ? selectedSection : sectionVM.currentSection
+                if cached.type != .home { sectionVM.reload(section: cached) }
             }
             hadAuthToken = auth.accessToken != nil
             #endif
@@ -406,7 +418,7 @@ public struct HomeView: View {
         // that starts on the shelf scrolls the shelf and must not also switch sections.
         DragGesture(minimumDistance: 30, coordinateSpace: .global)
             .onEnded { value in
-                guard !shortsShelfFrame.contains(value.startLocation) else { return }
+                guard !shortsShelfFrames.values.contains(where: { $0.contains(value.startLocation) }) else { return }
                 let dx = value.translation.width
                 let dy = value.translation.height
                 guard abs(dx) > 80, abs(dx) > abs(dy) * 2 else { return }
@@ -575,7 +587,8 @@ public struct HomeView: View {
     /// Titled, playable preview of Shorts. **See all** opens the dedicated Shorts section when it is enabled,
     /// which also gives iOS 17 (no horizontal near-end paging) access to every Short.
     private func shortsShelf(_ videos: [Video], id: String, loadMore: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let shelfKey = "\(id)|\(selectedSection.id)"
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Shorts")
                     .font(.headline)
@@ -602,9 +615,9 @@ public struct HomeView: View {
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {
-                shortsShelfFrame = $0
+                shortsShelfFrames[shelfKey] = $0
             }
-            .onDisappear { shortsShelfFrame = .null }
+            .onDisappear { shortsShelfFrames[shelfKey] = nil }
         }
         .padding(.vertical, AppMetrics.Spacing.small)
     }

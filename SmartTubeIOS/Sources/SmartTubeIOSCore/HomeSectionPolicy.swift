@@ -13,11 +13,13 @@ public enum HomeSectionPolicy {
     /// - Signed-in users get `Recommended` after `Home` unless `recommendedWhenSignedIn` is `false`.
     /// - A saved position for `Recommended` is kept.
     /// - `hideShorts` removes the `Shorts` chip.
+    /// - `neverEmpty`: when filtering removes every chip, return `[Home]` instead of an empty strip.
     public static func visibleSections(
         enabled: [BrowseSection.SectionType],
         isSignedIn: Bool,
         hideShorts: Bool,
-        recommendedWhenSignedIn: Bool = true
+        recommendedWhenSignedIn: Bool = true,
+        neverEmpty: Bool = true
     ) -> [BrowseSection] {
         var sections =
             enabled.isEmpty
@@ -37,7 +39,7 @@ public enum HomeSectionPolicy {
             sections.removeAll { $0.type == .shorts }
         }
         // Never an empty strip (e.g. Shorts as the only saved section with Hide Shorts on).
-        return sections.isEmpty ? [BrowseSection(type: .home)] : sections
+        return sections.isEmpty && neverEmpty ? [BrowseSection(type: .home)] : sections
     }
 
     /// The section Home opens on: `Recommended` for guests (videos without extra taps), otherwise the first chip.
