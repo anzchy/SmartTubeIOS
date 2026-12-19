@@ -77,7 +77,7 @@ final class HideShortsHomeUITests: XCTestCase {
                 XCTNSPredicateExpectation(
                     predicate: NSPredicate(format: "count > 5"),
                     object: app.descendants(matching: .any).matching(
-                        NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+                        UITestHelpers.videoCardPredicate
                     )
                 )
             ],
@@ -127,7 +127,7 @@ final class HideShortsHomeUITests: XCTestCase {
                 XCTNSPredicateExpectation(
                     predicate: NSPredicate(format: "count > 3"),
                     object: app.descendants(matching: .any).matching(
-                        NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+                        UITestHelpers.videoCardPredicate
                     )
                 )
             ],

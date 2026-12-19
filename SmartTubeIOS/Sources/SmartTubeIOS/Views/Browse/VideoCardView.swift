@@ -605,23 +605,23 @@ public struct VideoCardView: View {
     // separate ≥ 44 pt controls. Card padding also opens the video. The date moved from the thumbnail into
     // the merged metadata line `Channel · views · age`.
 
-    /// The play target. `accessible: false` is a duplicate tap area (compact thumbnail) that VoiceOver skips,
-    /// so VoiceOver still reads one play button per card. Without `onSelect` the label renders as-is.
+    /// The one play target per card. Without `onSelect` the label renders as-is, still named `video.card.title`.
     @ViewBuilder
-    private func playButton<Label: View>(accessible: Bool = true, @ViewBuilder _ label: () -> Label) -> some View {
+    private func playButton<Label: View>(@ViewBuilder _ label: () -> Label) -> some View {
         if let onSelect {
             Button(action: onSelect, label: label)
                 .buttonStyle(.videoCard)
                 .accessibilityLabel(Text(displayTitle))
                 // The title merges into the button, so the button carries the title identifier.
-                .accessibilityIdentifier(accessible ? "video.card.title" : "video.card.thumbnail")
+                .accessibilityIdentifier("video.card.title")
                 .accessibilityHint(
                     isPlaylistContainer
                         ? Text("Opens the playlist", bundle: .module) : Text("Plays the video", bundle: .module)
                 )
-                .accessibilityHidden(!accessible)
         } else {
             label()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("video.card.title")
         }
     }
 
@@ -654,28 +654,34 @@ public struct VideoCardView: View {
     }
 
     private var iosCompactLayout: some View {
-        HStack(alignment: .top, spacing: 10) {
-            // Same action as the title button; hidden from VoiceOver so the card reads one play button.
-            playButton(accessible: false) {
+        playButton {
+            HStack(alignment: .top, spacing: Self.compactGap) {
                 cardThumbnail(cornerRadius: 6)
-                    .frame(width: 120, height: 68)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                playButton {
+                    .frame(width: Self.compactThumbnailWidth, height: 68)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(displayTitle)
                         .font(.subheadline)
                         .foregroundStyle(AppColor.textPrimary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // Reserved strip under the title: the metadata row is laid over it, so the play
+                    // button and the channel / `···` controls never share a hit region.
+                    Color.clear.frame(height: AppMetrics.minTouchTarget)
                 }
-                metadataAndMoreRow
             }
+        }
+        .overlay(alignment: .bottomLeading) {
+            metadataAndMoreRow
+                .padding(.leading, Self.compactThumbnailWidth + Self.compactGap)
         }
         .contentShape(Rectangle())
         .modifier(SelectTap(action: onSelect))
         .accessibilityElement(children: .contain)
     }
+
+    private static let compactThumbnailWidth: CGFloat = 120
+    private static let compactGap: CGFloat = 10
 
     /// `Channel · views · age` followed by the `···` control; VoiceOver order is channel, then More.
     private var metadataAndMoreRow: some View {
@@ -741,16 +747,17 @@ public struct VideoCardView: View {
         [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    @ViewBuilder
     private var metadataRow: some View {
         HStack(spacing: 0) {
             channelControl
             if !metadataDetail.isEmpty {
                 Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
                     .lineLimit(1)
-                    .layoutPriority(-1)
                     .frame(minHeight: AppMetrics.minTouchTarget)
                     .accessibilityIdentifier("video.card.metadata")
+                    // Outermost, so the row sees it: views, age and a premiere's start time win the width;
+                    // a long channel name truncates first.
+                    .layoutPriority(1)
             }
             Spacer(minLength: 0)
         }
@@ -873,6 +880,7 @@ public struct VideoCardView: View {
                 case .success(let img):
                     img.resizable().scaledToFill()
                         .onAppear { loadedThumbnailURL = url }
+                        .onDisappear { if loadedThumbnailURL == url { loadedThumbnailURL = nil } }
                 case .failure:
                     let nextIndex = thumbnailFallbackIndex + 1
                     if nextIndex < fallbacks.count {

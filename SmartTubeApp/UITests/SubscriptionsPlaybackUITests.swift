@@ -56,7 +56,7 @@ final class SubscriptionsPlaybackUITests: XCTestCase {
         chip.tap()
 
         // 3. Wait for the Subscriptions feed to populate (at least one video card).
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let feedLoaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),

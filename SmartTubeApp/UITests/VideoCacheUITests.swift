@@ -51,7 +51,7 @@ final class VideoCacheUITests: XCTestCase {
     }
 
     private func waitForFirstVideoCard(timeout: TimeInterval = 25) -> XCUIElement? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),

@@ -29,6 +29,20 @@ struct ShortsCardView: View {
         video.hasPortraitThumbnail ? video.portraitThumbnailURL : video.thumbnailURL
     }
 
+    /// Playlist containers can render through this tile; they open details and carry no video actions (#4).
+    private var isPlaylistContainer: Bool {
+        video.id == "WL" || video.id == "LL" || (video.playlistId != nil && video.playlistId == video.id)
+    }
+
+    /// Long-press and `···` actions are for playable entries on iOS; tvOS and macOS keep their menu.
+    private var showsActions: Bool {
+        #if os(iOS)
+        !isPlaylistContainer
+        #else
+        true
+        #endif
+    }
+
     /// #4: on iOS the card is a real button with pressed feedback; tvOS keeps its tap gesture.
     @ViewBuilder
     private var tappableFace: some View {
@@ -36,7 +50,10 @@ struct ShortsCardView: View {
         Button(action: onTap) { cardFace }
             .buttonStyle(.videoCard)
             .accessibilityLabel(Text(video.title))
-            .accessibilityHint(Text("Plays the Short", bundle: .module))
+            .accessibilityHint(
+                isPlaylistContainer
+                    ? Text("Opens the playlist", bundle: .module) : Text("Plays the Short", bundle: .module)
+            )
         #else
         cardFace
             .contentShape(Rectangle())
@@ -210,7 +227,9 @@ struct ShortsCardView: View {
             Image(systemName: AppSymbol.more)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.6), radius: 2)
+                // Dark backing keeps the glyph legible on bright covers; the hit area stays 44 pt.
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(AppColor.scrim))
                 .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
                 .contentShape(Rectangle())
         }
@@ -222,10 +241,10 @@ struct ShortsCardView: View {
     var body: some View {
         tappableFace
             #if os(iOS)
-        .overlay(alignment: .topTrailing) { moreButton }
+        .overlay(alignment: .topTrailing) { if showsActions { moreButton } }
         .accessibilityElement(children: .contain)
             #endif
-            .contextMenu { shortActions }
+            .contextMenu { if showsActions { shortActions } }
             .alert(item: $watchLaterAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }

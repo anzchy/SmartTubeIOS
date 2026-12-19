@@ -104,7 +104,7 @@ final class PlayerGhostStreamRegressionUITests: XCTestCase {
         // Navigate back to Home and open a second video card.
         UITestHelpers.tapTab(named: "Home", in: app)
         let cards = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
         // Tap a different card by picking the second one, or fall back to the first.
         let secondCard: XCUIElement = {
             if cards.count > 1 { return cards.element(boundBy: 1) }

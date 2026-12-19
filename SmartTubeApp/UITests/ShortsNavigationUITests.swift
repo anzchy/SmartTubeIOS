@@ -279,7 +279,7 @@ final class ShortsLiveSwipeUITests: XCTestCase {
     /// Waits up to `timeout` seconds for any `video.card.*` element to appear
     /// inside the Shorts section feed and returns the first one.
     private func waitForFirstVideoCard(timeout: TimeInterval = 10) -> XCUIElement? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: cards)
         let result = XCTWaiter().wait(for: [expectation], timeout: timeout)

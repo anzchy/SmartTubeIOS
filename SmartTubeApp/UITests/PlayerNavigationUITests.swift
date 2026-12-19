@@ -66,7 +66,7 @@ final class PlayerLiveSwipeUITests: XCTestCase {
     /// We intentionally look for ANY card here; the Shorts chip won't be selected so
     /// all cards in the Home shelves are regular videos.
     private func waitForFirstVideoCard(timeout: TimeInterval = 20) -> XCUIElement? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let predicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(predicate)
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),

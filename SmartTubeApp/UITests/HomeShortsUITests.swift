@@ -243,7 +243,7 @@ final class HomeShortsUITests: XCTestCase {
             guard let app = self?.app else { return false }
             let hasCards =
                 app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+                .matching(UITestHelpers.videoCardPredicate)
                 .count > 0
             let hasEmpty = app.staticTexts["Nothing here yet"].exists
             return hasCards || hasEmpty
@@ -262,7 +262,7 @@ final class HomeShortsUITests: XCTestCase {
         if app.staticTexts["Nothing here yet"].exists {
             let hasCards =
                 app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+                .matching(UITestHelpers.videoCardPredicate)
                 .count > 0
             if !hasCards {
                 try captureAndSkip("Shorts section returned 0 videos — network/auth issue. Skipping.", in: app)
@@ -270,7 +270,7 @@ final class HomeShortsUITests: XCTestCase {
         }
 
         let videoCards = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
+            .matching(UITestHelpers.videoCardPredicate)
         XCTAssertGreaterThan(
             videoCards.count, 0,
             "Shorts chip on cold launch showed 0 video.card.* — "

@@ -106,7 +106,7 @@ final class ShortsPlayerUITests: XCTestCase {
                 "Shorts section feed did not appear within 20 s — network unavailable or Shorts empty", in: app)
         }
 
-        let feedPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let feedPredicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(feedPredicate)
         let feedLoaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),

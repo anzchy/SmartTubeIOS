@@ -106,7 +106,7 @@ final class RecommendedChipUITests: XCTestCase {
         chip.tap()
 
         // First verify that injected video cards appear (proves the inject is working).
-        let cardPredicate0 = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate0 = UITestHelpers.videoCardPredicate
         let allCards0 = app.descendants(matching: .any).matching(cardPredicate0)
         let anyCard0 = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
@@ -123,7 +123,7 @@ final class RecommendedChipUITests: XCTestCase {
         }
 
         // At least one video card must appear.
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate = UITestHelpers.videoCardPredicate
         let cards = feedScrollView.descendants(matching: .any).matching(cardPredicate)
         let feedLoaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
@@ -187,7 +187,7 @@ final class RecommendedChipUITests: XCTestCase {
             try captureAndSkip("home.sectionContainer did not appear within 30 s — network unavailable", in: app)
         }
 
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate = UITestHelpers.videoCardPredicate
         let firstCard = feedScrollView.descendants(matching: .any).matching(cardPredicate).firstMatch
         XCTAssertTrue(
             firstCard.waitForExistence(timeout: 20),
@@ -227,7 +227,7 @@ final class RecommendedChipUITests: XCTestCase {
         XCTAssertFalse(recChip.isSelected, "Recommended chip must be deselected after switching back to Home")
 
         // The home feed should be visible again.
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate = UITestHelpers.videoCardPredicate
         let cards = app.descendants(matching: .any).matching(cardPredicate)
         let feedLoaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
@@ -262,7 +262,7 @@ final class RecommendedChipUITests: XCTestCase {
             try captureAndSkip("home.sectionContainer did not appear within 65 s — network unavailable", in: app)
         }
 
-        let cardPredicate2 = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        let cardPredicate2 = UITestHelpers.videoCardPredicate
         let cards2 = feedScrollView.descendants(matching: .any).matching(cardPredicate2)
         let initialLoad = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),

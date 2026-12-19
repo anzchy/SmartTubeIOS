@@ -58,15 +58,17 @@ enum UITestHelpers {
 
     /// Identifiers of the controls inside an iOS video card (#4); everything else named `video.card.*` is a card.
     static let videoCardPartIdentifiers = [
-        "video.card.title", "video.card.thumbnail", "video.card.channelName", "video.card.metadata",
+        "video.card.title", "video.card.channelName", "video.card.metadata",
         "video.card.moreButton",
     ]
 
+    /// Matches one element per video card: `video.card.<id>`, excluding the controls inside the card.
+    static let videoCardPredicate = NSPredicate(
+        format: "identifier BEGINSWITH 'video.card.' AND NOT (identifier IN %@)", videoCardPartIdentifiers)
+
     /// One element per video card: the `video.card.<id>` container, excluding the controls inside it.
     static func videoCardContainers(in root: XCUIElement) -> XCUIElementQuery {
-        let predicate = NSPredicate(
-            format: "identifier BEGINSWITH 'video.card.' AND NOT (identifier IN %@)", videoCardPartIdentifiers)
-        return root.descendants(matching: .any).matching(predicate)
+        root.descendants(matching: .any).matching(videoCardPredicate)
     }
 
     /// The card's own play button (labelled with the video title), or a non-existent element.
@@ -78,8 +80,7 @@ enum UITestHelpers {
     /// Returns the first card element or `nil` if the feed stays empty.
     @discardableResult
     static func waitForVideoCards(in app: XCUIApplication, timeout: TimeInterval = 20) -> XCUIElement? {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cards = app.descendants(matching: .any).matching(predicate)
+        let cards = app.descendants(matching: .any).matching(videoCardPredicate)
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
             object: cards)
