@@ -1,4 +1,6 @@
+import SmartTubeIOSCore
 import SwiftUI
+import os
 
 // MARK: - ThumbnailState (#5)
 
@@ -27,34 +29,76 @@ enum ThumbnailState: Equatable {
         }
     }
 
-    var showsPlaceholder: Bool { self != .loaded }
     var showsProgress: Bool { self == .loading }
+}
+
+// MARK: - ThumbnailFallback
+
+enum ThumbnailFallback {
+    /// The fallback step to try after `step` failed while showing `current`: the next entry of `fallbacks`
+    /// whose URL differs from `current` (a repeated URL would start no new request and stall the chain), or
+    /// `nil` when the chain is exhausted. Step `-1` is the primary URL.
+    static func nextStep(after step: Int, current: URL?, fallbacks: [URL]) -> Int? {
+        var candidate = max(step + 1, 0)
+        while candidate < fallbacks.count {
+            if fallbacks[candidate] != current { return candidate }
+            candidate += 1
+        }
+        return nil
+    }
+
+    /// Records a failed cover request: fallback step and error domain/code only (no video or playlist IDs,
+    /// no URLs).
+    static func logFailure(step: Int, error: Error, willRetry: Bool) {
+        let nsError = error as NSError
+        thumbnailLog.debug(
+            "cover failed step=\(step) domain=\(nsError.domain, privacy: .public) code=\(nsError.code) retry=\(willRetry)"
+        )
+    }
+
+    /// Records a card that has no cover URL at all.
+    static func logMissing() {
+        thumbnailLog.debug("cover missing: no URL")
+    }
+
+    private static let thumbnailLog = Logger(subsystem: appSubsystem, category: "thumbnail")
 }
 
 // MARK: - ThumbnailPlaceholder
 
-/// `thumbPlaceholder` fill, 1 pt `borderSubtle` border and a centered play indicator. Fills whatever frame the
-/// caller gives it (16:9 cards, 9:16 Shorts). Decorative: the surrounding play button carries the label.
+/// `thumbPlaceholder` fill, optional 1 pt `borderSubtle` border and a centered play indicator. Fills whatever
+/// frame the caller gives it (16:9 cards, 9:16 Shorts). The play indicator stays at the center in every state;
+/// while loading a small spinner sits below it. Decorative: the surrounding play button carries the label.
 struct ThumbnailPlaceholder: View {
     var state: ThumbnailState = .missing
+    var cornerRadius: CGFloat = 0
+    /// `false` when the caller already draws the cover border (the video card strokes all its states once).
+    var bordered = true
+
+    /// Distance from the center of the play indicator to the center of the spinner.
+    static let spinnerOffset: CGFloat = 28
 
     var body: some View {
-        Rectangle()
+        let shape = RoundedRectangle(cornerRadius: cornerRadius)
+        shape
             .fill(AppColor.thumbPlaceholder)
             .overlay {
-                Rectangle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth)
+                if bordered {
+                    shape.strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth)
+                }
             }
             .overlay {
-                VStack(spacing: AppMetrics.Spacing.small) {
-                    Image(systemName: AppSymbol.playFill)
-                        .font(.title3)
-                        .foregroundStyle(AppColor.textSecondary)
-                    if state.showsProgress {
-                        // Tinted with the secondary text color so it stays visible on light covers.
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(AppColor.textSecondary)
-                    }
+                Image(systemName: AppSymbol.playFill)
+                    .font(.title3)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            .overlay {
+                if state.showsProgress {
+                    // Tinted with the secondary text color so it stays visible on light covers.
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(AppColor.textSecondary)
+                        .offset(y: Self.spinnerOffset)
                 }
             }
             .accessibilityHidden(true)
@@ -65,11 +109,10 @@ struct ThumbnailPlaceholder: View {
 #Preview("Thumbnail placeholder") {
     VStack(spacing: 16) {
         ForEach([ThumbnailState.missing, .loading, .failed], id: \.self) { state in
-            ThumbnailPlaceholder(state: state)
+            ThumbnailPlaceholder(state: state, cornerRadius: AppMetrics.Radius.card)
                 .aspectRatio(16 / 9, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: AppMetrics.Radius.card))
         }
-        ThumbnailPlaceholder(state: .loading)
+        ThumbnailPlaceholder(state: .loading, cornerRadius: 8)
             .aspectRatio(9 / 16, contentMode: .fit)
             .frame(height: 200)
     }

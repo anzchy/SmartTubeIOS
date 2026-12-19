@@ -4,8 +4,6 @@ import os
 
 private let focusLog = Logger(subsystem: "com.smarttube", category: "focus")
 private let feedLog = Logger(subsystem: "com.smarttube", category: "feed")
-/// Thumbnail load outcomes (#5): URL, fallback step and error, to diagnose covers that never load.
-private let thumbnailLog = Logger(subsystem: appSubsystem, category: "thumbnail")
 
 // MARK: - Notification names
 
@@ -881,31 +879,20 @@ public struct VideoCardView: View {
                 switch phase {
                 case .success(let img):
                     img.resizable().scaledToFill()
-                        .onAppear {
-                            loadedThumbnailURL = url
-                            thumbnailLog.debug(
-                                "loaded id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public)"
-                            )
-                        }
+                        .onAppear { loadedThumbnailURL = url }
                         .onDisappear { if loadedThumbnailURL == url { loadedThumbnailURL = nil } }
                 case .failure(let error):
-                    let nextIndex = thumbnailFallbackIndex + 1
-                    coverPlaceholder(
-                        ThumbnailState(url: url, phase: phase, hasFallback: nextIndex < fallbacks.count)
-                    )
-                    .onAppear {
-                        thumbnailLog.debug(
-                            "failed id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public) error=\(error.localizedDescription, privacy: .public)"
-                        )
-                        if nextIndex < fallbacks.count { thumbnailFallbackIndex = nextIndex }
-                    }
-                default:
-                    coverPlaceholder(ThumbnailState(url: url, phase: phase))
+                    let next = ThumbnailFallback.nextStep(
+                        after: thumbnailFallbackIndex, current: url, fallbacks: fallbacks)
+                    coverPlaceholder(ThumbnailState(url: url, phase: phase, hasFallback: next != nil), inFlight: false)
                         .onAppear {
-                            thumbnailLog.debug(
-                                "requested id=\(video.id, privacy: .public) step=\(thumbnailFallbackIndex) url=\(url?.absoluteString ?? "nil", privacy: .public)"
-                            )
+                            ThumbnailFallback.logFailure(
+                                step: thumbnailFallbackIndex, error: error, willRetry: next != nil)
+                            if let next { thumbnailFallbackIndex = next }
                         }
+                default:
+                    coverPlaceholder(ThumbnailState(url: url, phase: phase), inFlight: true)
+                        .onAppear { if url == nil { ThumbnailFallback.logMissing() } }
                 }
             }
             .task(id: video.id) {
@@ -938,14 +925,15 @@ public struct VideoCardView: View {
         }
     }
 
-    /// iOS: the design-system placeholder (#5), which shows a play indicator in every state. tvOS/macOS keep
-    /// the previous grey box with a spinner while loading.
+    /// iOS (including Mac Catalyst, built from the iOS target): the design-system placeholder (#5) with a play
+    /// indicator in every state; `cardThumbnail` draws the single rounded border. tvOS and native macOS keep
+    /// the previous rendering: a grey box, with a spinner only while the `AsyncImage` phase is in flight.
     @ViewBuilder
-    private func coverPlaceholder(_ state: ThumbnailState) -> some View {
+    private func coverPlaceholder(_ state: ThumbnailState, inFlight: Bool) -> some View {
         #if os(iOS)
-        ThumbnailPlaceholder(state: state)
+        ThumbnailPlaceholder(state: state, bordered: false)
         #else
-        if state.showsProgress {
+        if inFlight {
             Rectangle().fill(Color.secondary.opacity(0.2)).overlay(ProgressView())
         } else {
             Rectangle().fill(Color.secondary.opacity(0.2))
