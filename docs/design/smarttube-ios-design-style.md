@@ -83,7 +83,7 @@ At accessibility sizes cards switch to 1 column and chip bars to wrapping lists.
 | spacing | 4 · 8 · 12 · 16 · 24 |
 | screen horizontal inset | 14 (cards/lists), 24–32 (empty states) |
 | radius: badge | 4 |
-| radius: chip | 8 (prototype choice; pill is the alternative, see Open questions) |
+| radius: chip | 8–10 (the official app's chips looked like rounded rectangles of about 10 in [first-hand captures](youtube-ios-reference.md); a full pill is the alternative, see Open questions) |
 | radius: card / thumbnail | 12 |
 | radius: sheet | system |
 | min touch target | 44×44 pt |
