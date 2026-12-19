@@ -191,6 +191,10 @@ enum AppSymbol {
     static let checkmark = "checkmark"
     static let xmark = "xmark"
     static let xmarkCircle = "xmark.circle.fill"
+    /// Search filters button (#7).
+    static let filter = "line.3.horizontal.decrease"
+    /// Fills the search field with a suggestion without searching.
+    static let fillSuggestion = "arrow.up.left"
     static let share = "square.and.arrow.up"
     /// Play glyph on loaded video covers (#4) and thumbnail placeholders (#5).
     static let playFill = "play.fill"

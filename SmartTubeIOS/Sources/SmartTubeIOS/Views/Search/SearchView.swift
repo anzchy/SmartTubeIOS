@@ -23,10 +23,17 @@ public struct SearchView: View {
     public var body: some View {
         VStack(spacing: 0) {
             searchBar
+            #if os(iOS)
+            if !vm.query.isEmpty {
+                quickFiltersRow
+            }
+            Divider()
+            #else
             Divider()
             if !vm.query.isEmpty {
                 filterChipsRow
             }
+            #endif
             Group {
                 #if os(tvOS)
                 if vm.isLoading || !vm.results.isEmpty {
@@ -77,6 +84,132 @@ public struct SearchView: View {
 
     // MARK: - Search bar
 
+    #if os(iOS)
+    /// Field with a 44 pt Clear button inside; Filter is a separate 44 pt button outside the field, with a dot
+    /// badge while any filter is active (#7).
+    private var searchBar: some View {
+        @Bindable var vm = vm
+        return HStack(spacing: AppMetrics.Spacing.small) {
+            HStack(spacing: AppMetrics.Spacing.small) {
+                Image(systemName: AppSymbol.search)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+                TextField("Search YouTube", text: $vm.query)
+                    .focused($isSearchFocused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("search.bar")
+                    .onSubmit {
+                        vm.search()
+                        isSearchFocused = false
+                    }
+                if !vm.query.isEmpty {
+                    Button {
+                        vm.query = ""
+                    } label: {
+                        Image(systemName: AppSymbol.xmarkCircle)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                    .accessibilityIdentifier("search.clearButton")
+                }
+            }
+            .padding(.leading, AppMetrics.Spacing.medium)
+            .frame(minHeight: AppMetrics.minTouchTarget)
+            .background(AppColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 10))
+
+            Button {
+                showFilterSheet = true
+            } label: {
+                Image(systemName: AppSymbol.filter)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                    .overlay(alignment: .topTrailing) {
+                        if !vm.filter.isDefault {
+                            Circle()
+                                .fill(AppColor.accent)
+                                .frame(width: 8, height: 8)
+                                .offset(x: -8, y: 8)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Filters")
+            .accessibilityValue(vm.filter.isDefault ? "" : "Active")
+            .accessibilityIdentifier("search.filterButton")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, AppMetrics.Spacing.xSmall)
+    }
+
+    // MARK: - Quick filters (#7)
+
+    /// All · Videos · Today · This week, then a removable capsule for each criterion only the sheet can set.
+    /// Every tap updates the applied filter and searches again.
+    private var quickFiltersRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppMetrics.chipGap) {
+                ForEach(SearchQuickFilter.allCases, id: \.self) { chip in
+                    let selected = chip.isSelected(in: vm.filter)
+                    Button {
+                        vm.applyFilter(chip.toggled(in: vm.filter))
+                    } label: {
+                        SearchChipLabel(title: LocalizedStringKey(chip.label), isSelected: selected)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("search.quickFilter.\(chip.label)")
+                }
+                ForEach(sheetOnlyCriteria, id: \.label) { criterion in
+                    Button {
+                        vm.applyFilter(criterion.cleared)
+                    } label: {
+                        SearchChipLabel(
+                            title: LocalizedStringKey(criterion.label), isSelected: true, removable: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(LocalizedStringKey(criterion.label)))
+                    .accessibilityHint("Removes this filter")
+                    .accessibilityIdentifier("search.activeFilter.\(criterion.label)")
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    /// Applied criteria that no quick chip shows: sort order, duration, other content types and dates.
+    private var sheetOnlyCriteria: [(label: String, cleared: SearchFilter)] {
+        let filter = vm.filter
+        var result: [(label: String, cleared: SearchFilter)] = []
+        if filter.sortOrder != .relevance {
+            var f = filter
+            f.sortOrder = .relevance
+            result.append((filter.sortOrder.label, f))
+        }
+        if ![.anytime, .today, .thisWeek].contains(filter.uploadDate) {
+            var f = filter
+            f.uploadDate = .anytime
+            result.append((filter.uploadDate.label, f))
+        }
+        if ![.any, .video].contains(filter.type) {
+            var f = filter
+            f.type = .any
+            result.append((filter.type.label, f))
+        }
+        if filter.duration != .any {
+            var f = filter
+            f.duration = .any
+            result.append((filter.duration.label, f))
+        }
+        return result
+    }
+    #else
     private var searchBar: some View {
         @Bindable var vm = vm
         return HStack(spacing: 8) {
@@ -121,8 +254,10 @@ public struct SearchView: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
     }
+    #endif
 
-    // MARK: - Active filter chips
+    #if !os(iOS)
+    // MARK: - Active filter chips (tvOS and native macOS; iOS uses quickFiltersRow)
 
     @ViewBuilder
     private var filterChipsRow: some View {
@@ -164,6 +299,7 @@ public struct SearchView: View {
             Divider()
         }
     }
+    #endif
 
     // MARK: - Results
 
@@ -202,9 +338,8 @@ public struct SearchView: View {
         }
         .accessibilityIdentifier("search.results")
         #if os(iOS)
+        // Scrolling dismisses the keyboard; no outer tap gesture, so it never competes with card taps (#7).
         .scrollDismissesKeyboard(.immediately)
-        .contentShape(Rectangle())
-        .onTapGesture { isSearchFocused = false }
         #endif
     }
 
@@ -217,6 +352,40 @@ public struct SearchView: View {
             if !vm.filteredHistory.isEmpty {
                 Section(header: Text("Recent").font(.caption).foregroundStyle(.secondary)) {
                     ForEach(vm.filteredHistory) { entry in
+                        #if os(iOS)
+                        // Row and remove control are siblings, so each has its own target (remove: 44 pt).
+                        HStack(spacing: 0) {
+                            Button {
+                                vm.query = entry.query
+                                vm.search()
+                                isSearchFocused = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "clock")
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 20)
+                                    Text(entry.query)
+                                        .foregroundStyle(.primary)
+                                    Spacer(minLength: 0)
+                                }
+                                .frame(minHeight: AppMetrics.minTouchTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("search.history.\(entry.query)")
+                            Button {
+                                vm.removeHistoryEntry(entry.query)
+                            } label: {
+                                Image(systemName: AppSymbol.xmark)
+                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(entry.query) from history")
+                        }
+                        #else
                         Button {
                             vm.query = entry.query
                             vm.search()
@@ -229,22 +398,12 @@ public struct SearchView: View {
                                 Text(entry.query)
                                     .foregroundStyle(.primary)
                                 Spacer()
-                                #if os(iOS)
-                                Button {
-                                    vm.removeHistoryEntry(entry.query)
-                                } label: {
-                                    Image(systemName: AppSymbol.xmark)
-                                        .foregroundStyle(.secondary)
-                                        .font(.caption)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(entry.query) from history")
-                                #endif
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("search.history.\(entry.query)")
+                        #endif
                     }
                     Button(role: .destructive) {
                         vm.clearHistory()
@@ -260,6 +419,42 @@ public struct SearchView: View {
             // Suggestions / Recommended section (existing behaviour)
             Section(header: Text(suggestionsHeader).font(.caption).foregroundStyle(.secondary)) {
                 ForEach(vm.suggestions, id: \.self) { suggestion in
+                    #if os(iOS)
+                    // The fill arrow is its own 44 pt control beside the row, not nested inside it (#7).
+                    HStack(spacing: 0) {
+                        Button {
+                            vm.query = suggestion
+                            vm.search()
+                            isSearchFocused = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: AppSymbol.search)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20)
+                                Text(suggestion)
+                                    .foregroundStyle(.primary)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: AppMetrics.minTouchTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("search.suggestion.\(suggestion)")
+                        Button {
+                            vm.query = suggestion
+                        } label: {
+                            Image(systemName: AppSymbol.fillSuggestion)
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                                .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit \(suggestion)")
+                        .accessibilityHint("Puts the suggestion in the search field without searching")
+                        .accessibilityIdentifier("search.suggestion.fill.\(suggestion)")
+                    }
+                    #else
                     Button {
                         vm.query = suggestion
                         vm.search()
@@ -284,6 +479,7 @@ public struct SearchView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    #endif
                 }
             }
         }
@@ -331,6 +527,7 @@ public struct SearchView: View {
 
 // MARK: - FilterChip
 
+#if !os(iOS)
 private struct FilterChip: View {
     let label: LocalizedStringKey
     let onRemove: () -> Void
@@ -348,6 +545,86 @@ private struct FilterChip: View {
         .padding(.vertical, 5)
         .background(.tint.opacity(0.15), in: Capsule())
         .foregroundStyle(.tint)
+    }
+}
+#endif
+
+// MARK: - SearchChipLabel
+
+/// Capsule label for Search chips: 32 pt visual height inside a 44 pt hit area, design-system chip colors (#7).
+struct SearchChipLabel: View {
+    let title: LocalizedStringKey
+    let isSelected: Bool
+    var removable = false
+
+    var body: some View {
+        HStack(spacing: AppMetrics.Spacing.xSmall) {
+            Text(title)
+            if removable {
+                Image(systemName: AppSymbol.xmark)
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 14)
+        .frame(minHeight: AppMetrics.chipHeight)
+        .background(isSelected ? AppColor.chipSelected : AppColor.chipUnselected, in: Capsule())
+        .foregroundStyle(isSelected ? AppColor.chipSelectedText : AppColor.chipUnselectedText)
+        .frame(minHeight: AppMetrics.minTouchTarget)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - ChipFlowLayout
+
+/// Lays chips out left to right and wraps to a new line when the width runs out. `lineSpacing` defaults to 0
+/// because each chip already sits in a 44 pt hit area around its 32 pt capsule, which leaves a visible gap.
+struct ChipFlowLayout: Layout {
+    var spacing: CGFloat = AppMetrics.chipGap
+    var lineSpacing: CGFloat = 0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, maxWidth: proposal.width ?? .infinity)
+        let height = rows.last.map { $0.y + $0.height } ?? 0
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(subviews, maxWidth: bounds.width) {
+            for item in row.items {
+                subviews[item.index].place(
+                    at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + row.y),
+                    proposal: ProposedViewSize(item.size))
+            }
+        }
+    }
+
+    private struct Row {
+        var y: CGFloat
+        var height: CGFloat = 0
+        var width: CGFloat = 0
+        var items: [(index: Int, x: CGFloat, size: CGSize)] = []
+    }
+
+    private func arrange(_ subviews: Subviews, maxWidth: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row(y: 0)
+        for index in subviews.indices {
+            var size = subviews[index].sizeThatFits(.unspecified)
+            size.width = min(size.width, maxWidth)
+            if !row.items.isEmpty, row.width + spacing + size.width > maxWidth {
+                rows.append(row)
+                row = Row(y: row.y + row.height + lineSpacing)
+            }
+            let x = row.items.isEmpty ? 0 : row.width + spacing
+            row.items.append((index, x, size))
+            row.width = x + size.width
+            row.height = max(row.height, size.height)
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
     }
 }
 
@@ -368,70 +645,149 @@ struct SearchFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Sort by") {
-                    Picker("Sort", selection: $draft.sortOrder) {
-                        ForEach(SearchFilter.SortOrder.allCases, id: \.self) { order in
-                            Text(LocalizedStringKey(order.label)).tag(order)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
-                Section("Upload date") {
-                    Picker("Upload date", selection: $draft.uploadDate) {
-                        ForEach(SearchFilter.UploadDate.allCases, id: \.self) { date in
-                            Text(LocalizedStringKey(date.label)).tag(date)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
-                Section(String(localized: "search.filter.type", bundle: .module)) {
-                    Picker(String(localized: "search.filter.type", bundle: .module), selection: $draft.type) {
-                        ForEach(SearchFilter.VideoType.allCases, id: \.self) { type in
-                            Text(LocalizedStringKey(type.label)).tag(type)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
-                Section("Duration") {
-                    Picker("Duration", selection: $draft.duration) {
-                        ForEach(SearchFilter.Duration.allCases, id: \.self) { dur in
-                            Text(LocalizedStringKey(dur.label)).tag(dur)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-            }
-            .navigationTitle("Search filters")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            chipForm
+            #else
+            pickerForm
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        onApply(draft)
-                        dismiss()
-                    }
-                }
-                #if os(iOS)
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Reset") { draft = .default }
-                        .disabled(draft.isDefault)
-                }
-                #endif
-            }
         }
+        #if os(iOS)
+        // Full height so every group shows at standard text sizes; larger sizes scroll the form (#7).
+        .presentationDetents([.large])
+        #else
         .presentationDetents([.medium, .large])
+        #endif
         .accessibilityIdentifier("search.filterSheet")
     }
+
+    #if os(iOS)
+    // MARK: iOS: chip groups
+
+    /// Each group is a wrap of option chips. Reset clears the draft inside the form; Apply commits and is enabled
+    /// only when the draft differs from the applied filter; Cancel or swiping the sheet away discards the draft.
+    private var chipForm: some View {
+        Form {
+            optionGroup("Sort by", key: "sort", options: SearchFilter.SortOrder.allCases, selection: $draft.sortOrder)
+            optionGroup(
+                "Upload date", key: "uploadDate", options: SearchFilter.UploadDate.allCases,
+                selection: $draft.uploadDate)
+            optionGroup(
+                LocalizedStringKey(String(localized: "search.filter.type", bundle: .module)), key: "type",
+                options: SearchFilter.VideoType.allCases, selection: $draft.type)
+            optionGroup(
+                "Duration", key: "duration", options: SearchFilter.Duration.allCases, selection: $draft.duration)
+            Section {
+                Button("Reset filters", role: .destructive) { draft = .default }
+                    .disabled(draft.isDefault)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                    .accessibilityIdentifier("search.filter.reset")
+            }
+        }
+        // Compact spacing keeps every group and Reset on screen at standard text sizes (#7).
+        .listSectionSpacing(.compact)
+        .navigationTitle("Search filters")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Apply") {
+                    onApply(draft)
+                    dismiss()
+                }
+                .disabled(draft == current)
+                .accessibilityIdentifier("search.filter.apply")
+            }
+        }
+    }
+
+    private func optionGroup<Option: SearchFilterOption>(
+        _ title: LocalizedStringKey, key: String, options: [Option], selection: Binding<Option>
+    ) -> some View {
+        Section(title) {
+            ChipFlowLayout {
+                ForEach(options, id: \.self) { option in
+                    let selected = selection.wrappedValue == option
+                    Button {
+                        selection.wrappedValue = option
+                    } label: {
+                        SearchChipLabel(title: LocalizedStringKey(option.label), isSelected: selected)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("search.filter.\(key).\(option.rawValue)")
+                }
+            }
+        }
+    }
+    #else
+    // MARK: tvOS and native macOS: inline pickers (unchanged)
+
+    private var pickerForm: some View {
+        Form {
+            Section("Sort by") {
+                Picker("Sort", selection: $draft.sortOrder) {
+                    ForEach(SearchFilter.SortOrder.allCases, id: \.self) { order in
+                        Text(LocalizedStringKey(order.label)).tag(order)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            Section("Upload date") {
+                Picker("Upload date", selection: $draft.uploadDate) {
+                    ForEach(SearchFilter.UploadDate.allCases, id: \.self) { date in
+                        Text(LocalizedStringKey(date.label)).tag(date)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            Section(String(localized: "search.filter.type", bundle: .module)) {
+                Picker(String(localized: "search.filter.type", bundle: .module), selection: $draft.type) {
+                    ForEach(SearchFilter.VideoType.allCases, id: \.self) { type in
+                        Text(LocalizedStringKey(type.label)).tag(type)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            Section("Duration") {
+                Picker("Duration", selection: $draft.duration) {
+                    ForEach(SearchFilter.Duration.allCases, id: \.self) { dur in
+                        Text(LocalizedStringKey(dur.label)).tag(dur)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        }
+        .navigationTitle("Search filters")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Apply") {
+                    onApply(draft)
+                    dismiss()
+                }
+            }
+        }
+    }
+    #endif
 }
+
+/// The option enums of `SearchFilter`, for the chip groups.
+protocol SearchFilterOption: Hashable, RawRepresentable where RawValue == Int {
+    var label: String { get }
+}
+
+extension SearchFilter.SortOrder: SearchFilterOption {}
+extension SearchFilter.UploadDate: SearchFilterOption {}
+extension SearchFilter.VideoType: SearchFilterOption {}
+extension SearchFilter.Duration: SearchFilterOption {}

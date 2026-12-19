@@ -24,8 +24,9 @@ public final class SearchViewModel {
     private var suggestTask: Task<Void, Never>?
     private var hideObserverTasks: [Task<Void, Never>] = []
 
-    private static let recommendedTerms: [String] = [
-        "trending videos", "music 2025", "cooking recipes", "travel vlog",
+    /// Shown before the user types. No years: a dated term goes stale (#7).
+    static let recommendedTerms: [String] = [
+        "trending videos", "new music", "cooking recipes", "travel vlog",
         "programming tutorial", "workout", "movie trailer", "lofi hip hop",
         "documentary", "gaming highlights",
     ]
