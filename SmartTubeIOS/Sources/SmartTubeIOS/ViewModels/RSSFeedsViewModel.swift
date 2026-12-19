@@ -26,7 +26,39 @@ public final class RSSFeedsViewModel {
     public init(feedStore: RSSFeedStore = .shared, session: URLSession = .shared) {
         self.feedStore = feedStore
         self.session = session
+        #if os(iOS)
+        observeFeedHides()
+        #endif
     }
+
+    // MARK: - Feed hides (#8)
+
+    public func removeVideo(id: String) {
+        videos.removeAll { $0.id == id }
+    }
+
+    public func removeChannel(id: String) {
+        videos.removeAll { $0.channelId == id }
+    }
+
+    #if os(iOS)
+    /// Not Interested and Don't Recommend Channel from an RSS card remove it from this screen, like other feeds.
+    /// The loops end once the view model is gone.
+    private func observeFeedHides() {
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
+                guard let self else { return }
+                if let id = note.userInfo?["videoId"] as? String { self.removeVideo(id: id) }
+            }
+        }
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
+                guard let self else { return }
+                if let id = note.userInfo?["channelId"] as? String { self.removeChannel(id: id) }
+            }
+        }
+    }
+    #endif
 
     // MARK: - Load
 

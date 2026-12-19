@@ -110,7 +110,7 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
                 }
             }
             .confirmationDialog(
-                video.channelTitle.isEmpty
+                video.channelTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? Text("Don't recommend this channel?", bundle: .module)
                     : Text("Don't recommend \(video.channelTitle)?", bundle: .module),
                 isPresented: $isConfirmingChannel, titleVisibility: .visible
@@ -190,7 +190,7 @@ struct VideoActionsModifier<Preview: View>: ViewModifier {
         switch action {
         case .share:
             // The long-press menu uses ShareLink; the `···` sheet dismisses first and lands here.
-            isSharing = true
+            isSharing = video.shareURL != nil
         case .openChannel:
             guard let channelId = video.channelId, !channelId.isEmpty else { return }
             NotificationCenter.default.post(
