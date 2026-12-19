@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · Settings</title>
+<link rel="stylesheet" href="proto.css">
+<!-- PROTOTYPE (throwaway): three variants of Settings. ?variant=A|B|C|all &mode=dark|light -->
+<body><div id="stage" class="stage"></div>
+<script>
+const row=(l,v,o={})=>`<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep);${o.d?'color:var(--err)':''}"><span style="flex:1">${l}</span>${v?`<span style="color:var(--t2)">${v}</span>`:''}${o.nav?'<span style="color:var(--t2)">›</span>':''}</div>`;
+const tog=(l,on)=>`<div style="display:flex;align-items:center;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><span style="flex:1">${l}</span><span style="width:46px;height:28px;border-radius:14px;background:${on?'var(--acc)':'var(--sep)'};position:relative"><i style="position:absolute;top:2px;${on?'right':'left'}:2px;width:24px;height:24px;border-radius:12px;background:#fff"></i></span></div>`;
+const grp=(t,body,f)=>`<div style="margin:14px 14px 0"><div style="font:600 12px system-ui;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;padding:0 4px 6px">${t}</div><div style="background:var(--elev);border-radius:12px;overflow:hidden;border:1px solid var(--border)">${body.replace(/^<div([^>]*)border-top:\.5px solid var\(--sep\);/,'<div$1')}</div>${f?`<div style="font-size:12px;color:var(--t2);padding:6px 4px">${f}</div>`:''}</div>`;
+const sbDots=['#3ea6ff','#ff4e45','#ffb300','#00c853','#aa66ff'].map(c=>`<i style="display:inline-block;width:9px;height:9px;border-radius:5px;background:${c};margin-right:3px"></i>`).join('');
+const gb=document.documentElement.dataset;
+// A — iOS grouped list, restored large nav title, regrouped sections, SponsorBlock collapsed to a sub-page, confirmed destructive rows
+const A=`<div style="padding:4px 18px 0;font:700 32px system-ui">Settings</div>
+${grp('Account',row('Sign in with Google','',{nav:1})+row('Parental controls','Off',{nav:1}))}
+${grp('Appearance',row('Theme','System ▾')+row('Accent Color','<i style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--acc)"></i> YouTube Blue ▾')+row('Grid columns (portrait)','1 ▾')+tog('Liquid Glass tab bar',false))}
+${grp('Feed',tog('Hide Shorts',false)+tog('Hide watched videos',false)+row('Visible sections','5',{nav:1})+row('Excluded channels','0',{nav:1}))}
+${grp('SponsorBlock',tog('Enabled',true)+row('Categories',sbDots+' 5 active',{nav:1}),'Per-category actions live on the Categories page.')}
+${grp('Privacy',tog('Disable analytics',true)+row('Send diagnostic report','Disabled while analytics is off')+row('Clear watch history on this device','',{d:1}))}
+${grp('Danger zone',row('Reset all settings','',{d:1}),'Asks for confirmation. Cancel keeps your settings.')}
+<div style="height:24px"></div>`;
+
+// B — "You"-style: profile header + shortcut tiles + short list
+const tile=(i,t,s)=>`<div style="background:var(--elev);border:1px solid var(--border);border-radius:14px;padding:14px"><div style="font-size:22px">${i}</div><div style="font-weight:600;margin-top:8px">${t}</div><div class="meta">${s}</div></div>`;
+const B=`<div class="tb"><div style="font:700 22px system-ui">Settings</div><div class="sp"></div></div>
+<div style="margin:6px 14px;padding:14px;border-radius:16px;background:var(--elev);border:1px solid var(--border);display:flex;gap:12px;align-items:center"><div class="av" style="width:52px;height:52px;font-size:20px;background:var(--ph);color:var(--t2)">?</div><div style="flex:1"><div style="font-weight:600">Guest</div><div class="meta">Sign in to sync subscriptions &amp; history</div></div><span class="btn" style="height:36px;padding:0 16px;font-size:14px">Sign In</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px">${tile('◐','Appearance','System · YouTube Blue')}${tile('▤','Feed layout','1 column · Shorts shown')}${tile('⏭','SponsorBlock','5 categories active')}${tile('🔒︎','Parental controls','PIN off')}</div>
+${grp('General',tog('Background playback',false)+tog('Autoplay next video',true)+row('Language','English ▾'))}
+${grp('About',row('Version','1.4.0')+row('Disable analytics','On')+row('Reset all settings','',{d:1}))}`;
+
+// C — search-first with accordions (one section open at a time)
+const acc=(t,open,body,n)=>`<div style="margin:8px 14px 0;background:var(--elev);border:1px solid var(--border);border-radius:12px;overflow:hidden"><div style="display:flex;align-items:center;min-height:52px;padding:0 16px;font-weight:600"><span style="flex:1">${t}</span><span style="color:var(--t2);font-weight:400;font-size:13px;margin-right:8px">${n||''}</span><span style="color:var(--t2)">${open?'⌃':'⌄'}</span></div>${open?body:''}</div>`;
+const C=`<div class="tb"><div style="font:700 22px system-ui">Settings</div></div>
+<div style="margin:0 14px;height:40px;border-radius:20px;background:var(--card);display:flex;align-items:center;padding:0 14px;gap:8px;color:var(--t2)">⌕ Search settings</div>
+${acc('Appearance',true,tog('Dark theme follows system',true)+row('Accent Color','YouTube Blue ▾')+row('Grid columns','1 ▾'),'3')}
+${acc('Playback',false,'','4')}${acc('Feed &amp; content',false,'','6')}${acc('SponsorBlock',false,'','5 active')}${acc('Privacy &amp; safety',false,'','3')}${acc('Account',false,'','Guest')}
+<div style="margin:18px 14px"><div class="btn sec" style="width:100%;color:var(--err)">Reset all settings…</div></div>`;
+window.VARIANTS={A:{name:'Grouped list + large title + SponsorBlock sub-page',tab:'Settings',html:A},B:{name:'"You"-style header + shortcut tiles',tab:'Settings',html:B},C:{name:'Search-first + accordions',tab:'Settings',html:C}};
+</script><script src="proto.js"></script>

@@ -1,0 +1,41 @@
+/* PROTOTYPE — throwaway. Tokens = proposed palette from ../ui-review (YouTube-derived). */
+:root{--bg:#fff;--grouped:#f2f2f2;--elev:#fff;--card:#f2f2f2;--ph:#e5e5e5;--sep:#e5e5e5;--border:#00000014;
+--t1:#0f0f0f;--t2:#606060;--acc:#065fd4;--red:#cc0000;--redg:#ff0033;--chip:#f2f2f2;--chipon:#0f0f0f;--chipont:#fff;--cta:#0f0f0f;--ctat:#fff;--badge:#000000cc;--err:#cc0000;--pg:#d9d9d9}
+[data-mode=dark]{--bg:#0f0f0f;--grouped:#0f0f0f;--elev:#212121;--card:#272727;--ph:#272727;--sep:#3f3f3f;--border:#ffffff1a;
+--t1:#f1f1f1;--t2:#aaa;--acc:#3ea6ff;--red:#ff0033;--redg:#ff0033;--chip:#272727;--chipon:#f1f1f1;--chipont:#0f0f0f;--cta:#f1f1f1;--ctat:#0f0f0f;--badge:#000000d9;--err:#ff4e45;--pg:#1a1a1a}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.35 -apple-system,"SF Pro Text",system-ui,sans-serif;background:var(--pg);color:var(--t1);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 12px 90px}
+.stage{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.cap{font:600 12px system-ui;color:var(--t2)}
+.phone{width:390px;height:844px;border-radius:44px;background:var(--bg);color:var(--t1);position:relative;overflow:hidden;box-shadow:0 0 0 10px #000,0 20px 60px #0006}
+.status{height:47px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 6px;font:600 15px system-ui;position:absolute;top:0;left:0;right:0;z-index:5;background:var(--bg)}
+.scroll{position:absolute;top:47px;bottom:78px;left:0;right:0;overflow-y:auto;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.tabbar{position:absolute;bottom:0;left:0;right:0;height:78px;background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:.5px solid var(--sep);display:flex;justify-content:space-around;padding-top:8px;z-index:6}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--t2);width:70px}
+.tab i{font-style:normal;font-size:22px;line-height:24px}.tab.on{color:var(--t1);font-weight:600}
+.tb{display:flex;align-items:center;gap:14px;padding:6px 14px;height:44px}
+.logo{font:800 17px system-ui;display:flex;align-items:center;gap:5px;letter-spacing:-.5px}.logo b{background:var(--redg);color:#fff;border-radius:6px;padding:1px 6px;font-size:12px}
+.sp{flex:1}.ic{font-size:20px;width:36px;height:36px;display:grid;place-items:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 14px;scrollbar-width:none;mask:linear-gradient(90deg,#000 88%,transparent)}
+.chip{flex:none;height:32px;padding:0 12px;border-radius:8px;background:var(--chip);display:grid;place-items:center;font:500 14px system-ui;color:var(--t1)}
+.chip.on{background:var(--chipon);color:var(--chipont)}
+.th{position:relative;background:var(--ph);outline:1px solid var(--border);outline-offset:-1px;overflow:hidden}
+.th::before{content:"";position:absolute;inset:0;background:var(--g,linear-gradient(135deg,#8884,#0004))}
+.th .pl{position:absolute;inset:0;display:grid;place-items:center;color:#fff9;font-size:26px}
+.dur{position:absolute;right:6px;bottom:6px;background:var(--badge);color:#fff;font:600 11px system-ui;padding:1px 5px;border-radius:4px}
+.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 14px system-ui}
+.vt{font:500 14.5px/1.25 system-ui;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{color:var(--t2);font-size:12.5px;margin-top:3px}
+.more{flex:none;width:36px;height:36px;display:grid;place-items:center;color:var(--t2);font-size:18px;letter-spacing:1px}
+.btn{height:44px;padding:0 24px;border-radius:22px;background:var(--cta);color:var(--ctat);font:600 15px system-ui;display:inline-grid;place-items:center;border:0}
+.btn.sec{background:var(--chip);color:var(--t1)}
+.sh{padding:10px 14px 4px;display:flex;align-items:center;gap:8px;font:700 18px system-ui}
+.sh .s{color:var(--redg)}
+.press{transition:.08s}.press:active{opacity:.85;transform:scale(.985)}
+/* switcher */
+#sw{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#111;color:#fff;border-radius:30px;padding:6px 8px;box-shadow:0 6px 24px #0008;z-index:99;font:600 13px system-ui;border:1px solid #fff3}
+#sw button{background:#333;color:#fff;border:0;border-radius:20px;height:32px;min-width:32px;padding:0 12px;font:600 13px system-ui;cursor:pointer}
+#sw span{min-width:190px;text-align:center}
+#sw a{color:#8cf;text-decoration:none;padding:0 6px}
