@@ -48,6 +48,13 @@ public final class SettingsStore {
         // suite starts from a clean, known state and prior runs cannot bleed in.
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-settings") {
             self.settings = AppSettings()
+            DeviceLocalPreferences.reset()
+        }
+        // Adds the dedicated Shorts chip (Home's Shorts shelf shows "See all" only when it is enabled).
+        if ProcessInfo.processInfo.arguments.contains("--uitesting-enable-shorts"),
+            !self.settings.enabledSections.contains(.shorts)
+        {
+            self.settings.enabledSections.append(.shorts)
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting-disable-sponsorblock") {
             self.settings.sponsorBlockEnabled = false
@@ -81,8 +88,10 @@ public final class SettingsStore {
     }
 
     /// Restores general defaults; keeps the parental-controls PIN (see `AppSettings.resettingGeneralSettings`).
+    /// Also clears device-local preferences such as the dismissed guest sign-in banner.
     public func reset() {
         settings = settings.resettingGeneralSettings()
+        DeviceLocalPreferences.reset()
     }
 }
 

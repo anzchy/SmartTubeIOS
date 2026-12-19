@@ -22,8 +22,14 @@ public struct HomeView: View {
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
 
-    // "Home" is always first; its type is .home.
-    @State private var selectedSection: BrowseSection = BrowseSection.allSections[0]
+    /// The section the user (or an auth change) picked; `nil` until Home first appears, so the opening section
+    /// can follow the sign-in state (#6).
+    @State private var chosenSection: BrowseSection?
+    #if os(iOS)
+    /// Device-local; cleared by Reset All Settings (`SettingsStore.reset`).
+    @AppStorage(DeviceLocalPreferences.signInBannerDismissedKey) private var signInBannerDismissed = false
+    @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    #endif
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: Video?
     @State private var shortsPresentation: ShortsPresentation?
@@ -49,23 +55,34 @@ public struct HomeView: View {
     #if os(tvOS)
     @FocusState private var focusedSection: BrowseSection?
     #endif
+    /// Guests get the guest Home (Recommended chip always visible, opens on Recommended). iOS only: tvOS and
+    /// native macOS keep the signed-in chip rules and open on Home.
+    private var isGuest: Bool {
+        #if os(iOS)
+        !auth.isSignedIn
+        #else
+        false
+        #endif
+    }
+
     private var visibleSections: [BrowseSection] {
-        let types = store.settings.enabledSections
-        var all: [BrowseSection] =
-            types.isEmpty
-            ? BrowseSection.defaultSections
-            : types.compactMap { type in BrowseSection.allSections.first { $0.type == type } }
-        // Always keep a "Recommended" chip directly after the "Home" chip so the
-        // user can filter to only recommended videos regardless of settings.
-        if !all.contains(where: { $0.type == .recommended }),
-            let homeIdx = all.firstIndex(where: { $0.type == .home })
-        {
-            all.insert(BrowseSection(type: .recommended), at: homeIdx + 1)
+        HomeSectionPolicy.visibleSections(
+            enabled: store.settings.enabledSections,
+            isSignedIn: !isGuest,
+            hideShorts: store.settings.hideShorts
+        )
+    }
+
+    private var selectedSection: BrowseSection {
+        get {
+            if let chosenSection { return chosenSection }
+            #if os(iOS)
+            return HomeSectionPolicy.initialSection(in: visibleSections, isSignedIn: !isGuest)
+            #else
+            return BrowseSection.allSections[0]
+            #endif
         }
-        if store.settings.hideShorts {
-            return all.filter { $0.type != .shorts }
-        }
-        return all
+        nonmutating set { chosenSection = newValue }
     }
 
     public init(api: InnerTubeAPI) {
@@ -80,6 +97,11 @@ public struct HomeView: View {
             chipBar
             #if !os(tvOS)
             Divider()
+            #endif
+            #if os(iOS)
+            if isGuest && !signInBannerDismissed {
+                signInBanner
+            }
             #endif
             contentArea
                 #if !os(iOS)
@@ -133,10 +155,13 @@ public struct HomeView: View {
                 ?? BrowseSection(id: type.rawValue, title: type.defaultTitle, type: type)
         }
         #endif
+        // Pin the opening section so a later sign-in or sign-out keeps the user where they are (#6).
+        .onAppear {
+            if chosenSection == nil { chosenSection = selectedSection }
+        }
+        // A section that is not visible for the new settings or sign-in state falls back to the first chip.
         .onChange(of: visibleSections) { _, newSections in
-            if !newSections.contains(selectedSection), let first = newSections.first {
-                selectedSection = first
-            }
+            selectedSection = HomeSectionPolicy.reconciled(selectedSection, in: newSections)
         }
         .task(id: auth.accessToken) {
             sectionVM.setSettingsProvider(store)
@@ -155,7 +180,8 @@ public struct HomeView: View {
             subscriptionsChannelFilter = nil
             if selectedSection.type == .playlists {
                 queueVideosCount = await CurrentQueueStore.shared.videos.count
-            } else if selectedSection.type != .home {
+            }
+            if selectedSection.type != .home {
                 // Safety net: if sectionVM somehow fell out of sync with selectedSection
                 // (e.g., the chip action raced with an in-flight cancellation, or an
                 // @Observable tracking gap left the view empty), force a reload.
@@ -185,18 +211,31 @@ public struct HomeView: View {
         #else
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: AppMetrics.chipGap) {
                     ForEach(visibleSections) { section in
                         chipButton(section: section).id(section.id)
                     }
                 }
                 .padding(.horizontal, 16)
+                #if os(iOS)
+                // Chips carry a 44 pt hit area around a 32 pt capsule, so less outer padding keeps the strip height.
+                .padding(.vertical, 5)
+                #else
                 .padding(.vertical, 10)
+                #endif
             }
-            // Keep the selected chip in view when the section changes by swipe (#159) or
-            // App Intent, not by tapping the chip.
+            #if os(iOS)
+            .mask(chipBarFade)
+            #endif
+            // Keep the selected chip in view when the section changes by swipe (#159) or App Intent.
             .onChange(of: selectedSection) { _, section in
+                #if os(iOS)
+                // No anchor: scroll only when the chip is not fully visible, and only as far as needed, so
+                // tapping a visible chip does not move the strip (#6).
+                withAnimation { proxy.scrollTo(section.id) }
+                #else
                 withAnimation { proxy.scrollTo(section.id, anchor: .center) }
+                #endif
             }
         }
         .accessibilityIdentifier("home.chipBar")
@@ -242,6 +281,21 @@ public struct HomeView: View {
         .accessibilityLabel(section.title)
         .accessibilityIdentifier("chip.\(section.title)")
         .focused($focusedSection, equals: section)
+        #elseif os(iOS)
+        return Button(action: action) {
+            Text(section.title)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 14)
+                .frame(minHeight: AppMetrics.chipHeight)
+                .background(isSelected ? AppColor.chipSelected : AppColor.chipUnselected, in: Capsule())
+                .foregroundStyle(isSelected ? AppColor.chipSelectedText : AppColor.chipUnselectedText)
+                // 44 pt hit area around the 32 pt capsule.
+                .frame(minHeight: AppMetrics.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.15), value: selectedSection)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         #else
         return Button(action: action) {
             Text(section.title)
@@ -263,6 +317,55 @@ public struct HomeView: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         #endif
     }
+
+    #if os(iOS)
+    /// Fades the trailing edge so a clipped chip reads as "more to the right".
+    private var chipBarFade: some View {
+        HStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: AppMetrics.Spacing.xLarge)
+        }
+    }
+
+    // MARK: - Guest sign-in banner (#6)
+
+    /// Compact prompt for guests. Dismissal is remembered on this device across launches and sign-in cycles;
+    /// Reset All Settings brings it back. Settings and account-required pages keep their own sign-in entry points.
+    private var signInBanner: some View {
+        HStack(spacing: AppMetrics.Spacing.medium) {
+            Image(systemName: AppSymbol.personCircle)
+                .font(.title3)
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityHidden(true)
+            Text("Sign in for your subscriptions, history and playlists")
+                .font(.subheadline)
+                .foregroundStyle(AppColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Sign In") { showSignIn = true }
+                .buttonStyle(.primaryPill)
+                .accessibilityIdentifier("home.signInBanner.signIn")
+            Button {
+                withAnimation { signInBannerDismissed = true }
+            } label: {
+                Image(systemName: AppSymbol.xmark)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColor.textSecondary)
+                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+            .accessibilityIdentifier("home.signInBanner.dismiss")
+        }
+        .padding(.leading, AppMetrics.Spacing.large)
+        .padding(.vertical, AppMetrics.Spacing.xSmall)
+        .background(AppColor.surfaceContainer)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.signInBanner")
+    }
+    #endif
 
     private func select(_ section: BrowseSection) {
         selectedSection = section
@@ -357,6 +460,25 @@ public struct HomeView: View {
                     !store.settings.hideMostRelevantSection || !$0.isMostRelevant
                 }
                 let shortsVideos = hideShorts ? [] : homeVM.homeShortsVideos
+                #if os(iOS)
+                // The Shorts shelf scrolls with the feed, after the third ordinary video (#6).
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        feedWithShortsShelf(
+                            HomeFeedLayout(regular: regularVideos, shorts: shortsVideos, columns: gridColumnCount),
+                            shelfID: "home.shortsRow",
+                            onSelect: { selectVideo($0, from: regularVideos) },
+                            loadMore: { homeVM.loadMoreMerged() },
+                            loadMoreShorts: { homeVM.loadNextShortsPage() }
+                        )
+                        if homeVM.sections.contains(where: { $0.isLoadingMore }) {
+                            ProgressView().frame(maxWidth: .infinity).padding()
+                        }
+                    }
+                }
+                .refreshable { homeVM.load() }
+                .simultaneousGesture(sectionSwipe)
+                #else
                 // ShortsRowSection is placed OUTSIDE the ScrollView so it stays
                 // pinned at the top while the video grid scrolls beneath it.
                 VStack(spacing: 0) {
@@ -385,22 +507,83 @@ public struct HomeView: View {
                         }
                     }
                     .refreshable { homeVM.load() }
-                    #if os(iOS)
-                    .simultaneousGesture(sectionSwipe)
-                    #endif
                     #if os(tvOS)
                     .focusSection()
                     #endif
                 }
+                #endif
             }
         }
     }
+
+    #if os(iOS)
+    // MARK: - Shorts shelf in the feed (#6)
+
+    /// Grid columns for the current layout; the shelf goes after a full row.
+    private var gridColumnCount: Int {
+        store.settings.compactThumbnails ? 1 : videoGridColumns(store.settings, landscape: isLandscapeLayout).count
+    }
+
+    /// Ordinary videos with the titled Shorts shelf placed by `HomeFeedLayout`. `loadMore` pages ordinary videos
+    /// from the end of the feed; `loadMoreShorts` pages the shelf from its horizontal end (iOS 18+).
+    @ViewBuilder
+    private func feedWithShortsShelf(
+        _ layout: HomeFeedLayout,
+        shelfID: String,
+        onSelect: @escaping (Video) -> Void,
+        loadMore: @escaping () -> Void,
+        loadMoreShorts: @escaping () -> Void
+    ) -> some View {
+        if !layout.leading.isEmpty {
+            VideoGridSection(
+                videos: layout.leading, onSelect: onSelect, loadMore: layout.trailing.isEmpty ? loadMore : nil)
+        }
+        if !layout.shelf.isEmpty {
+            shortsShelf(layout.shelf, id: shelfID, loadMore: loadMoreShorts)
+        }
+        if !layout.trailing.isEmpty {
+            VideoGridSection(videos: layout.trailing, onSelect: onSelect, loadMore: loadMore)
+        }
+    }
+
+    /// Titled, playable preview of Shorts. **See all** opens the dedicated Shorts section when it is enabled,
+    /// which also gives iOS 17 (no horizontal near-end paging) access to every Short.
+    private func shortsShelf(_ videos: [Video], id: String, loadMore: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Shorts")
+                    .font(.headline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let shortsSection = visibleSections.first(where: { $0.type == .shorts }) {
+                    Button("See all") { select(shortsSection) }
+                        .font(.subheadline.weight(.medium))
+                        .frame(minHeight: AppMetrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                        .accessibilityIdentifier("home.shortsShelf.seeAll")
+                }
+            }
+            .frame(minHeight: AppMetrics.minTouchTarget)
+            .padding(.horizontal)
+            ShortsRowSection(
+                videos: videos,
+                onSelect: { selectVideo($0, from: videos) },
+                accessibilityID: id,
+                loadMore: loadMore
+            )
+        }
+        .padding(.vertical, AppMetrics.Spacing.small)
+    }
+    #endif
 
     // MARK: - Section feed  (non-Home chips)
 
     @ViewBuilder
     private var sectionFeed: some View {
-        if sectionVM.isLoading && sectionVM.videoGroups.isEmpty {
+        // `sectionVM` catches up with `selectedSection` in `.task(id:)`; until then show progress rather than the
+        // previous section's content or a false empty state (e.g. a guest opening on Recommended, #6).
+        if sectionVM.currentSection != selectedSection || (sectionVM.isLoading && sectionVM.videoGroups.isEmpty) {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if sectionVM.videoGroups.isEmpty && !sectionVM.isLoading {
@@ -495,6 +678,21 @@ public struct HomeView: View {
         // the main content independently triggers the next page load.
         let paginationTrigger: Video? = sectionVM.videoGroups.last?.videos.last
 
+        // Reaching the end of either the Shorts row or the grid means the user wants more content of ALL
+        // types — set both flags so onChange keeps retrying until both Shorts AND ordinary videos have grown
+        // (or pages are exhausted). Setting only one would stall on pages that contain only the other type.
+        let loadMoreAllTypes = {
+            let allVideos = sectionVM.videoGroups.flatMap(\.videos)
+            shortsCountAtTrigger = allVideos.filter(\.isShort).count
+            nonShortsCountAtTrigger = allVideos.filter { !$0.isShort }.count
+            needsMoreShorts = true
+            needsMoreNonShorts = true
+            if let last = paginationTrigger {
+                sectionVM.loadMoreIfNeeded(lastVideo: last)
+            }
+        }
+        let shortsRowID = selectedSection.type == .recommended ? "recommended.shortsRow" : "browse.shortsRow"
+
         return VStack(spacing: 0) {
             // #62: channel filter, Subscriptions only. Hidden entirely when there's
             // nothing to filter between (0 or 1 distinct channels loaded).
@@ -536,35 +734,21 @@ public struct HomeView: View {
                 .padding(.horizontal)
                 .padding(.vertical, 6)
             }
+            #if !os(iOS)
             // Pinned ShortsRowSection — outside the ScrollView so it stays fixed
-            // at the top while the video content below scrolls.
+            // at the top while the video content below scrolls. iOS shows it in the scroll instead (#6).
             if !pinnedShorts.isEmpty {
                 ShortsRowSection(
                     videos: pinnedShorts,
                     onSelect: { selectVideo($0, from: pinnedShorts) },
-                    accessibilityID: selectedSection.type == .recommended
-                        ? "recommended.shortsRow"
-                        : "browse.shortsRow",
-                    loadMore: {
-                        // Reaching the end of the shorts row means the user wants more
-                        // content of ALL types — set both flags so onChange keeps
-                        // retrying until both shorts AND non-shorts have grown (or pages
-                        // are exhausted). Without setting needsMoreNonShorts here, pages
-                        // that arrive with only non-shorts would not re-trigger the loop.
-                        let allVideos = sectionVM.videoGroups.flatMap(\.videos)
-                        shortsCountAtTrigger = allVideos.filter(\.isShort).count
-                        nonShortsCountAtTrigger = allVideos.filter { !$0.isShort }.count
-                        needsMoreShorts = true
-                        needsMoreNonShorts = true
-                        if let last = paginationTrigger {
-                            sectionVM.loadMoreIfNeeded(lastVideo: last)
-                        }
-                    }
+                    accessibilityID: shortsRowID,
+                    loadMore: loadMoreAllTypes
                 )
                 #if os(tvOS)
                 .focusSection()
                 #endif
             }
+            #endif
             if isShorts {
                 // Shorts chip: vertical portrait card list driven by ShortsRowSection's
                 // internal ScrollView. frame(maxHeight: .infinity) ensures the internal
@@ -606,30 +790,23 @@ public struct HomeView: View {
                             }
                             VideoRowSection(videos: group.videos, onSelect: { selectVideo($0, from: group.videos) })
                         }
+                        #if os(iOS)
+                        feedWithShortsShelf(
+                            HomeFeedLayout(regular: gridVideos, shorts: pinnedShorts, columns: gridColumnCount),
+                            shelfID: shortsRowID,
+                            onSelect: { selectVideo($0, from: gridVideos) },
+                            loadMore: loadMoreAllTypes,
+                            loadMoreShorts: loadMoreAllTypes
+                        )
+                        #else
                         if !gridVideos.isEmpty {
                             VideoGridSection(
                                 videos: gridVideos,
                                 onSelect: { selectVideo($0, from: gridVideos) },
-                                loadMore: {
-                                    // Reaching the end of the grid means the user wants
-                                    // more content of ALL types — set both flags so
-                                    // onChange keeps retrying until both non-shorts AND
-                                    // shorts have grown (or pages are exhausted). Without
-                                    // setting needsMoreShorts here, pages that contain
-                                    // only shorts (no new grid videos) would stall the
-                                    // retry — and the pinned shorts row would never grow
-                                    // unless the user also manually scrolls it to the end.
-                                    let allVideos = sectionVM.videoGroups.flatMap(\.videos)
-                                    nonShortsCountAtTrigger = allVideos.filter { !$0.isShort }.count
-                                    shortsCountAtTrigger = allVideos.filter(\.isShort).count
-                                    needsMoreNonShorts = true
-                                    needsMoreShorts = true
-                                    if let last = paginationTrigger {
-                                        sectionVM.loadMoreIfNeeded(lastVideo: last)
-                                    }
-                                }
+                                loadMore: loadMoreAllTypes
                             )
                         }
+                        #endif
                         if sectionVM.isLoading {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
