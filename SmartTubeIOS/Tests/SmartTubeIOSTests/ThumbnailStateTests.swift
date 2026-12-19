@@ -68,6 +68,8 @@ struct ThumbnailStateTests {
 
 // MARK: - Rendered placeholder geometry
 
+#if os(iOS)
+
 /// Renders the real views and inspects pixels: the cover fills the frame it is given (16:9 cards, 9:16 Shorts)
 /// and the play indicator sits at the center in every state.
 @MainActor
@@ -78,8 +80,9 @@ struct ThumbnailPlaceholderRenderingTests {
 
     /// Bounding box of pixels that differ clearly from the fill color sampled near the top-left corner,
     /// ignoring a 3 pt margin (border and rounded corners).
-    private func glyphBounds(_ view: some View, size: CGSize) throws -> CGRect {
-        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
+    private func glyphBounds(_ view: some View, size: CGSize, scheme: ColorScheme = .light) throws -> CGRect {
+        let renderer = ImageRenderer(
+            content: view.frame(width: size.width, height: size.height).environment(\.colorScheme, scheme))
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         #expect(image.width == Int(size.width))
@@ -87,11 +90,18 @@ struct ThumbnailPlaceholderRenderingTests {
         let width = image.width
         let height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(
-            CGContext(
-                data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Draw inside the buffer's lifetime; the context must not outlive the pointer.
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        try #require(drawn)
         func rgb(_ x: Int, _ y: Int) -> (Int, Int, Int) {
             let i = (y * width + x) * 4
             return (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
@@ -120,27 +130,35 @@ struct ThumbnailPlaceholderRenderingTests {
         "Missing and failed covers draw a centered play indicator in 16:9 and 9:16",
         arguments: [ThumbnailState.missing, .failed])
     func centeredGlyph(state: ThumbnailState) throws {
-        for size in [Self.card, Self.shorts] {
-            let box = try glyphBounds(ThumbnailPlaceholder(state: state, cornerRadius: 8), size: size)
-            #expect(abs(box.midX - size.width / 2) <= 3, "glyph off-center horizontally in \(size)")
-            #expect(abs(box.midY - size.height / 2) <= 3, "glyph off-center vertically in \(size)")
+        for scheme in [ColorScheme.light, .dark] {
+            for size in [Self.card, Self.shorts] {
+                let view = ThumbnailPlaceholder(state: state, cornerRadius: ThumbnailFillView.cornerRadius)
+                let box = try glyphBounds(view, size: size, scheme: scheme)
+                #expect(abs(box.midX - size.width / 2) <= 3, "glyph off-center horizontally in \(size) \(scheme)")
+                #expect(abs(box.midY - size.height / 2) <= 3, "glyph off-center vertically in \(size) \(scheme)")
+            }
         }
     }
 
-    @Test("While loading, the play indicator stays where it is; the spinner is added below it")
+    /// `ImageRenderer` does not rasterize the indeterminate spinner, so this checks only that the play glyph
+    /// keeps its position when the placeholder switches to the loading state.
+    @Test("While loading, the play indicator stays where it is")
     func loadingKeepsGlyphInPlace() throws {
         for size in [Self.card, Self.shorts] {
             let idle = try glyphBounds(ThumbnailPlaceholder(state: .missing), size: size)
             let loading = try glyphBounds(ThumbnailPlaceholder(state: .loading), size: size)
             #expect(abs(loading.minY - idle.minY) <= 1, "glyph moved while loading in \(size)")
-            #expect(loading.maxY >= idle.maxY, "spinner should extend below the glyph in \(size)")
+            #expect(abs(loading.midX - idle.midX) <= 1, "glyph moved while loading in \(size)")
         }
     }
 
     @Test("Shorts tile without a URL fills its 9:16 frame and shows the centered play indicator")
     func shortsTileWithoutURL() throws {
-        let box = try glyphBounds(ThumbnailFillView(primaryURL: nil), size: Self.shorts)
-        #expect(abs(box.midX - Self.shorts.width / 2) <= 3)
-        #expect(abs(box.midY - Self.shorts.height / 2) <= 3)
+        for scheme in [ColorScheme.light, .dark] {
+            let box = try glyphBounds(ThumbnailFillView(primaryURL: nil), size: Self.shorts, scheme: scheme)
+            #expect(abs(box.midX - Self.shorts.width / 2) <= 3)
+            #expect(abs(box.midY - Self.shorts.height / 2) <= 3)
+        }
     }
 }
+#endif

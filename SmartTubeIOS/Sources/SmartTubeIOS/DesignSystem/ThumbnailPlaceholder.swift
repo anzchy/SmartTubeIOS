@@ -66,6 +66,8 @@ enum ThumbnailFallback {
 
 // MARK: - ThumbnailPlaceholder
 
+#if os(iOS)
+
 /// `thumbPlaceholder` fill, optional 1 pt `borderSubtle` border and a centered play indicator. Fills whatever
 /// frame the caller gives it (16:9 cards, 9:16 Shorts). The play indicator stays at the center in every state;
 /// while loading a small spinner sits below it. Decorative: the surrounding play button carries the label.
@@ -75,8 +77,8 @@ struct ThumbnailPlaceholder: View {
     /// `false` when the caller already draws the cover border (the video card strokes all its states once).
     var bordered = true
 
-    /// Distance from the center of the play indicator to the center of the spinner.
-    static let spinnerOffset: CGFloat = 28
+    /// Distance from the center of the play indicator to the center of the spinner; scales with the glyph.
+    @ScaledMetric(relativeTo: .title3) private var spinnerOffset: CGFloat = 28
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
@@ -98,7 +100,7 @@ struct ThumbnailPlaceholder: View {
                     ProgressView()
                         .controlSize(.small)
                         .tint(AppColor.textSecondary)
-                        .offset(y: Self.spinnerOffset)
+                        .offset(y: spinnerOffset)
                 }
             }
             .accessibilityHidden(true)
@@ -112,10 +114,11 @@ struct ThumbnailPlaceholder: View {
             ThumbnailPlaceholder(state: state, cornerRadius: AppMetrics.Radius.card)
                 .aspectRatio(16 / 9, contentMode: .fit)
         }
-        ThumbnailPlaceholder(state: .loading, cornerRadius: 8)
+        ThumbnailPlaceholder(state: .loading, cornerRadius: ThumbnailFillView.cornerRadius)
             .aspectRatio(9 / 16, contentMode: .fit)
             .frame(height: 200)
     }
     .padding()
 }
+#endif
 #endif
