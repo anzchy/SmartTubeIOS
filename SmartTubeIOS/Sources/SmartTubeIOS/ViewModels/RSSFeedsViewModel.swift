@@ -17,6 +17,10 @@ public final class RSSFeedsViewModel {
     /// Feeds the user added, active or not; nil until the first load. Zero means only the add-feed CTA shows
     /// (#9).
     public private(set) var configuredFeedCount: Int?
+    /// Configured feeds that are turned on; zero means Refresh cannot bring videos back.
+    public private(set) var activeFeedCount = 0
+    /// Identifies the newest load; an older load that finishes later never publishes (#9).
+    private var loadGeneration = 0
     public var error: Error?
 
     // MARK: - Dependencies
@@ -67,18 +71,22 @@ public final class RSSFeedsViewModel {
 
     public func load() {
         isLoading = true
+        loadGeneration += 1
+        let generation = loadGeneration
         Task { [weak self] in
             guard let self else { return }
-            await self.fetchAll()
-            self.isLoading = false
+            await self.fetchAll(generation: generation)
+            if generation == self.loadGeneration { self.isLoading = false }
         }
     }
 
-    private func fetchAll() async {
+    private func fetchAll(generation: Int) async {
         let feeds = await feedStore.allFeeds()
-        configuredFeedCount = feeds.count
         let activeFeeds = feeds.filter { $0.isActive }
         guard !activeFeeds.isEmpty else {
+            guard generation == loadGeneration else { return }
+            configuredFeedCount = feeds.count
+            activeFeedCount = 0
             videos = []
             return
         }
@@ -103,6 +111,10 @@ public final class RSSFeedsViewModel {
             }
         }
 
+        // A newer load (e.g. after a feed was removed) owns the screen.
+        guard generation == loadGeneration else { return }
+        configuredFeedCount = feeds.count
+        activeFeedCount = activeFeeds.count
         var seen = Set<String>()
         videos =
             allVideos
@@ -113,7 +125,7 @@ public final class RSSFeedsViewModel {
     public func removeFeed(id: UUID) {
         Task {
             await feedStore.removeFeed(id: id)
-            await fetchAll()
+            load()
         }
     }
 }

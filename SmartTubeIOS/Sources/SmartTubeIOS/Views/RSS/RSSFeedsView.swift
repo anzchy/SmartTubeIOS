@@ -30,7 +30,8 @@ struct RSSFeedsView: View {
             #endif
 
             Group {
-                if vm.isLoading && vm.videos.isEmpty {
+                // Until the first read of the feed store, it is not known which empty state applies.
+                if (vm.isLoading && vm.videos.isEmpty) || vm.configuredFeedCount == nil {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if vm.videos.isEmpty {
@@ -99,8 +100,14 @@ struct RSSFeedsView: View {
             AppEmptyStateView(
                 symbol: AppSymbol.rssFeed,
                 title: "No videos from your feeds",
-                message: "Your RSS feeds returned no videos. Pull to refresh or check them in Manage.",
-                primary: AppEmptyStateAction("Refresh", identifier: "rss.emptyRefreshButton") { vm.load() }
+                message: vm.activeFeedCount == 0
+                    ? "All your feeds are turned off. Turn one on in Manage."
+                    : "Your feeds returned no videos. Try again, or check them in Manage.",
+                primary: vm.activeFeedCount == 0
+                    ? AppEmptyStateAction("Manage Feeds", identifier: "rss.emptyManageButton") {
+                        showManageFeeds = true
+                    }
+                    : AppEmptyStateAction("Refresh", identifier: "rss.emptyRefreshButton") { vm.load() }
             )
         } else {
             AppEmptyStateView(

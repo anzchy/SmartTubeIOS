@@ -73,10 +73,19 @@ struct FindChannelsTests {
     func findChannels() async {
         let store = SearchHistoryStore(suiteName: "test-\(UUID().uuidString)")
         await store.add("earlier search")
-        let vm = SearchViewModel(api: MockInnerTubeAPI(), historyStore: store)
+        let mock = MockInnerTubeAPI()
+        let result = Video(id: "result_AAAA", title: "Result", channelTitle: "Channel")
+        mock.searchResult = VideoGroup(title: "Search", videos: [result])
+        let vm = SearchViewModel(api: mock, historyStore: store)
         await vm.loadHistory()
         vm.query = "swift"
         vm.filter = SearchFilter(uploadDate: .today, type: .video)
+        vm.search()
+        let deadline = Date().addingTimeInterval(2)
+        while vm.results.isEmpty, Date() < deadline { await Task.yield() }
+        #expect(!vm.results.isEmpty, "Results to clear")
+        // `search()` records the query; leave the earlier entry as the only one we check for.
+        await vm.loadHistory()
 
         vm.findChannels()
 
@@ -84,6 +93,7 @@ struct FindChannelsTests {
         #expect(vm.results.isEmpty)
         #expect(vm.filter == .default)
         #expect(vm.isFocusRequested)
-        #expect(vm.history.map(\.query) == ["earlier search"])
+        #expect(vm.history.map(\.query).contains("earlier search"))
+        #expect(vm.suggestions == SearchViewModel.recommendedTerms)
     }
 }

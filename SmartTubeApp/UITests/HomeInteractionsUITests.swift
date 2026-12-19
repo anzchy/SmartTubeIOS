@@ -996,7 +996,9 @@ final class EmptyStatesUITests: XCTestCase {
         field.tap()
         field.typeText("leftover")
         // Tapping the suggestions list unfocuses the field, so the keyboard no longer covers the tab bar.
-        app.staticTexts["Suggestions"].firstMatch.tap()
+        let suggestions = app.staticTexts["Suggestions"].firstMatch
+        XCTAssertTrue(suggestions.waitForExistence(timeout: 5))
+        suggestions.tap()
         XCTAssertTrue(app.tabBars.buttons["Library"].waitForExistence(timeout: 5))
         UITestHelpers.tapTab(named: "Library", in: app)
 
@@ -1039,8 +1041,12 @@ final class EmptyStatesUITests: XCTestCase {
 
     func testHistoryDisabledHasItsOwnStateAndTurnsBackOn() {
         launch(["--uitesting-history=seeded", "--uitesting-history-disabled"])
-        selectLibrarySegment("History")
         let turnOn = app.buttons["emptyState.turnOnHistory"]
+        selectChip("History")
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 10), "Home History shows the History-off state")
+        XCTAssertFalse(app.staticTexts["Fixture video"].exists)
+
+        selectLibrarySegment("History")
         XCTAssertTrue(turnOn.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Watch history is off"].exists)
         XCTAssertFalse(app.staticTexts["Fixture video"].exists, "Entries stay hidden while History is off")
@@ -1075,6 +1081,7 @@ final class EmptyStatesUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.staticTexts["No Excluded Channels"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["excludedChannels.findChannels"].exists, "One primary action")
         XCTAssertFalse(app.navigationBars["Excluded Channels"].buttons["Edit"].exists, "Nothing to edit")
     }
 }

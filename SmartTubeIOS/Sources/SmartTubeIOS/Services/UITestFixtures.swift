@@ -1,10 +1,12 @@
+#if DEBUG
 import Foundation
 import SmartTubeIOSCore
 
 // MARK: - UITestFixtures (#9)
 
 /// Seeds on-device stores from launch arguments so UI tests start from a known state. Runs before any store
-/// reads UserDefaults (from `SettingsStore.init`, the first object the app creates).
+/// reads UserDefaults (from `SettingsStore.init`, the first object the app creates). Debug builds only, and only
+/// with `--uitesting`: it replaces this device's stored history, queue, follows and RSS feeds.
 ///
 /// - `--uitesting-history=empty|seeded`: local watch history.
 /// - `--uitesting-queue=empty|seeded`: Current Queue.
@@ -49,3 +51,4 @@ enum UITestFixtures {
         arguments.first { $0.hasPrefix(flag + "=") }.map { String($0.dropFirst(flag.count + 1)) }
     }
 }
+#endif

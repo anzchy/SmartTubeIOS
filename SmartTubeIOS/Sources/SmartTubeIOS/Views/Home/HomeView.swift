@@ -194,6 +194,12 @@ public struct HomeView: View {
             hadAuthToken = auth.accessToken != nil
             #endif
         }
+        #if os(iOS)
+        // History off means History is not fetched at all; turning it back on reloads it (#9).
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            sectionVM.updateHistoryEnabled(state == .enabled)
+        }
+        #endif
         .task(id: selectedSection) {
             // Reset auto-retry flags when switching sections to prevent stale
             // triggers from a previous section firing on the new section's content.

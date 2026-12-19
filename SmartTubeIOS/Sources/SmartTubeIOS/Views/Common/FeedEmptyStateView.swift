@@ -28,13 +28,16 @@ struct FeedEmptyStateView: View {
                     message: "Search for a channel and tap Follow.",
                     primary: AppEmptyStateAction("Find channels", identifier: "emptyState.findChannels") {
                         NotificationCenter.default.post(name: .findChannels, object: nil)
-                    }
+                    },
+                    // A failed load also lands here; Refresh keeps a retry within reach.
+                    secondary: AppEmptyStateAction("Refresh", identifier: "emptyState.refresh", action: onRefresh)
                 )
             case .historyOff:
                 AppEmptyStateView(
                     symbol: AppSymbol.historyOff,
                     title: "Watch history is off",
                     message: "Videos you watch are not saved while it is off.",
+                    // Home and Library forward the setting to their view models, which reload History.
                     primary: AppEmptyStateAction("Turn On History", identifier: "emptyState.turnOnHistory") {
                         store.settings.historyState = .enabled
                     }
@@ -43,7 +46,8 @@ struct FeedEmptyStateView: View {
                 AppEmptyStateView(
                     symbol: AppSymbol.clock,
                     title: "No watch history yet",
-                    message: "Videos you watch on this device appear here."
+                    message: "Videos you watch on this device appear here.",
+                    secondary: AppEmptyStateAction("Refresh", identifier: "emptyState.refresh", action: onRefresh)
                 )
             case .nothingYet:
                 AppEmptyStateView(

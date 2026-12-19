@@ -117,7 +117,7 @@ struct AppEmptyStateView: View {
                 Button(action: secondary.action) {
                     Text(secondary.title, bundle: .module)
                         .font(.callout)
-                        .frame(minHeight: AppMetrics.minTouchTarget)
+                        .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -130,6 +130,8 @@ struct AppEmptyStateView: View {
         .padding(.horizontal, AppMetrics.emptyStateInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
+        // A container, so an identifier set on this view does not replace its buttons' identifiers.
+        .accessibilityElement(children: .contain)
     }
 }
 

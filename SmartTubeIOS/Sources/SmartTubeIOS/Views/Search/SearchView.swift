@@ -86,6 +86,8 @@ public struct SearchView: View {
         .onChange(of: vm.isFocusRequested, initial: true) { _, requested in
             guard requested else { return }
             vm.consumeFocusRequest()
+            // A channel opened from an earlier search would otherwise cover the field.
+            channelDestination = nil
             // The field only accepts focus once the tab switch has put it in a window.
             Task { @MainActor in isSearchFocused = true }
         }

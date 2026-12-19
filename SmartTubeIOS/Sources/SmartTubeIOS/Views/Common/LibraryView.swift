@@ -215,6 +215,12 @@ public struct LibraryView: View {
                     type: section.browseSectionType
                 ))
         }
+        #if os(iOS)
+        // History off means History is not fetched at all; turning it back on reloads it (#9).
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            browseVM.updateHistoryEnabled(state == .enabled)
+        }
+        #endif
         .onChange(of: store.settings.hideMostRelevantSection) { _, _ in
             guard selectedSection == .subscriptions else { return }
             browseVM.reload(

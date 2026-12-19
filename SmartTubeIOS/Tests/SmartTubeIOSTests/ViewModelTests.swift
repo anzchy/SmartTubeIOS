@@ -610,6 +610,7 @@ struct BrowseViewModelTests {
         // player tests across runs, and local entries are shown first (#150).
         let emptyLocal = LocalWatchHistoryStore(defaults: UserDefaults(suiteName: "hist-\(UUID().uuidString)")!)
         let vm = BrowseViewModel(api: mock, initialSection: section, localHistory: emptyLocal)
+        await vm.updateAuthToken("fake-token")  // account history is fetched only when signed in (#9)
         vm.loadContent(for: section, refresh: true, source: "test")
         await waitForTasks(until: { vm.videoGroups.first?.videos.first != nil })
 
@@ -628,6 +629,7 @@ struct BrowseViewModelTests {
 
         let section = BrowseSection(id: "history", title: "History", type: .history)
         let vm = BrowseViewModel(api: mock, initialSection: section, localHistory: local)
+        await vm.updateAuthToken("fake-token")
         vm.loadContent(for: section, refresh: true, source: "test")
         await waitForTasks(until: { vm.videoGroups.first?.videos.count == 3 })
 
@@ -647,6 +649,41 @@ struct BrowseViewModelTests {
 
         #expect(vm.videoGroups.first?.videos.map(\.id) == ["localonly_CCCC"])
         #expect(!vm.isAuthRequired)
+    }
+
+    @Test("A guest's History shows local entries without asking the account (#9)")
+    func guestHistorySkipsAccountFetch() async {
+        let mock = MockInnerTubeAPI()
+        mock.historyResult = VideoGroup(title: "History", videos: [makeVideo("histvid_AAAA")])
+        let local = LocalWatchHistoryStore(defaults: UserDefaults(suiteName: "hist-\(UUID().uuidString)")!)
+        local.record(makeVideo("localonly_CCCC"))
+
+        let section = BrowseSection(id: "history", title: "History", type: .history)
+        let vm = BrowseViewModel(api: mock, initialSection: section, localHistory: local)
+        vm.loadContent(for: section, refresh: true, source: "test")
+        await waitForTasks(until: { vm.videoGroups.first?.videos.first != nil })
+
+        #expect(vm.videoGroups.first?.videos.map(\.id) == ["localonly_CCCC"])
+        #expect(!mock.calls.contains { $0.method == "fetchHistory" })
+    }
+
+    @Test("Signing out reloads History, so the account's entries leave the screen (#9)")
+    func signOutReloadsHistory() async {
+        let mock = MockInnerTubeAPI()
+        mock.historyResult = VideoGroup(title: "History", videos: [makeVideo("histvid_AAAA")])
+        let local = LocalWatchHistoryStore(defaults: UserDefaults(suiteName: "hist-\(UUID().uuidString)")!)
+        local.record(makeVideo("localonly_CCCC"))
+
+        let section = BrowseSection(id: "history", title: "History", type: .history)
+        let vm = BrowseViewModel(api: mock, initialSection: section, localHistory: local)
+        await vm.updateAuthToken("fake-token")
+        vm.loadContent(for: section, refresh: true, source: "test")
+        await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
+        #expect(vm.videoGroups.first?.videos.count == 2)
+
+        await vm.updateAuthToken(nil)
+        await waitForTasks(until: { vm.videoGroups.first?.videos.count == 1 })
+        #expect(vm.videoGroups.first?.videos.map(\.id) == ["localonly_CCCC"])
     }
 
     @Test("Empty subscriptions (local path) does not set isAuthRequired")

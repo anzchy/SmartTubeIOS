@@ -316,8 +316,9 @@ public final class BrowseViewModel {
             // Signed in — reload everything
             loadContent(refresh: true, source: "updateAuthToken")
         } else if wasAuthenticated {
-            // Signed out — reload auth-gated sections to show local content instead
-            let authSections: Set<BrowseSection.SectionType> = [.subscriptions, .channels]
+            // Signed out — reload auth-gated sections to show local content instead. History too, so the previous
+            // account's YouTube history never stays on screen (#9).
+            let authSections: Set<BrowseSection.SectionType> = [.subscriptions, .channels, .history]
             if authSections.contains(currentSection.type) {
                 loadContent(refresh: true, source: "updateAuthToken.signOut")
             }
@@ -493,7 +494,8 @@ public final class BrowseViewModel {
             // sign-in, so the app keeps its own on-device history and shows it first, followed by whatever the account
             // history returns (best-effort — signed-out/failed fetches just yield local).
             let local = localHistory.videos
-            let remote: VideoGroup? = try? await api.fetchHistory()
+            // Guests have no account history: show local entries without waiting on a request that cannot succeed.
+            let remote: VideoGroup? = hasAuthToken ? try? await api.fetchHistory() : nil
             if !Task.isCancelled {
                 let localIds = Set(local.map(\.id))
                 var group = remote ?? VideoGroup(title: "History", videos: [])

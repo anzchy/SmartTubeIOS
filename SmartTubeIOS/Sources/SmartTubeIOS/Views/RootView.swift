@@ -220,7 +220,9 @@ struct MainTabView: View {
         #endif
         .environment(searchVM)
         .onReceive(NotificationCenter.default.publisher(for: .findChannels)) { _ in
+            #if os(iOS)
             searchVM.findChannels()
+            #endif
             selectedTab = .search
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in

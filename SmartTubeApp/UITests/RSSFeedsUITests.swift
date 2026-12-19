@@ -109,7 +109,10 @@ final class RSSFeedsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)
         XCTAssertGreaterThanOrEqual(add.frame.height, 44)
         XCTAssertGreaterThanOrEqual(manageFeedsButton.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(manageFeedsButton.frame.height, 44)
         XCTAssertTrue(app.staticTexts["No videos from your feeds"].exists)
+        // The fixture feed is turned off, so Manage (not Refresh) is the way forward.
+        XCTAssertTrue(app.buttons["rss.emptyManageButton"].exists)
         XCTAssertFalse(app.buttons["rss.emptyAddFeedButton"].exists, "One add entry point")
     }
 

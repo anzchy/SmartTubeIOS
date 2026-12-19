@@ -94,6 +94,9 @@ public final class SearchViewModel {
     public func findChannels() {
         clearQuery()
         filter = .default
+        // A pending suggestions fetch for the old query must not repopulate the fresh screen.
+        suggestTask?.cancel()
+        suggestions = Self.recommendedTerms
         isFocusRequested = true
     }
 

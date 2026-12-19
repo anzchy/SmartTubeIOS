@@ -721,25 +721,24 @@ struct SponsorBlockExcludedChannelsView: View {
         let sortedChannels = store.settings.sponsorBlockExcludedChannels
             .sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
         return Group {
+            #if os(iOS)
             if sortedChannels.isEmpty {
                 // Outside the List and without Edit: there is nothing to edit (#9).
                 AppEmptyStateView(
                     symbol: AppSymbol.excludedChannel,
                     title: "No Excluded Channels",
-                    message: "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here."
+                    message: "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.",
+                    primary: AppEmptyStateAction("Find channels", identifier: "excludedChannels.findChannels") {
+                        NotificationCenter.default.post(name: .findChannels, object: nil)
+                    }
                 )
                 .accessibilityIdentifier("excludedChannels.empty")
             } else {
-                List {
-                    ForEach(sortedChannels, id: \.key) { channelId, title in
-                        Text(title)
-                    }
-                    .onDelete { indices in
-                        let ids = indices.map { sortedChannels[$0].key }
-                        ids.forEach { store.settings.sponsorBlockExcludedChannels.removeValue(forKey: $0) }
-                    }
-                }
+                excludedList(sortedChannels)
             }
+            #else
+            excludedList(sortedChannels)
+            #endif
         }
         .navigationTitle("Excluded Channels")
         #if os(iOS)
@@ -751,5 +750,27 @@ struct SponsorBlockExcludedChannelsView: View {
             }
         }
         #endif
+    }
+
+    /// The channels, swipe or Edit to remove. On tvOS and native macOS the empty case stays inside the List.
+    private func excludedList(_ sortedChannels: [(key: String, value: String)]) -> some View {
+        List {
+            if sortedChannels.isEmpty {
+                ContentUnavailableView(
+                    "No Excluded Channels",
+                    systemImage: AppSymbol.excludedChannel,
+                    description: Text(
+                        "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.")
+                )
+            } else {
+                ForEach(sortedChannels, id: \.key) { _, title in
+                    Text(title)
+                }
+                .onDelete { indices in
+                    let ids = indices.map { sortedChannels[$0].key }
+                    ids.forEach { store.settings.sponsorBlockExcludedChannels.removeValue(forKey: $0) }
+                }
+            }
+        }
     }
 }
