@@ -1,0 +1,10 @@
+// Dev-loop overrides for command-line builds: `xcodebuild ... -xcconfig SmartTubeApp/Config/DevLoop.xcconfig`
+// (the justfile passes this for every build/test recipe).
+//
+// SmartTubeApp.xcodeproj does not reference any of the xcconfig files in this folder, so they never
+// apply to Xcode IDE builds. `-xcconfig` applies to all targets and outranks target/project
+// settings in project.pbxproj (only command-line `KEY=value` arguments outrank it).
+
+// The project-level Debug configuration sets `dwarf-with-dsym`, which runs dsymutil on every
+// incremental build. Plain DWARF is enough for lldb in the simulator. Release/Archive are untouched.
+DEBUG_INFORMATION_FORMAT[config=Debug] = dwarf
