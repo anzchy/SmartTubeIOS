@@ -10,6 +10,7 @@ struct FeedEmptyStateView: View {
     let onSignIn: () -> Void
     let onRefresh: () -> Void
     @Environment(SettingsStore.self) private var store
+    @Environment(AuthService.self) private var auth
 
     var body: some View {
         Group {
@@ -24,8 +25,14 @@ struct FeedEmptyStateView: View {
             case .findChannels:
                 AppEmptyStateView(
                     symbol: AppSymbol.personBadgePlus,
-                    title: "Follow channels to see their latest videos here",
-                    message: "Search for a channel and tap Follow.",
+                    // Guests follow channels on this device; signed-in feeds come from YouTube subscriptions.
+                    // (The channel page shows Follow only to guests.)
+                    title: auth.isSignedIn
+                        ? "No subscriptions yet"
+                        : "Follow channels to see their latest videos here",
+                    message: auth.isSignedIn
+                        ? "Channels you subscribe to on YouTube appear here."
+                        : "Search for a channel and tap Follow.",
                     primary: AppEmptyStateAction("Find channels", identifier: "emptyState.findChannels") {
                         NotificationCenter.default.post(name: .findChannels, object: nil)
                     },

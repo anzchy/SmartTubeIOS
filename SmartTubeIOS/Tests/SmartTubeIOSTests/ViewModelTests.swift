@@ -775,7 +775,8 @@ struct BrowseViewModelTests {
         let vm = BrowseViewModel(api: mock, initialSection: section)
         await vm.updateAuthToken("fake-token")
         vm.loadContent(for: section, refresh: true, source: "test")
-        await waitForTasks(until: { !vm.videoGroups.isEmpty })
+        // Wait for the video itself: a group can briefly exist before the load fills it.
+        await waitForTasks(until: { vm.videoGroups.first?.videos.first != nil })
 
         #expect(mock.calls.contains { $0.method == "fetchPlaylistVideos" && $0.args.first == "WL" })
         #expect(vm.videoGroups.first?.videos.first?.id == "wlvid_AAAA")

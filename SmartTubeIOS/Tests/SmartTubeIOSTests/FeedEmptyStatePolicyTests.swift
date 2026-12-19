@@ -74,6 +74,7 @@ struct FindChannelsTests {
         let store = SearchHistoryStore(suiteName: "test-\(UUID().uuidString)")
         await store.add("earlier search")
         let mock = MockInnerTubeAPI()
+        mock.suggestionsResult = ["swift concurrency"]
         let result = Video(id: "result_AAAA", title: "Result", channelTitle: "Channel")
         mock.searchResult = VideoGroup(title: "Search", videos: [result])
         let vm = SearchViewModel(api: mock, historyStore: store)
@@ -86,6 +87,10 @@ struct FindChannelsTests {
         #expect(!vm.results.isEmpty, "Results to clear")
         // `search()` records the query; leave the earlier entry as the only one we check for.
         await vm.loadHistory()
+        await vm.updateSuggestions(for: "swift")
+        let suggestDeadline = Date().addingTimeInterval(2)
+        while vm.suggestions != ["swift concurrency"], Date() < suggestDeadline { await Task.yield() }
+        #expect(vm.suggestions == ["swift concurrency"], "Suggestions for the old query, to be reset")
 
         vm.findChannels()
 
