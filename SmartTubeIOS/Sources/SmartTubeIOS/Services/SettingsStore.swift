@@ -52,8 +52,13 @@ public final class SettingsStore {
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-settings") {
             self.settings = AppSettings()
             DeviceLocalPreferences.reset()
-            // Assignments in init skip didSet: save, so a later launch without this flag starts clean too.
-            self.save()
+            #if DEBUG
+            // Assignments in init skip didSet, so drop the stored settings too: a later launch without this flag then
+            // starts clean (no PIN left by a test). Local only: nothing is synced.
+            if ProcessInfo.processInfo.arguments.contains("--uitesting") {
+                UserDefaults.standard.removeObject(forKey: Self.key)
+            }
+            #endif
         }
         // Adds the dedicated Shorts chip (Home's Shorts shelf shows "See all" only when it is enabled).
         if ProcessInfo.processInfo.arguments.contains("--uitesting-enable-shorts"),

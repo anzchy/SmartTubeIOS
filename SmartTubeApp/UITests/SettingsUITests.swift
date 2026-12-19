@@ -55,19 +55,29 @@ final class PINKeypadUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        // These tests set a PIN; relaunching with the reset flag saves clean settings, so no later suite is locked.
-        app.terminate()
+        // These tests set a PIN; relaunching with the reset flag removes the stored settings, so no later suite is
+        // locked.
+        app?.terminate()
         let cleanup = XCUIApplication()
         cleanup.launchArguments += ["--uitesting", "--uitesting-reset-settings"]
         cleanup.launch()
+        _ = cleanup.tabBars.firstMatch.waitForExistence(timeout: 10)
         cleanup.terminate()
         app = nil
     }
 
     private var form: XCUIElement { app.collectionViews.firstMatch }
 
-    private func tapWhenReady(_ element: XCUIElement, _ message: String = "") {
-        XCTAssertTrue(element.waitForExistence(timeout: 5), message)
+    private func tapWhenReady(
+        _ element: XCUIElement,
+        _ message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        guard element.waitForExistence(timeout: 5) else {
+            XCTFail("Not found: \(message)", file: file, line: line)
+            return
+        }
         element.tap()
     }
 
@@ -137,6 +147,10 @@ final class PINKeypadUITests: XCTestCase {
         let lock = app.descendants(matching: .any)["settingsPINLock"].firstMatch
         XCTAssertTrue(lock.waitForExistence(timeout: 5), "The PIN still governs Settings after a reset")
         XCTAssertFalse(app.staticTexts["pinKeypad.step"].exists, "Unlocking is one screen, so no step label")
+        // Two wrong attempts in a row (the same error both times), then the right PIN: the keypad clears each time.
+        enter("0000")
+        XCTAssertTrue(app.staticTexts["pinKeypad.errorMessage"].waitForExistence(timeout: 5))
+        enter("0000")
         enter("1234")
         XCTAssertTrue(lock.waitForNonExistence(timeout: 5), "The PIN unlocks Settings")
 

@@ -19,8 +19,8 @@ struct PINKeypadView: View {
     /// "Step 1 of 2" when the PIN takes more than one screen (#10).
     var step: String? = nil
     var errorMessage: String? = nil
-    /// Fired once exactly `pinLength` digits have been entered. The caller is
-    /// responsible for calling `clear()` (via the returned reset) if the PIN was wrong.
+    /// Fired once exactly `pinLength` digits have been entered. The keypad then clears, so a rejected PIN can be
+    /// retried at once (even when the error message is the same as last time).
     let onSubmit: (String) -> Void
 
     private let pinLength = 4
@@ -31,7 +31,6 @@ struct PINKeypadView: View {
     private enum HeaderPart: Hashable { case step, title }
     /// VoiceOver starts each screen on its step (or title) (#10). Each step is a new keypad, so this runs per step.
     @AccessibilityFocusState private var focusedHeader: HeaderPart?
-    @Environment(\.colorSchemeContrast) private var contrast
     #endif
 
     var body: some View {
@@ -65,9 +64,6 @@ struct PINKeypadView: View {
         .padding()
         // A container, so the caller's identifier (e.g. `parentalControls.enterNew`) does not replace the keys'.
         .accessibilityElement(children: .contain)
-        .onChange(of: errorMessage) { _, newValue in
-            if newValue != nil { digits.removeAll() }
-        }
     }
 
     private var header: some View {
@@ -79,6 +75,8 @@ struct PINKeypadView: View {
                     .accessibilityIdentifier("pinKeypad.step")
                     #if os(iOS)
                 .accessibilityFocused($focusedHeader, equals: .step)
+                // VoiceOver starts here, so it also says what to do on this step.
+                .accessibilityHint(Text(title))
                     #endif
             }
             Text(title)
@@ -101,13 +99,39 @@ struct PINKeypadView: View {
         }
         .multilineTextAlignment(.center)
         #if os(iOS)
-        // After the sheet's own focus change, so VoiceOver lands on the step instead of having it talked over.
+        // VoiceOver starts on the step: the default focus on iOS 26, and a focus request after the sheet's own focus
+        // change on earlier versions.
+        .modifier(DefaultHeaderFocus(focus: $focusedHeader, target: step == nil ? .title : .step))
         .task(id: step ?? title) {
             await Task.yield()
             focusedHeader = step == nil ? .title : .step
         }
         #endif
     }
+
+    /// Localized from the package on iOS; tvOS and native macOS keep their previous label.
+    private var deleteLabel: Text {
+        #if os(iOS)
+        Text("Delete", bundle: .module)
+        #else
+        Text("Delete")
+        #endif
+    }
+
+    #if os(iOS)
+    private struct DefaultHeaderFocus: ViewModifier {
+        let focus: AccessibilityFocusState<HeaderPart?>.Binding
+        let target: HeaderPart
+
+        func body(content: Content) -> some View {
+            if #available(iOS 26.0, *) {
+                content.accessibilityDefaultFocus(focus, target)
+            } else {
+                content
+            }
+        }
+    }
+    #endif
 
     private var errorColor: Color {
         #if os(iOS)
@@ -158,9 +182,9 @@ struct PINKeypadView: View {
                     .frame(width: keySize, height: keySize)
             }
             #if os(iOS)
-            .buttonStyle(PINKeyButtonStyle(filled: false, highContrast: contrast == .increased))
+            .buttonStyle(PINKeyButtonStyle(filled: false))
             #endif
-            .accessibilityLabel(Text("Delete", bundle: .module))
+            .accessibilityLabel(deleteLabel)
             .accessibilityIdentifier("pinKeypad.delete")
         case .some(let digit):
             Button {
@@ -174,7 +198,7 @@ struct PINKeypadView: View {
                     #endif
             }
             #if os(iOS)
-            .buttonStyle(PINKeyButtonStyle(filled: true, highContrast: contrast == .increased))
+            .buttonStyle(PINKeyButtonStyle(filled: true))
             #endif
             .accessibilityIdentifier("pinKeypad.digit\(digit)")
         }
@@ -185,6 +209,7 @@ struct PINKeypadView: View {
         digits.append(digit)
         if digits.count == pinLength {
             let pin = digits.map(String.init).joined()
+            digits.removeAll()
             onSubmit(pin)
         }
     }
@@ -196,16 +221,15 @@ struct PINKeypadView: View {
 /// Contrast the ring uses `textSecondary`, so the key's edge stands out from the sheet.
 private struct PINKeyButtonStyle: ButtonStyle {
     let filled: Bool
-    let highContrast: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        KeyBody(configuration: configuration, filled: filled, highContrast: highContrast)
+        KeyBody(configuration: configuration, filled: filled)
     }
 
     private struct KeyBody: View {
         let configuration: Configuration
         let filled: Bool
-        let highContrast: Bool
+        @Environment(\.colorSchemeContrast) private var contrast
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
@@ -218,7 +242,7 @@ private struct PINKeyButtonStyle: ButtonStyle {
                             .fill(AppColor.surfaceContainer)
                             .overlay(
                                 Circle().strokeBorder(
-                                    highContrast ? AppColor.textSecondary : AppColor.borderSubtle,
+                                    contrast == .increased ? AppColor.textSecondary : AppColor.borderSubtle,
                                     lineWidth: AppMetrics.borderWidth
                                 )
                             )
