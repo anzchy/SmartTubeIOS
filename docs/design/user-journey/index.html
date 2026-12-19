@@ -72,6 +72,12 @@ td:first-child{white-space:nowrap}
 pre{background:var(--chip);padding:12px 14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.5}
 footer{padding:24px 40px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line)}
 a.link{color:var(--accent)}
+.mode{display:inline-flex;margin-top:14px;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.mode button{font:inherit;font-size:13px;padding:5px 16px;border:0;background:transparent;color:var(--text);cursor:pointer}
+.mode button.on{background:var(--accent);color:#fff}
+img.fallback{outline:2px dashed var(--warn);outline-offset:2px}
+.fallback-note{display:none;color:var(--warn);font-size:12.5px;margin-left:12px}
+body.dark-shots .fallback-note{display:inline}
 </style>
 </head>
 <body>
@@ -79,10 +85,14 @@ a.link{color:var(--accent)}
 <header>
   <h1>SmartTube iOS · 用户旅程与界面清单</h1>
   <p>为后续 UI Polish 准备的基线:按用户旅程组织每个界面,配真实截图、进入方式、可访问性标识和已观察到的问题。结构参考 mado 的 <code>picsee-browser</code> 原型(旅程图 + 状态索引),但这里的截图来自真实构建,不是原型稿。</p>
+  <div class="mode" role="group" aria-label="截图外观">
+    <button type="button" data-mode="light" class="on">浅色截图</button>
+    <button type="button" data-mode="dark">深色截图</button>
+  </div><span class="fallback-note">橙色虚线框 = 该界面没有深色截图,显示的是浅色版</span>
   <div class="meta">
     <div><b>构建</b>Debug · Xcode 27.3 (27C47) · 分支 <code>worktree-ui-journey</code></div>
     <div><b>设备</b>iPhone 17 模拟器 · iOS 26.2 · 1206×2622 @3x</div>
-    <div><b>账号状态</b>游客(未登录)· 浅色外观 · 系统字号 · 竖屏</div>
+    <div><b>账号状态</b>游客(未登录)· 浅色 + 深色外观(右上切换)· 系统字号 · 竖屏</div>
     <div><b>截图日期</b>2026-12-18</div>
     <div><b>截图方式</b><code>xcrun simctl io … screenshot</code>;点击由 cua-driver 操作 DeviceHub 窗口</div>
     <div><b>本地改动</b>占位 <code>GoogleService-Info.plist</code>;模拟器里 <code>disableAnalytics=true</code>(否则占位配置会令 Firebase 崩溃)</div>
@@ -274,6 +284,7 @@ a.link{color:var(--accent)}
           <dt>进入</dt><dd>底部标签 Search</dd>
           <dt>元素</dt><dd>圆角搜索框(右侧过滤图标)、“Recommended” 分组、10 条建议词(每行右侧有 “填入搜索框” 箭头)</dd>
           <dt>备注</dt><dd>P10</dd>
+          <dt>注意</dt><dd>深色截图比浅色多一个 <b>Recent</b> 分组(红色 “Clear Recent”),因为深色这轮之前搜索过 “a”。这是状态差异,不是深色模式造成的。</dd>
         </dl>
       </div>
     </article>
@@ -432,7 +443,7 @@ a.link{color:var(--accent)}
 <!-- ========================================================== POLISH -->
 <section id="polish">
   <h2>3 · UI Polish 观察清单</h2>
-  <p class="sub">全部来自上面的游客态浅色截图。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。</p>
+  <p class="sub">观察来自游客态<b>浅色</b>截图。深色截图(24 张,除播放器外与浅色一一对应)已拍好但<b>还没有逐项审查</b>对比度、分隔线和玻璃标签栏在深色下的表现,所以下表没有深色专属条目,不代表深色没有问题。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。</p>
 
   <table>
     <thead><tr><th>#</th><th>界面</th><th>观察</th><th>可信度</th><th>建议优先级</th></tr></thead>
@@ -491,8 +502,8 @@ a.link{color:var(--accent)}
         <td>视频卡片的长按/更多菜单、频道页(Channel)、PlaylistView、Downloads、添加 RSS(AddRSSFeed)、管理 RSS(ManageRSSFeeds)、家长控制其余界面(ParentalControlsSheet、PIN 锁)、Playback Speed / Watch History 等选择菜单、GitHub 二维码弹窗</td>
         <td>时间原因或需要前置数据(如先有视频卡片)。代码里对应视图在 <code>SmartTubeIOS/Sources/SmartTubeIOS/Views/</code>。</td></tr>
       <tr><td><span class="tag mute">未做维度</span></td>
-        <td>深色外观、横屏、iPad(分栏/侧边栏布局)、大字号 Dynamic Type、Reduce Transparency / 关闭 Liquid Glass(Settings 有该开关)、Mac Catalyst、tvOS</td>
-        <td>每个维度都需要把上面所有界面再拍一遍。其中 iPad 和深色对 UI Polish 价值最高,建议优先。</td></tr>
+        <td>横屏、iPad(分栏/侧边栏布局)、大字号 Dynamic Type、Reduce Transparency / 关闭 Liquid Glass(Settings 有该开关)、Mac Catalyst、tvOS。<b>深色外观已补拍</b>,见页面右上切换。</td>
+        <td>每个维度都需要把上面所有界面再拍一遍。其中 iPad 对 UI Polish 价值最高,建议优先。</td></tr>
     </tbody>
   </table>
 </section>
@@ -529,8 +540,36 @@ xcrun simctl io booted screenshot out.png</pre>
 
 </main>
 
+<script>
+(function () {
+  var LIGHT = 'screenshots/journey/', DARK = 'screenshots/journey-dark/';
+  var imgs = Array.prototype.slice.call(document.querySelectorAll('img[src*="' + LIGHT + '"]'));
+  var links = Array.prototype.slice.call(document.querySelectorAll('a[href*="' + LIGHT + '"]'));
+  imgs.forEach(function (i) { i.dataset.light = i.getAttribute('src'); });
+  links.forEach(function (a) { a.dataset.light = a.getAttribute('href'); });
+  function set(mode) {
+    var dark = mode === 'dark';
+    document.body.classList.toggle('dark-shots', dark);
+    document.querySelectorAll('.mode button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+    imgs.forEach(function (i) {
+      i.classList.remove('fallback'); i.removeAttribute('title'); i.onerror = null;
+      if (dark) {
+        i.onerror = function () { i.onerror = null; i.src = i.dataset.light; i.classList.add('fallback'); i.title = '没有深色截图,显示浅色版'; };
+        i.src = i.dataset.light.replace(LIGHT, DARK);
+      } else { i.src = i.dataset.light; }
+    });
+    links.forEach(function (a) { a.href = dark ? a.dataset.light.replace(LIGHT, DARK) : a.dataset.light; });
+    try { localStorage.setItem('journey-mode', mode); } catch (e) {}
+  }
+  document.querySelectorAll('.mode button').forEach(function (b) { b.addEventListener('click', function () { set(b.dataset.mode); }); });
+  var want = (location.search.match(/mode=(dark|light)/) || [])[1];
+  try { want = want || localStorage.getItem('journey-mode'); } catch (e) {}
+  if (want === 'dark') set('dark');
+})();
+</script>
+
 <footer>
-  由 Claude Code 生成 · 截图目录 <code>docs/screenshots/journey/</code> · 所有观察均基于游客态浅色模拟器截图,“待确认”项请在真机复核后再据此改动。
+  由 Claude Code 生成 · 截图目录 <code>docs/screenshots/journey/</code> · 观察均基于游客态浅色模拟器截图(深色已拍未审),“待确认”项请在真机复核后再据此改动。
 </footer>
 </body>
 </html>
