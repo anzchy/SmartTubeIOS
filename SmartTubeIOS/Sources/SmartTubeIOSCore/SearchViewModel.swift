@@ -21,11 +21,14 @@ public final class SearchViewModel {
     private let historyStore: SearchHistoryStore
     private var nextPageToken: String?
     private var searchTask: Task<Void, Never>?
+    /// Identifies the newest search request; responses from older requests are dropped (#7).
+    private var searchGeneration = 0
     private var suggestTask: Task<Void, Never>?
     private var hideObserverTasks: [Task<Void, Never>] = []
 
-    private static let recommendedTerms: [String] = [
-        "trending videos", "music 2025", "cooking recipes", "travel vlog",
+    /// Shown before the user types. No years: a dated term goes stale (#7).
+    static let recommendedTerms: [String] = [
+        "trending videos", "new music", "cooking recipes", "travel vlog",
         "programming tutorial", "workout", "movie trailer", "lofi hip hop",
         "documentary", "gaming highlights",
     ]
@@ -67,9 +70,20 @@ public final class SearchViewModel {
         guard !trimmed.isEmpty else { return }
         results = []
         nextPageToken = nil
-        searchTask?.cancel()
-        searchTask = Task { await performSearch(query: trimmed, filter: filter) }
+        startSearch(query: trimmed)
         Task { await recordSearch(trimmed) }
+    }
+
+    /// Empties the query and drops results, pagination, errors and any in-flight request. The applied filter
+    /// stays (#7).
+    public func clearQuery() {
+        query = ""
+        searchTask?.cancel()
+        searchGeneration += 1
+        results = []
+        nextPageToken = nil
+        isLoading = false
+        error = nil
     }
 
     // MARK: - History management
@@ -107,22 +121,37 @@ public final class SearchViewModel {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         results = []
         nextPageToken = nil
-        searchTask?.cancel()
-        searchTask = Task { await performSearch(query: query, filter: filter) }
+        startSearch(query: query)
     }
 
     public func loadMore() {
         guard let token = nextPageToken, !isLoading else { return }
-        searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
+        startSearch(query: query, continuationToken: token)
     }
 
-    private func performSearch(query: String, continuationToken: String? = nil, filter: SearchFilter = .default) async {
+    /// Cancels any running request and starts a new one that alone may update the published state.
+    private func startSearch(query: String, continuationToken: String? = nil) {
+        searchTask?.cancel()
+        searchGeneration += 1
+        let generation = searchGeneration
         isLoading = true
-        defer { isLoading = false }
+        let filter = filter
+        searchTask = Task {
+            await performSearch(
+                query: query, continuationToken: continuationToken, filter: filter, generation: generation)
+        }
+    }
+
+    private func performSearch(
+        query: String, continuationToken: String?, filter: SearchFilter, generation: Int
+    ) async {
+        guard generation == searchGeneration, !Task.isCancelled else { return }
+        defer { if generation == searchGeneration { isLoading = false } }
         do {
             let group = try await retryWithBackoff(label: "SearchVM") {
                 try await api.search(query: query, continuationToken: continuationToken, filter: filter)
             }
+            guard generation == searchGeneration else { return }
             if continuationToken == nil {
                 results = group.videos
             } else {
@@ -130,7 +159,7 @@ public final class SearchViewModel {
             }
             nextPageToken = group.nextPageToken
         } catch {
-            if !Task.isCancelled { self.error = error }
+            if generation == searchGeneration, !Task.isCancelled { self.error = error }
         }
     }
 
