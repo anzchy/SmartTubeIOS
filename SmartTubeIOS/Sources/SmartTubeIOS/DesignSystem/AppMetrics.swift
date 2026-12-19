@@ -16,6 +16,8 @@ enum AppMetrics {
         static let badge: CGFloat = 4
         /// Cards and thumbnails.
         static let card: CGFloat = 12
+        /// Text fields such as the Search bar.
+        static let field: CGFloat = 10
     }
 
     /// Horizontal inset for cards and lists.

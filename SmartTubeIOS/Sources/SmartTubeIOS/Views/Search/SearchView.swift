@@ -119,8 +119,9 @@ public struct SearchView: View {
                 }
             }
             .padding(.leading, AppMetrics.Spacing.medium)
+            .padding(.trailing, vm.query.isEmpty ? AppMetrics.Spacing.medium : 0)
             .frame(minHeight: AppMetrics.minTouchTarget)
-            .background(AppColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 10))
+            .background(AppColor.surfaceContainer, in: RoundedRectangle(cornerRadius: AppMetrics.Radius.field))
 
             Button {
                 showFilterSheet = true
@@ -151,13 +152,14 @@ public struct SearchView: View {
     // MARK: - Quick filters (#7)
 
     /// All · Videos · Today · This week, then a removable capsule for each criterion only the sheet can set.
-    /// Every tap updates the applied filter and searches again.
+    /// Every tap updates the applied filter, searches again, and ends editing so the results show.
     private var quickFiltersRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: AppMetrics.chipGap) {
                 ForEach(SearchQuickFilter.allCases, id: \.self) { chip in
                     let selected = chip.isSelected(in: vm.filter)
                     Button {
+                        isSearchFocused = false
                         vm.applyFilter(chip.toggled(in: vm.filter))
                     } label: {
                         SearchChipLabel(title: LocalizedStringKey(chip.label), isSelected: selected)
@@ -168,6 +170,7 @@ public struct SearchView: View {
                 }
                 ForEach(sheetOnlyCriteria, id: \.label) { criterion in
                     Button {
+                        isSearchFocused = false
                         vm.applyFilter(criterion.cleared)
                     } label: {
                         SearchChipLabel(
@@ -360,12 +363,12 @@ public struct SearchView: View {
                                 vm.search()
                                 isSearchFocused = false
                             } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "clock")
-                                        .foregroundStyle(.secondary)
+                                HStack(spacing: AppMetrics.Spacing.medium) {
+                                    Image(systemName: AppSymbol.clock)
+                                        .foregroundStyle(AppColor.textSecondary)
                                         .frame(width: 20)
                                     Text(entry.query)
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(AppColor.textPrimary)
                                     Spacer(minLength: 0)
                                 }
                                 .frame(minHeight: AppMetrics.minTouchTarget)
@@ -377,7 +380,7 @@ public struct SearchView: View {
                                 vm.removeHistoryEntry(entry.query)
                             } label: {
                                 Image(systemName: AppSymbol.xmark)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(AppColor.textSecondary)
                                     .font(.caption)
                                     .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
                                     .contentShape(Rectangle())
@@ -427,12 +430,12 @@ public struct SearchView: View {
                             vm.search()
                             isSearchFocused = false
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: AppMetrics.Spacing.medium) {
                                 Image(systemName: AppSymbol.search)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(AppColor.textSecondary)
                                     .frame(width: 20)
                                 Text(suggestion)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(AppColor.textPrimary)
                                 Spacer(minLength: 0)
                             }
                             .frame(minHeight: AppMetrics.minTouchTarget)
@@ -444,7 +447,7 @@ public struct SearchView: View {
                             vm.query = suggestion
                         } label: {
                             Image(systemName: AppSymbol.fillSuggestion)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(AppColor.textSecondary)
                                 .font(.caption)
                                 .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
                                 .contentShape(Rectangle())
@@ -557,6 +560,10 @@ struct SearchChipLabel: View {
     let isSelected: Bool
     var removable = false
 
+    /// Half the gap between the 32 pt capsule and the 44 pt hit area. Applied inside the capsule so large text
+    /// keeps breathing room, and outside it so wrapped rows never touch.
+    private static let inset = (AppMetrics.minTouchTarget - AppMetrics.chipHeight) / 2
+
     var body: some View {
         HStack(spacing: AppMetrics.Spacing.xSmall) {
             Text(title)
@@ -568,10 +575,12 @@ struct SearchChipLabel: View {
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 14)
+        .padding(.vertical, Self.inset)
         .frame(minHeight: AppMetrics.chipHeight)
         .background(isSelected ? AppColor.chipSelected : AppColor.chipUnselected, in: Capsule())
         .foregroundStyle(isSelected ? AppColor.chipSelectedText : AppColor.chipUnselectedText)
-        .frame(minHeight: AppMetrics.minTouchTarget)
+        .padding(.vertical, Self.inset)
+        .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
         .contentShape(Rectangle())
     }
 }
@@ -613,7 +622,11 @@ struct ChipFlowLayout: Layout {
         var row = Row(y: 0)
         for index in subviews.indices {
             var size = subviews[index].sizeThatFits(.unspecified)
-            size.width = min(size.width, maxWidth)
+            if size.width > maxWidth {
+                // Too wide for one line (large text): measure at the available width so the label wraps.
+                size = subviews[index].sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+                size.width = min(size.width, maxWidth)
+            }
             if !row.items.isEmpty, row.width + spacing + size.width > maxWidth {
                 rows.append(row)
                 row = Row(y: row.y + row.height + lineSpacing)
@@ -667,15 +680,17 @@ struct SearchFilterSheet: View {
     /// only when the draft differs from the applied filter; Cancel or swiping the sheet away discards the draft.
     private var chipForm: some View {
         Form {
-            optionGroup("Sort by", key: "sort", options: SearchFilter.SortOrder.allCases, selection: $draft.sortOrder)
             optionGroup(
-                "Upload date", key: "uploadDate", options: SearchFilter.UploadDate.allCases,
+                Text("Sort by"), key: "sort", options: SearchFilter.SortOrder.allCases, selection: $draft.sortOrder)
+            optionGroup(
+                Text("Upload date"), key: "uploadDate", options: SearchFilter.UploadDate.allCases,
                 selection: $draft.uploadDate)
             optionGroup(
-                LocalizedStringKey(String(localized: "search.filter.type", bundle: .module)), key: "type",
+                Text(String(localized: "search.filter.type", bundle: .module)), key: "type",
                 options: SearchFilter.VideoType.allCases, selection: $draft.type)
             optionGroup(
-                "Duration", key: "duration", options: SearchFilter.Duration.allCases, selection: $draft.duration)
+                Text("Duration"), key: "duration", options: SearchFilter.Duration.allCases,
+                selection: $draft.duration)
             Section {
                 Button("Reset filters", role: .destructive) { draft = .default }
                     .disabled(draft.isDefault)
@@ -703,9 +718,9 @@ struct SearchFilterSheet: View {
     }
 
     private func optionGroup<Option: SearchFilterOption>(
-        _ title: LocalizedStringKey, key: String, options: [Option], selection: Binding<Option>
+        _ title: Text, key: String, options: [Option], selection: Binding<Option>
     ) -> some View {
-        Section(title) {
+        Section {
             ChipFlowLayout {
                 ForEach(options, id: \.self) { option in
                     let selected = selection.wrappedValue == option
@@ -719,6 +734,8 @@ struct SearchFilterSheet: View {
                     .accessibilityIdentifier("search.filter.\(key).\(option.rawValue)")
                 }
             }
+        } header: {
+            title
         }
     }
     #else

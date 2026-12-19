@@ -243,9 +243,14 @@ final class HomeInteractionsUITests: XCTestCase {
         XCTAssertTrue(applyButton.waitForExistence(timeout: 3), "Apply button must exist in filter sheet")
         applyButton.tap()
 
+        let sheetGone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.otherElements["search.filterSheet"])
+        XCTAssertEqual(XCTWaiter().wait(for: [sheetGone], timeout: 5), .completed, "Apply should dismiss the sheet")
         let chip = app.buttons["search.quickFilter.This week"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "The This week quick chip should be shown")
-        XCTAssertTrue(chip.isSelected, "Applying This week in the sheet should select the matching quick chip")
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: chip)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [selected], timeout: 5), .completed,
+            "Applying This week in the sheet should select the matching quick chip")
         // Leave the shared app with default filters.
         app.buttons["search.quickFilter.All"].tap()
     }
@@ -475,7 +480,10 @@ final class SearchFiltersUITests: XCTestCase {
 
     override func tearDown() {
         let cancel = app.buttons["Cancel"].firstMatch
-        if cancel.exists, cancel.isHittable { cancel.tap() }
+        if cancel.exists, cancel.isHittable {
+            cancel.tap()
+            _ = waitUntil("exists == false", app.otherElements["search.filterSheet"])
+        }
         let all = chip("All")
         if all.exists, !all.isSelected { all.tap() }
         super.tearDown()
@@ -568,6 +576,58 @@ final class SearchFiltersUITests: XCTestCase {
             app.buttons["search.activeFilter.Over 20 minutes"].waitForExistence(timeout: 5),
             "Apply commits the draft and shows the criterion as a removable chip")
         XCTAssertEqual(app.buttons["search.filterButton"].value as? String, "Active")
+    }
+
+    func testResetAndSwipeDismissKeepTheAppliedFilter() {
+        search(for: "swift")
+        openSheet()
+        let reset = app.buttons["search.filter.reset"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 3))
+        XCTAssertFalse(reset.isEnabled, "Reset is disabled while the draft is at its default")
+        app.buttons["search.filter.duration.3"].tap()
+        app.buttons["search.filter.apply"].tap()
+        let active = app.buttons["search.activeFilter.Over 20 minutes"]
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+
+        openSheet()
+        XCTAssertTrue(waitUntil("isEnabled == true", reset))
+        reset.tap()
+        XCTAssertTrue(
+            waitUntil("isSelected == true", app.buttons["search.filter.duration.0"]), "Reset clears the draft")
+        XCTAssertTrue(app.otherElements["search.filterSheet"].exists, "Reset does not dismiss the sheet")
+        let title = app.navigationBars["Search filters"]
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            .press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)),
+                withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(
+            waitUntil("exists == false", app.otherElements["search.filterSheet"]), "Swipe dismisses the sheet")
+        XCTAssertTrue(active.exists, "Dismissing discards the reset draft; the applied filter stays")
+
+        active.tap()
+        XCTAssertTrue(waitUntil("exists == false", active), "Tapping a removable chip clears that criterion")
+        XCTAssertTrue(chip("All").isSelected)
+    }
+
+    func testChipTapWhileTypingShowsResults() {
+        UITestHelpers.tapTab(named: "Search", in: app)
+        let bar = app.textFields["search.bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.tap()
+        let clear = app.buttons["search.clearButton"].firstMatch
+        if clear.waitForExistence(timeout: 1) { clear.tap() }
+        bar.typeText("swift")
+        let fill = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'search.suggestion.fill.'"))
+            .firstMatch
+        if fill.waitForExistence(timeout: 8) {
+            XCTAssertGreaterThanOrEqual(fill.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(fill.frame.height, 44)
+        }
+        XCTAssertTrue(chip("Videos").waitForExistence(timeout: 5))
+        chip("Videos").tap()
+        XCTAssertTrue(waitUntil("exists == false", app.keyboards.firstMatch), "A chip tap ends editing")
+        XCTAssertNotNil(
+            UITestHelpers.waitForVideoCards(in: app, timeout: 25), "Filtered results replace the suggestions")
     }
 
     func testFilterSheetShowsAllGroupsWithoutScrolling() {

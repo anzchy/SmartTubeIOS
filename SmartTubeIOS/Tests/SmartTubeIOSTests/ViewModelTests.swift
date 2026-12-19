@@ -47,6 +47,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Thrown only by `fetchChannelVideos`, so a test can fail the Videos tab while Home succeeds.
     var channelVideosError: Error?
     var searchResult: VideoGroup = VideoGroup(title: "Search", videos: [])
+    /// When set, replaces `searchResult` so a test can hold responses and complete them out of order.
+    var searchHandler: ((SearchFilter) async -> VideoGroup)? = nil
     var suggestionsResult: [String] = []
     var playlistVideosResult: VideoGroup = VideoGroup(title: "Playlist", videos: [])
     var errorToThrow: Error? = nil
@@ -160,6 +162,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup {
         calls.append(Call(method: "search", args: [query, continuationToken ?? "nil"]))
         if let e = errorToThrow { throw e }
+        if let searchHandler { return await searchHandler(filter) }
         return searchResult
     }
 
@@ -807,6 +810,24 @@ struct BrowseViewModelTests {
     }
 }
 
+// MARK: - SearchGate
+
+/// Holds each search response until the test releases it, so requests can complete out of order.
+@MainActor
+private final class SearchGate {
+    private var pending: [(filter: SearchFilter, continuation: CheckedContinuation<VideoGroup, Never>)] = []
+    var count: Int { pending.count }
+
+    func wait(for filter: SearchFilter) async -> VideoGroup {
+        await withCheckedContinuation { pending.append((filter, $0)) }
+    }
+
+    func release(_ filter: SearchFilter, with group: VideoGroup) {
+        guard let index = pending.firstIndex(where: { $0.filter == filter }) else { return }
+        pending.remove(at: index).continuation.resume(returning: group)
+    }
+}
+
 // MARK: - SearchViewModelTests
 
 @Suite("SearchViewModel")
@@ -895,6 +916,58 @@ struct SearchViewModelTests {
 
         let afterCount = mock.calls.filter { $0.method == "search" }.count
         #expect(afterCount > beforeCount)
+    }
+
+    @Test("A superseded search response never replaces the newer results (#7)")
+    func staleResponseIsIgnored() async {
+        let mock = MockInnerTubeAPI()
+        let gate = SearchGate()
+        mock.searchHandler = { await gate.wait(for: $0) }
+        let videos = SearchFilter(type: .video)
+
+        let vm = makeSearchViewModel(api: mock)
+        vm.query = "swift"
+        vm.search()
+        await waitForTasks(until: { gate.count == 1 })
+        vm.applyFilter(videos)
+        await waitForTasks(until: { gate.count == 2 })
+
+        gate.release(videos, with: VideoGroup(title: "R", videos: [makeVideo("new_AAAAAAA")], nextPageToken: "new"))
+        await waitForTasks(until: { !vm.results.isEmpty })
+        gate.release(.default, with: VideoGroup(title: "R", videos: [makeVideo("old_AAAAAAA")], nextPageToken: "old"))
+        await waitForTasks(until: { gate.count == 0 })
+        await waitForTasks()
+
+        #expect(vm.results.map(\.id) == ["new_AAAAAAA"])
+        #expect(!vm.isLoading)
+        vm.loadMore()
+        await waitForTasks(until: { mock.calls.filter { $0.method == "search" }.count == 3 })
+        #expect(mock.calls.last?.args == ["swift", "new"], "Pagination continues the newer request")
+    }
+
+    @Test("A superseded search does not clear the newer request's loading state (#7)")
+    func supersededSearchKeepsLoading() async {
+        let mock = MockInnerTubeAPI()
+        let gate = SearchGate()
+        mock.searchHandler = { await gate.wait(for: $0) }
+        let videos = SearchFilter(type: .video)
+
+        let vm = makeSearchViewModel(api: mock)
+        vm.query = "swift"
+        vm.search()
+        await waitForTasks(until: { gate.count == 1 })
+        vm.applyFilter(videos)
+        await waitForTasks(until: { gate.count == 2 })
+
+        gate.release(.default, with: VideoGroup(title: "R", videos: [makeVideo("old_AAAAAAA")]))
+        await waitForTasks(until: { gate.count == 1 })
+        await waitForTasks()
+        #expect(vm.isLoading, "The newer request is still running")
+        #expect(vm.results.isEmpty)
+
+        gate.release(videos, with: VideoGroup(title: "R", videos: [makeVideo("new_AAAAAAA")]))
+        await waitForTasks(until: { !vm.isLoading })
+        #expect(vm.results.map(\.id) == ["new_AAAAAAA"])
     }
 }
 
