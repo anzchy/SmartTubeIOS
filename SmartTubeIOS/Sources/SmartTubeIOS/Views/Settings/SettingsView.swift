@@ -40,6 +40,14 @@ public struct SettingsView: View {
         }
     }
 
+    /// Whoever just set the PIN in this view's sheet has entered it twice: keep this visit open; the next visit
+    /// locks (#10). Only this view, so another window's Settings stays locked.
+    private func keepUnlockedAfterSettingPIN() {
+        #if os(iOS)
+        isUnlocked = true
+        #endif
+    }
+
     private var settingsForm: some View {
         Form {
             accountSection
@@ -73,7 +81,7 @@ public struct SettingsView: View {
         }
         #endif
         .sheet(item: $parentalControlsSheetMode) { mode in
-            ParentalControlsSheet(mode: mode)
+            ParentalControlsSheet(mode: mode, onPINSet: keepUnlockedAfterSettingPIN)
         }
     }
 

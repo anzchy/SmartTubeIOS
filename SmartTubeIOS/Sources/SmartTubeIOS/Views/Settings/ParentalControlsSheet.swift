@@ -17,8 +17,43 @@ enum ParentalControlsMode: Identifiable, Hashable {
     var id: Self { self }
 }
 
+/// One screen of the PIN sheet.
+enum ParentalControlsStage: Hashable {
+    case verifyCurrent
+    case enterNew
+    case confirmNew
+}
+
+extension ParentalControlsMode {
+    /// The screens this flow walks through, in order.
+    var stages: [ParentalControlsStage] {
+        switch self {
+        case .set: [.enterNew, .confirmNew]
+        case .change: [.verifyCurrent, .enterNew, .confirmNew]
+        case .remove: [.verifyCurrent]
+        }
+    }
+
+    /// "Step 1 of 2" and so on (#10); nil for a one-screen flow or a stage it does not use.
+    func progress(at stage: ParentalControlsStage) -> String? {
+        guard stages.count > 1, let index = stages.firstIndex(of: stage) else { return nil }
+        return String(localized: "Step \(index + 1) of \(stages.count)", bundle: .module)
+    }
+
+    /// The sheet's navigation title (#10).
+    var sheetTitle: String {
+        switch self {
+        case .set: String(localized: "Set PIN", bundle: .module)
+        case .change: String(localized: "Change PIN", bundle: .module)
+        case .remove: String(localized: "Remove PIN", bundle: .module)
+        }
+    }
+}
+
 struct ParentalControlsSheet: View {
     let mode: ParentalControlsMode
+    /// Called after a first PIN is set (not after a change or removal).
+    let onPINSet: () -> Void
     @Environment(SettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -26,13 +61,22 @@ struct ParentalControlsSheet: View {
         case verifyCurrent
         case enterNew
         case confirmNew(firstPIN: String)
+
+        var stage: ParentalControlsStage {
+            switch self {
+            case .verifyCurrent: .verifyCurrent
+            case .enterNew: .enterNew
+            case .confirmNew: .confirmNew
+            }
+        }
     }
 
     @State private var step: Step
     @State private var errorMessage: String?
 
-    init(mode: ParentalControlsMode) {
+    init(mode: ParentalControlsMode, onPINSet: @escaping () -> Void = {}) {
         self.mode = mode
+        self.onPINSet = onPINSet
         _step = State(initialValue: mode == .set ? .enterNew : .verifyCurrent)
     }
 
@@ -44,7 +88,24 @@ struct ParentalControlsSheet: View {
                         Button("Cancel") { dismiss() }
                     }
                 }
+                #if os(iOS)
+            .navigationTitle(mode.sheetTitle)
+            .navigationBarTitleDisplayMode(.inline)
+                #endif
         }
+        #if os(iOS)
+        // Cancel would otherwise take the Accent Color, which is unreadable in yellow on a light sheet (#10).
+        .tint(AppColor.accent)
+        #endif
+    }
+
+    /// The step label is iOS-only; tvOS and native macOS keep their screens as they were.
+    private var progress: String? {
+        #if os(iOS)
+        mode.progress(at: step.stage)
+        #else
+        nil
+        #endif
     }
 
     @ViewBuilder
@@ -53,6 +114,7 @@ struct ParentalControlsSheet: View {
         case .verifyCurrent:
             PINKeypadView(
                 title: "Enter Current PIN",
+                step: progress,
                 errorMessage: errorMessage
             ) { pin in
                 guard SettingsPINHasher.hash(pin) == store.settings.settingsPINHash else {
@@ -75,6 +137,7 @@ struct ParentalControlsSheet: View {
         case .enterNew:
             PINKeypadView(
                 title: "Enter New PIN",
+                step: progress,
                 errorMessage: errorMessage
             ) { pin in
                 errorMessage = nil
@@ -85,6 +148,7 @@ struct ParentalControlsSheet: View {
         case .confirmNew(let firstPIN):
             PINKeypadView(
                 title: "Confirm New PIN",
+                step: progress,
                 errorMessage: errorMessage
             ) { pin in
                 guard pin == firstPIN else {
@@ -93,6 +157,7 @@ struct ParentalControlsSheet: View {
                     return
                 }
                 store.settings.settingsPINHash = SettingsPINHasher.hash(pin)
+                if mode == .set { onPINSet() }
                 dismiss()
             }
             .accessibilityIdentifier("parentalControls.confirmNew")

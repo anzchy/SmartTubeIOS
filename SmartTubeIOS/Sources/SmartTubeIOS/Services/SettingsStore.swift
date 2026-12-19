@@ -52,6 +52,13 @@ public final class SettingsStore {
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-settings") {
             self.settings = AppSettings()
             DeviceLocalPreferences.reset()
+            #if DEBUG
+            // Assignments in init skip didSet, so drop the stored settings too: a later launch without this flag then
+            // starts clean (no PIN left by a test). Local only: nothing is synced.
+            if ProcessInfo.processInfo.arguments.contains("--uitesting") {
+                UserDefaults.standard.removeObject(forKey: Self.key)
+            }
+            #endif
         }
         // Adds the dedicated Shorts chip (Home's Shorts shelf shows "See all" only when it is enabled).
         if ProcessInfo.processInfo.arguments.contains("--uitesting-enable-shorts"),
@@ -70,6 +77,13 @@ public final class SettingsStore {
             ProcessInfo.processInfo.arguments.contains("--uitesting-history-disabled")
         {
             self.settings.historyState = .disabled
+        }
+        let accentFlag = "--uitesting-accent="
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+            let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(accentFlag) }),
+            let accent = AppSettings.AccentColorChoice(rawValue: String(arg.dropFirst(accentFlag.count)))
+        {
+            self.settings.accentColor = accent
         }
         #endif
         if ProcessInfo.processInfo.arguments.contains("--uitesting-hide-shorts") {

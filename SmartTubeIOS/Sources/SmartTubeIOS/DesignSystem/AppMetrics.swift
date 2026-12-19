@@ -42,9 +42,14 @@ enum AppMetrics {
     enum Press {
         static let opacity: Double = 0.85
         static let scale: CGFloat = 0.985
+        /// PIN keys are small targets, so they shrink a little more visibly than cards.
+        static let keyScale: CGFloat = 0.94
         /// Seconds; the doc caps press feedback at 80 ms.
         static let duration: TimeInterval = 0.08
     }
+
+    /// PIN keypad key diameter (#10).
+    static let pinKeySize: CGFloat = 72
 
     /// Opacity for disabled rows and buttons.
     static let disabledOpacity: Double = 0.4
