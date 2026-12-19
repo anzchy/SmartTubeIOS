@@ -14,7 +14,12 @@ struct ShortsCardView: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    #if os(iOS)
+    /// The `···` video actions sheet (#8).
+    @State private var showsActionSheet = false
+    #else
     @State private var watchLaterAlert: DownloadAlertItem?
+    #endif
     #if !os(tvOS)
     #if ENABLE_DOWNLOADS
     @Environment(VideoDownloadService.self) private var downloadService
@@ -34,14 +39,18 @@ struct ShortsCardView: View {
         video.id == "WL" || video.id == "LL" || (video.playlistId != nil && video.playlistId == video.id)
     }
 
-    /// Long-press and `···` actions are for playable entries on iOS; tvOS and macOS keep their menu.
-    private var showsActions: Bool {
-        #if os(iOS)
-        !isPlaylistContainer
-        #else
-        true
-        #endif
+    #if os(iOS)
+    /// What decides the tile's actions; `VideoActionPolicy` turns it into the list (#8).
+    private var actionContext: VideoActionContext {
+        VideoActionContext(
+            card: .short, isSignedIn: authService.isSignedIn, hasShareURL: video.shareURL != nil,
+            hasChannel: !(video.channelId ?? "").isEmpty, isPlaylistContainer: isPlaylistContainer,
+            supportsDownloads: VideoActionsModifier<EmptyView>.downloadsEnabled)
     }
+
+    /// Playlist containers get no `···` (#4).
+    private var showsActions: Bool { !isPlaylistContainer }
+    #endif
 
     /// #4: on iOS the card is a real button with pressed feedback; tvOS keeps its tap gesture.
     @ViewBuilder
@@ -95,7 +104,8 @@ struct ShortsCardView: View {
         }
     }
 
-    /// Shared by long press and the `···` control (#4).
+    #if !os(iOS)
+    /// The tvOS and native macOS long-press actions (#8 is iOS only).
     @ViewBuilder
     private var shortActions: some View {
         #if !os(tvOS)
@@ -217,12 +227,14 @@ struct ShortsCardView: View {
         .disabled(downloadService.state.isActive)
         #endif
     }
+    #endif
 
     #if os(iOS)
-    /// Visible `···` on the cover's top-trailing corner: a separate 44 pt control that never plays (#4).
+    /// Visible `···` on the cover's top-trailing corner: a separate 44 pt control that never plays (#4); it
+    /// opens the video actions sheet (#8).
     private var moreButton: some View {
-        Menu {
-            shortActions
+        Button {
+            showsActionSheet = true
         } label: {
             Image(systemName: AppSymbol.more)
                 .font(.subheadline.weight(.bold))
@@ -233,20 +245,28 @@ struct ShortsCardView: View {
                 .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("More actions", bundle: .module))
         .accessibilityIdentifier("shorts.moreButton")
     }
     #endif
 
     var body: some View {
+        #if os(iOS)
         tappableFace
-            #if os(iOS)
-        .overlay(alignment: .topTrailing) { if showsActions { moreButton } }
-        .accessibilityElement(children: .contain)
-            #endif
-            .contextMenu { if showsActions { shortActions } }
+            .overlay(alignment: .topTrailing) { if showsActions { moreButton } }
+            .accessibilityElement(children: .contain)
+            // #8: long press and `···` share one action list, handlers and confirmation.
+            .modifier(
+                VideoActionsModifier(
+                    video: video, context: actionContext, isSheetPresented: $showsActionSheet,
+                    preview: { EmptyView() }))
+        #else
+        tappableFace
+            .contextMenu { shortActions }
             .alert(item: $watchLaterAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
+        #endif
     }
 }
