@@ -22,33 +22,16 @@ struct RSSFeedsView: View {
     var body: some View {
         VStack(spacing: 0) {
             #if os(iOS)
-            // Inline header — shown because LibraryView hides the navigation bar globally.
-            HStack {
-                Text("RSS Feeds")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    showManageFeeds = true
-                } label: {
-                    Image(systemName: "list.bullet.indent")
-                }
-                .accessibilityLabel("Manage RSS Feeds")
-                .accessibilityIdentifier("rss.manageFeedsButton")
-                Button {
-                    showAddFeed = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("Add RSS Feed")
-                .accessibilityIdentifier("rss.addFeedButton")
+            // No title: the Library segment already names this page (#9). Add and manage appear once a feed exists;
+            // with none, the empty state's single CTA is the only way in.
+            if (vm.configuredFeedCount ?? 0) > 0 {
+                feedActions
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            Divider()
             #endif
 
             Group {
-                if vm.isLoading && vm.videos.isEmpty {
+                // Until the first read of the feed store, it is not known which empty state applies.
+                if (vm.isLoading && vm.videos.isEmpty) || vm.configuredFeedCount == nil {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if vm.videos.isEmpty {
@@ -77,9 +60,66 @@ struct RSSFeedsView: View {
         }
     }
 
+    // MARK: - Feed actions (iOS)
+
+    #if os(iOS)
+    private var feedActions: some View {
+        HStack(spacing: 0) {
+            Spacer()
+            Button {
+                showManageFeeds = true
+            } label: {
+                Image(systemName: AppSymbol.manageFeeds)
+                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Manage RSS Feeds")
+            .accessibilityIdentifier("rss.manageFeedsButton")
+            Button {
+                showAddFeed = true
+            } label: {
+                Image(systemName: AppSymbol.plus)
+                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Add RSS Feed")
+            .accessibilityIdentifier("rss.addFeedButton")
+        }
+        .font(.body.weight(.medium))
+        .padding(.horizontal, AppMetrics.Spacing.xSmall)
+    }
+    #endif
+
     // MARK: - Empty State
 
+    @ViewBuilder
     private var emptyState: some View {
+        #if os(iOS)
+        if (vm.configuredFeedCount ?? 0) > 0 {
+            // Feeds exist but returned nothing; add and manage stay above.
+            AppEmptyStateView(
+                symbol: AppSymbol.rssFeed,
+                title: "No videos from your feeds",
+                message: vm.activeFeedCount == 0
+                    ? "All your feeds are turned off. Turn one on in Manage."
+                    : "Your feeds returned no videos. Try again, or check them in Manage.",
+                primary: vm.activeFeedCount == 0
+                    ? AppEmptyStateAction("Manage Feeds", identifier: "rss.emptyManageButton") {
+                        showManageFeeds = true
+                    }
+                    : AppEmptyStateAction("Refresh", identifier: "rss.emptyRefreshButton") { vm.load() }
+            )
+        } else {
+            AppEmptyStateView(
+                symbol: AppSymbol.rssFeed,
+                title: "No RSS Feeds",
+                message: "Add a YouTube channel RSS feed to see videos here.",
+                primary: AppEmptyStateAction("Add RSS Feed", identifier: "rss.emptyAddFeedButton") {
+                    showAddFeed = true
+                }
+            )
+        }
+        #else
         VStack(spacing: 16) {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.system(size: 56))
@@ -101,6 +141,7 @@ struct RSSFeedsView: View {
             .accessibilityIdentifier("rss.emptyAddFeedButton")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
     }
 
     // MARK: - Video List

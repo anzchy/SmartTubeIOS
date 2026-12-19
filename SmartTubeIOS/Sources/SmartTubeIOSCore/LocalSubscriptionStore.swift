@@ -17,7 +17,7 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
     // MARK: - Storage key
 
-    static let defaultsKey = "st_local_subscriptions"
+    public static let defaultsKey = "st_local_subscriptions"
 
     // MARK: - State
 

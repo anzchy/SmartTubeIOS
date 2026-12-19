@@ -20,6 +20,7 @@ public struct LibraryView: View {
     @State private var savedScrollOffset: CGFloat? = nil
     @State private var restoreOffset: CGFloat? = nil
     @State private var queueVideosCount: Int = 0
+    @State private var showSignIn = false
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -74,6 +75,8 @@ public struct LibraryView: View {
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId)
         }
+        // One sign-in presentation everywhere: a sheet. `SignInView` has its own NavigationStack (#9).
+        .sheet(isPresented: $showSignIn) { SignInView() }
         .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
             guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
             channelDestination = ChannelDestination(channelId: channelId)
@@ -135,12 +138,12 @@ public struct LibraryView: View {
                     RSSFeedsView()
                 } else if selectedSection == .downloads {
                     downloadsContent
-                } else if !auth.isSignedIn && selectedSection != .subscriptions {
-                    segmentSignInPrompt
+                } else if let blocking = blockingState {
+                    emptyLibraryView(blocking)
                 } else if browseVM.isLoading && browseVM.videoGroups.flatMap({ $0.videos }).isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if browseVM.videoGroups.flatMap({ $0.videos }).isEmpty && !browseVM.isLoading {
-                    emptyLibraryView
+                    emptyLibraryView(emptyState)
                 } else {
                     let applyHideShorts = store.settings.hideShorts && selectedSection != .history
                     let videos = browseVM.videoGroups.flatMap { $0.videos }
@@ -212,6 +215,12 @@ public struct LibraryView: View {
                     type: section.browseSectionType
                 ))
         }
+        #if os(iOS)
+        // History off means History is not fetched at all; turning it back on reloads it (#9).
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            browseVM.updateHistoryEnabled(state == .enabled)
+        }
+        #endif
         .onChange(of: store.settings.hideMostRelevantSection) { _, _ in
             guard selectedSection == .subscriptions else { return }
             browseVM.reload(
@@ -269,7 +278,7 @@ public struct LibraryView: View {
 
     @ViewBuilder private var currentQueueRow: some View {
         HStack(spacing: 12) {
-            Image(systemName: "list.number")
+            Image(systemName: AppSymbol.currentQueue)
                 .font(.title2)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(Color.accentColor)
@@ -283,7 +292,7 @@ public struct LibraryView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: "chevron.right")
+            Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -301,10 +310,52 @@ public struct LibraryView: View {
         Divider().padding(.horizontal)
     }
 
-    @ViewBuilder private var emptyLibraryView: some View {
-        if !auth.isSignedIn && selectedSection == .subscriptions {
+    private var currentBrowseSection: BrowseSection {
+        BrowseSection(id: selectedSection.id, title: selectedSection.rawValue, type: selectedSection.browseSectionType)
+    }
+
+    /// Shown instead of the section without loading it first.
+    private var blockingState: FeedEmptyState? {
+        #if os(iOS)
+        // History is local, so guests see it (#9); YouTube playlists still need an account.
+        FeedEmptyStatePolicy.blockingState(
+            for: selectedSection.browseSectionType, isSignedIn: auth.isSignedIn,
+            historyEnabled: store.settings.historyState == .enabled)
+        #else
+        !auth.isSignedIn && selectedSection != .subscriptions ? .signIn : nil
+        #endif
+    }
+
+    private var emptyState: FeedEmptyState {
+        #if os(iOS)
+        FeedEmptyStatePolicy.emptyState(
+            for: selectedSection.browseSectionType, isSignedIn: auth.isSignedIn,
+            historyEnabled: store.settings.historyState == .enabled, authRequired: browseVM.isAuthRequired)
+        #else
+        !auth.isSignedIn && selectedSection == .subscriptions ? .findChannels : .nothingYet
+        #endif
+    }
+
+    @ViewBuilder private func emptyLibraryView(_ state: FeedEmptyState) -> some View {
+        #if os(iOS)
+        // Playlists keeps the local Current Queue reachable above its empty or sign-in state, for guests too.
+        VStack(spacing: 0) {
+            if selectedSection == .playlists, queueVideosCount > 0 {
+                currentQueueRow
+            }
+            FeedEmptyStateView(
+                state: state,
+                onSignIn: { showSignIn = true },
+                onRefresh: { browseVM.loadContent(for: currentBrowseSection, refresh: true) }
+            )
+        }
+        #else
+        switch state {
+        case .signIn:
+            segmentSignInPrompt
+        case .findChannels:
             VStack(spacing: 16) {
-                Image(systemName: "person.badge.plus")
+                Image(systemName: AppSymbol.personBadgePlus)
                     .font(.system(size: 60))
                     .foregroundStyle(.secondary)
                 Text("Follow channels to see their latest videos here")
@@ -312,12 +363,12 @@ public struct LibraryView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button("Search") {
-                    NotificationCenter.default.post(name: .navigateToSearch, object: nil)
+                    NotificationCenter.default.post(name: .findChannels, object: nil)
                 }
                 .buttonStyle(.borderedProminent)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
+        default:
             VStack(spacing: 16) {
                 Image(systemName: AppSymbol.stackLayers)
                     .font(.system(size: 60))
@@ -328,8 +379,10 @@ public struct LibraryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        #endif
     }
 
+    #if !os(iOS)
     private var segmentSignInPrompt: some View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
@@ -338,13 +391,12 @@ public struct LibraryView: View {
             Text("Sign in to see your \(selectedSection.rawValue.lowercased())")
                 .font(.headline)
                 .foregroundStyle(.secondary)
-            NavigationLink("Sign In") {
-                SignInView()
-            }
-            .buttonStyle(.borderedProminent)
+            Button("Sign In") { showSignIn = true }
+                .buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    #endif
 }
 
 extension LibraryView {

@@ -14,7 +14,7 @@ public actor RSSFeedStore {
 
     // MARK: - Storage key
 
-    private static let udKey = "st_rss_feeds"
+    public static let defaultsKey = "st_rss_feeds"
 
     // MARK: - State
 
@@ -25,7 +25,7 @@ public actor RSSFeedStore {
 
     private init() {
         self.defaults = .standard
-        if let data = UserDefaults.standard.data(forKey: Self.udKey),
+        if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
             let decoded = try? JSONDecoder().decode([String: RSSFeedInfo].self, from: data)
         {
             feeds = Dictionary(
@@ -40,7 +40,7 @@ public actor RSSFeedStore {
     init(suiteName: String) {
         let ud = UserDefaults(suiteName: suiteName) ?? .standard
         self.defaults = ud
-        if let data = ud.data(forKey: Self.udKey),
+        if let data = ud.data(forKey: Self.defaultsKey),
             let decoded = try? JSONDecoder().decode([String: RSSFeedInfo].self, from: data)
         {
             feeds = Dictionary(
@@ -87,7 +87,7 @@ public actor RSSFeedStore {
     private func persist() {
         let dict = Dictionary(uniqueKeysWithValues: feeds.map { ($0.key.uuidString, $0.value) })
         if let data = try? JSONEncoder().encode(dict) {
-            defaults.set(data, forKey: Self.udKey)
+            defaults.set(data, forKey: Self.defaultsKey)
         }
         let value = dict
         Task { await iCloudSyncManager.shared.push(.rssFeeds, value) }

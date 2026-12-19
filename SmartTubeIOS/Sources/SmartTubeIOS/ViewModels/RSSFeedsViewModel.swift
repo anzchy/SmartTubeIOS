@@ -14,6 +14,14 @@ public final class RSSFeedsViewModel {
 
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
+    /// Feeds the user added, active or not; nil until the first load. Zero means only the add-feed CTA shows
+    /// (#9).
+    public private(set) var configuredFeedCount: Int?
+    /// Configured feeds that are turned on; zero means Refresh cannot bring videos back.
+    public private(set) var activeFeedCount = 0
+    /// Identifies the newest load; an older load that finishes later never publishes (#9).
+    private var loadGeneration = 0
+    private var loadTask: Task<Void, Never>?
     public var error: Error?
 
     // MARK: - Dependencies
@@ -64,15 +72,23 @@ public final class RSSFeedsViewModel {
 
     public func load() {
         isLoading = true
-        Task { [weak self] in
+        loadGeneration += 1
+        let generation = loadGeneration
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in
             guard let self else { return }
-            await self.fetchAll()
-            self.isLoading = false
+            await self.fetchAll(generation: generation)
+            if generation == self.loadGeneration { self.isLoading = false }
         }
     }
 
-    private func fetchAll() async {
-        let activeFeeds = await feedStore.allFeeds().filter { $0.isActive }
+    private func fetchAll(generation: Int) async {
+        let feeds = await feedStore.allFeeds()
+        let activeFeeds = feeds.filter { $0.isActive }
+        guard generation == loadGeneration else { return }
+        // Published before any feed is fetched, so Add and Manage show even while a feed is slow.
+        configuredFeedCount = feeds.count
+        activeFeedCount = activeFeeds.count
         guard !activeFeeds.isEmpty else {
             videos = []
             return
@@ -98,6 +114,8 @@ public final class RSSFeedsViewModel {
             }
         }
 
+        // A newer load (e.g. after a feed was removed) owns the screen.
+        guard generation == loadGeneration else { return }
         var seen = Set<String>()
         videos =
             allVideos
@@ -108,7 +126,7 @@ public final class RSSFeedsViewModel {
     public func removeFeed(id: UUID) {
         Task {
             await feedStore.removeFeed(id: id)
-            await fetchAll()
+            load()
         }
     }
 }

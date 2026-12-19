@@ -37,6 +37,9 @@ public final class SettingsStore {
     private static let key = "smarttube_app_settings"
 
     public init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--uitesting") { UITestFixtures.apply() }
+        #endif
         if let data = UserDefaults.standard.data(forKey: Self.key),
             let decoded = try? JSONDecoder().decode(AppSettings.self, from: data)
         {
@@ -62,6 +65,13 @@ public final class SettingsStore {
         if ProcessInfo.processInfo.arguments.contains("--uitesting-audio-only-mode") {
             self.settings.audioOnlyMode = true
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+            ProcessInfo.processInfo.arguments.contains("--uitesting-history-disabled")
+        {
+            self.settings.historyState = .disabled
+        }
+        #endif
         if ProcessInfo.processInfo.arguments.contains("--uitesting-hide-shorts") {
             self.settings.hideShorts = true
         }

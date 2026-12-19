@@ -68,6 +68,83 @@ extension ButtonStyle where Self == PrimaryPillButtonStyle {
     static var primaryPill: PrimaryPillButtonStyle { PrimaryPillButtonStyle() }
 }
 
+// MARK: - Empty state (#9)
+
+/// A button in an `AppEmptyStateView`.
+struct AppEmptyStateAction {
+    let title: LocalizedStringKey
+    let identifier: String
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) {
+        self.title = title
+        self.identifier = identifier
+        self.action = action
+    }
+}
+
+/// The one empty state (design doc §5): a 40 pt symbol, a headline title, one line of help, one primary pill CTA
+/// and an optional quiet secondary action, inset 32 pt from the screen edges and centered in the space it gets.
+struct AppEmptyStateView: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    var message: LocalizedStringKey?
+    var primary: AppEmptyStateAction?
+    var secondary: AppEmptyStateAction?
+
+    var body: some View {
+        VStack(spacing: AppMetrics.Spacing.medium) {
+            Image(systemName: symbol)
+                .font(.system(size: AppMetrics.emptyStateSymbolSize))
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityHidden(true)
+            Text(title, bundle: .module)
+                .font(.headline)
+                .foregroundStyle(AppColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let message {
+                Text(message, bundle: .module)
+                    .font(.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            if let primary {
+                Button(action: primary.action) { Text(primary.title, bundle: .module) }
+                    .buttonStyle(.primaryPill)
+                    .padding(.top, AppMetrics.Spacing.small)
+                    .accessibilityIdentifier(primary.identifier)
+            }
+            if let secondary {
+                Button(action: secondary.action) {
+                    Text(secondary.title, bundle: .module)
+                        .font(.callout)
+                        .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityIdentifier(secondary.identifier)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, AppMetrics.emptyStateInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        // A container, so an identifier set on this view does not replace its buttons' identifiers.
+        .accessibilityElement(children: .contain)
+    }
+}
+
+#Preview("Empty state") {
+    AppEmptyStateView(
+        symbol: AppSymbol.personBadgePlus,
+        title: "Follow channels to see their latest videos here",
+        message: "Search for a channel and tap Follow.",
+        primary: AppEmptyStateAction("Find channels", identifier: "preview.primary") {}
+    )
+    .background(AppColor.canvas)
+}
+
 #Preview("Design system buttons") {
     VStack(spacing: AppMetrics.Spacing.xLarge) {
         Button("Sign In") {}.buttonStyle(.primaryPill)

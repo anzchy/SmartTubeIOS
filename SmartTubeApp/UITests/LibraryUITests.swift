@@ -361,7 +361,7 @@ final class LibraryUITests: XCTestCase {
         let contentOrEmpty =
             app.scrollViews.firstMatch.waitForExistence(timeout: 5)
             || app.staticTexts["Nothing here yet"].waitForExistence(timeout: 5)
-            || app.staticTexts["Sign in to see your library"].waitForExistence(timeout: 5)
+            || app.buttons["emptyState.signIn"].waitForExistence(timeout: 5)
         XCTAssertTrue(
             contentOrEmpty,
             "Playlists screen should show content, an empty state, or a sign-in prompt")
@@ -574,7 +574,7 @@ final class LibraryUITests: XCTestCase {
         let contentOrEmpty =
             app.scrollViews.firstMatch.waitForExistence(timeout: 5)
             || app.staticTexts["Nothing here yet"].waitForExistence(timeout: 5)
-            || app.staticTexts["Sign in to see your library"].waitForExistence(timeout: 5)
+            || app.buttons["emptyState.signIn"].waitForExistence(timeout: 5)
         XCTAssertTrue(contentOrEmpty, "Playlists screen should show content, an empty state, or a sign-in prompt")
     }
 

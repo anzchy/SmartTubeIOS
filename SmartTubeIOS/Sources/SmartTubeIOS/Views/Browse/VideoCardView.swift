@@ -11,8 +11,9 @@ extension Notification.Name {
     /// Posted when the user selects "Open Channel" from a video's context menu.
     /// userInfo keys: "channelId", "channelTitle"
     static let openChannel = Notification.Name("com.smarttube.openChannel")
-    /// Posted when a feature requests navigation to the Search tab (e.g. empty-state CTA).
-    static let navigateToSearch = Notification.Name("com.smarttube.navigateToSearch")
+    /// Posted by the Find channels empty-state CTA: open Search with an empty, focused field and default filters
+    /// (#9).
+    static let findChannels = Notification.Name("com.smarttube.findChannels")
     // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeIOSCore/FeedFeedbackNotifications.swift
 }
 

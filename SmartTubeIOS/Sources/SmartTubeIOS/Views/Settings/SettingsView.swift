@@ -720,16 +720,50 @@ struct SponsorBlockExcludedChannelsView: View {
         @Bindable var store = store
         let sortedChannels = store.settings.sponsorBlockExcludedChannels
             .sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-        return List {
+        return Group {
+            #if os(iOS)
+            if sortedChannels.isEmpty {
+                // Outside the List and without Edit: there is nothing to edit (#9).
+                AppEmptyStateView(
+                    symbol: AppSymbol.excludedChannel,
+                    title: "No Excluded Channels",
+                    message: "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.",
+                    primary: AppEmptyStateAction("Find channels", identifier: "excludedChannels.findChannels") {
+                        NotificationCenter.default.post(name: .findChannels, object: nil)
+                    }
+                )
+                .accessibilityIdentifier("excludedChannels.empty")
+            } else {
+                excludedList(sortedChannels)
+            }
+            #else
+            excludedList(sortedChannels)
+            #endif
+        }
+        .navigationTitle("Excluded Channels")
+        #if os(iOS)
+        .toolbar(.visible, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !sortedChannels.isEmpty {
+                EditButton()
+            }
+        }
+        #endif
+    }
+
+    /// The channels, swipe or Edit to remove. On tvOS and native macOS the empty case stays inside the List.
+    private func excludedList(_ sortedChannels: [(key: String, value: String)]) -> some View {
+        List {
             if sortedChannels.isEmpty {
                 ContentUnavailableView(
                     "No Excluded Channels",
-                    systemImage: "person.crop.circle.badge.minus",
+                    systemImage: AppSymbol.excludedChannel,
                     description: Text(
                         "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.")
                 )
             } else {
-                ForEach(sortedChannels, id: \.key) { channelId, title in
+                ForEach(sortedChannels, id: \.key) { _, title in
                     Text(title)
                 }
                 .onDelete { indices in
@@ -738,13 +772,5 @@ struct SponsorBlockExcludedChannelsView: View {
                 }
             }
         }
-        .navigationTitle("Excluded Channels")
-        #if os(iOS)
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            EditButton()
-        }
-        #endif
     }
 }
