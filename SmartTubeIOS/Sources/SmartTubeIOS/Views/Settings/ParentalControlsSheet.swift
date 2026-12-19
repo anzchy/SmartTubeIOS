@@ -52,6 +52,8 @@ extension ParentalControlsMode {
 
 struct ParentalControlsSheet: View {
     let mode: ParentalControlsMode
+    /// Called after a first PIN is set (not after a change or removal).
+    let onPINSet: () -> Void
     @Environment(SettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -72,8 +74,9 @@ struct ParentalControlsSheet: View {
     @State private var step: Step
     @State private var errorMessage: String?
 
-    init(mode: ParentalControlsMode) {
+    init(mode: ParentalControlsMode, onPINSet: @escaping () -> Void = {}) {
         self.mode = mode
+        self.onPINSet = onPINSet
         _step = State(initialValue: mode == .set ? .enterNew : .verifyCurrent)
     }
 
@@ -90,6 +93,10 @@ struct ParentalControlsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
                 #endif
         }
+        #if os(iOS)
+        // Cancel would otherwise take the Accent Color, which is unreadable in yellow on a light sheet (#10).
+        .tint(AppColor.accent)
+        #endif
     }
 
     /// The step label is iOS-only; tvOS and native macOS keep their screens as they were.
@@ -150,6 +157,7 @@ struct ParentalControlsSheet: View {
                     return
                 }
                 store.settings.settingsPINHash = SettingsPINHasher.hash(pin)
+                if mode == .set { onPINSet() }
                 dismiss()
             }
             .accessibilityIdentifier("parentalControls.confirmNew")

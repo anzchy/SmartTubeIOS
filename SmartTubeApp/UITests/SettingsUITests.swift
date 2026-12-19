@@ -55,14 +55,25 @@ final class PINKeypadUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // These tests set a PIN; relaunching with the reset flag saves clean settings, so no later suite is locked.
+        app.terminate()
+        let cleanup = XCUIApplication()
+        cleanup.launchArguments += ["--uitesting", "--uitesting-reset-settings"]
+        cleanup.launch()
+        cleanup.terminate()
         app = nil
     }
 
     private var form: XCUIElement { app.collectionViews.firstMatch }
 
+    private func tapWhenReady(_ element: XCUIElement, _ message: String = "") {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), message)
+        element.tap()
+    }
+
     private func enter(_ pin: String) {
         for digit in pin {
-            app.buttons["pinKeypad.digit\(digit)"].firstMatch.tap()
+            tapWhenReady(app.buttons["pinKeypad.digit\(digit)"].firstMatch, "Key \(digit)")
         }
     }
 
@@ -83,9 +94,12 @@ final class PINKeypadUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Set PIN"].waitForExistence(timeout: 5), "The sheet is titled Set PIN")
         XCTAssertEqual(stepLabel(), "Step 1 of 2")
         let five = app.buttons["pinKeypad.digit5"].firstMatch
+        XCTAssertTrue(five.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(five.frame.width, 72)
         XCTAssertGreaterThanOrEqual(five.frame.height, 72)
-        XCTAssertEqual(app.buttons["pinKeypad.delete"].firstMatch.label, "Delete")
+        let delete = app.buttons["pinKeypad.delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertEqual(delete.label, "Delete")
 
         enter("1234")
         XCTAssertTrue(app.staticTexts["Confirm New PIN"].waitForExistence(timeout: 5))
@@ -109,10 +123,8 @@ final class PINKeypadUITests: XCTestCase {
         // Reset All Settings.
         let reset = form.buttons["settings.resetAllButton"]
         UITestHelpers.scrollUntilVisible(reset, in: form)
-        reset.tap()
-        let confirm = app.buttons["settings.resetAllConfirmButton"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        tapWhenReady(reset)
+        tapWhenReady(app.buttons["settings.resetAllConfirmButton"].firstMatch)
 
         // The PIN stays: Change PIN is still offered.
         let changePIN = form.buttons["settings.changePINButton"]
@@ -142,7 +154,7 @@ final class PINKeypadUITests: XCTestCase {
         UITestHelpers.tapTab(named: "Settings", in: app)
         let setPIN = form.buttons["settings.setPINButton"]
         UITestHelpers.scrollUntilVisible(setPIN, in: form)
-        setPIN.tap()
+        tapWhenReady(setPIN)
         enter("1234")
         XCTAssertTrue(app.staticTexts["Confirm New PIN"].waitForExistence(timeout: 5))
         enter("1234")
@@ -150,13 +162,16 @@ final class PINKeypadUITests: XCTestCase {
 
         let changePIN = form.buttons["settings.changePINButton"]
         UITestHelpers.scrollUntilVisible(changePIN, in: form)
-        changePIN.tap()
+        tapWhenReady(changePIN)
         XCTAssertTrue(app.navigationBars["Change PIN"].waitForExistence(timeout: 5))
         XCTAssertEqual(stepLabel(), "Step 1 of 3")
         enter("1234")
         XCTAssertTrue(app.staticTexts["Enter New PIN"].waitForExistence(timeout: 5))
         XCTAssertEqual(stepLabel(), "Step 2 of 3")
-        app.navigationBars["Change PIN"].buttons["Cancel"].tap()
+        enter("5678")
+        XCTAssertTrue(app.staticTexts["Confirm New PIN"].waitForExistence(timeout: 5))
+        XCTAssertEqual(stepLabel(), "Step 3 of 3")
+        tapWhenReady(app.navigationBars["Change PIN"].buttons["Cancel"])
         XCTAssertTrue(app.navigationBars["Change PIN"].waitForNonExistence(timeout: 5))
     }
 }

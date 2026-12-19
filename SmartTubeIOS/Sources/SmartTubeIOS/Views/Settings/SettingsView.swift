@@ -38,11 +38,13 @@ public struct SettingsView: View {
         .onDisappear {
             if store.settings.settingsPINHash != nil { isUnlocked = false }
         }
+    }
+
+    /// Whoever just set the PIN in this view's sheet has entered it twice: keep this visit open; the next visit
+    /// locks (#10). Only this view, so another window's Settings stays locked.
+    private func keepUnlockedAfterSettingPIN() {
         #if os(iOS)
-        // Whoever just set the PIN has entered it twice: keep this visit open; the next visit locks (#10).
-        .onChange(of: store.settings.settingsPINHash) { old, new in
-            if old == nil, new != nil { isUnlocked = true }
-        }
+        isUnlocked = true
         #endif
     }
 
@@ -79,7 +81,7 @@ public struct SettingsView: View {
         }
         #endif
         .sheet(item: $parentalControlsSheetMode) { mode in
-            ParentalControlsSheet(mode: mode)
+            ParentalControlsSheet(mode: mode, onPINSet: keepUnlockedAfterSettingPIN)
         }
     }
 

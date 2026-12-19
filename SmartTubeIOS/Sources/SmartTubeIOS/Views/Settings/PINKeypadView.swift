@@ -27,7 +27,26 @@ struct PINKeypadView: View {
 
     @State private var digits: [Int] = []
 
+    #if os(iOS)
+    private enum HeaderPart: Hashable { case step, title }
+    /// VoiceOver starts each screen on its step (or title) (#10). Each step is a new keypad, so this runs per step.
+    @AccessibilityFocusState private var focusedHeader: HeaderPart?
+    @Environment(\.colorSchemeContrast) private var contrast
+    #endif
+
     var body: some View {
+        #if os(iOS)
+        // Scrolls only when it does not fit, e.g. an iPhone in landscape.
+        ScrollView {
+            keypadStack
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        #else
+        keypadStack
+        #endif
+    }
+
+    private var keypadStack: some View {
         VStack(spacing: 24) {
             header
 
@@ -58,10 +77,16 @@ struct PINKeypadView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("pinKeypad.step")
+                    #if os(iOS)
+                .accessibilityFocused($focusedHeader, equals: .step)
+                    #endif
             }
             Text(title)
                 .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
+                #if os(iOS)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityFocused($focusedHeader, equals: .title)
+                #endif
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
@@ -70,20 +95,25 @@ struct PINKeypadView: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.subheadline)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(errorColor)
                     .accessibilityIdentifier("pinKeypad.errorMessage")
             }
         }
         .multilineTextAlignment(.center)
-        // VoiceOver hears the step with the title, and again when the screen moves to the next step.
-        .onAppear(perform: announceStep)
-        .onChange(of: step) { _, _ in announceStep() }
+        #if os(iOS)
+        // After the sheet's own focus change, so VoiceOver lands on the step instead of having it talked over.
+        .task(id: step ?? title) {
+            await Task.yield()
+            focusedHeader = step == nil ? .title : .step
+        }
+        #endif
     }
 
-    private func announceStep() {
+    private var errorColor: Color {
         #if os(iOS)
-        guard let step else { return }
-        AccessibilityNotification.Announcement("\(step). \(title)").post()
+        AppColor.destructive
+        #else
+        .red
         #endif
     }
 
@@ -128,9 +158,9 @@ struct PINKeypadView: View {
                     .frame(width: keySize, height: keySize)
             }
             #if os(iOS)
-            .buttonStyle(PINKeyButtonStyle(filled: false))
+            .buttonStyle(PINKeyButtonStyle(filled: false, highContrast: contrast == .increased))
             #endif
-            .accessibilityLabel("Delete")
+            .accessibilityLabel(Text("Delete", bundle: .module))
             .accessibilityIdentifier("pinKeypad.delete")
         case .some(let digit):
             Button {
@@ -144,7 +174,7 @@ struct PINKeypadView: View {
                     #endif
             }
             #if os(iOS)
-            .buttonStyle(PINKeyButtonStyle(filled: true))
+            .buttonStyle(PINKeyButtonStyle(filled: true, highContrast: contrast == .increased))
             #endif
             .accessibilityIdentifier("pinKeypad.digit\(digit)")
         }
@@ -162,17 +192,20 @@ struct PINKeypadView: View {
 
 #if os(iOS)
 /// A PIN key (#10): `textPrimary` label, and for digits a `surfaceContainer` circle with a 1 pt `borderSubtle` ring,
-/// independent of the Accent Color. Pressing dims the key; scale is dropped under Reduce Motion.
+/// independent of the Accent Color. Pressing dims the key; scale is dropped under Reduce Motion. With Increase
+/// Contrast the ring uses `textSecondary`, so the key's edge stands out from the sheet.
 private struct PINKeyButtonStyle: ButtonStyle {
     let filled: Bool
+    let highContrast: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        KeyBody(configuration: configuration, filled: filled)
+        KeyBody(configuration: configuration, filled: filled, highContrast: highContrast)
     }
 
     private struct KeyBody: View {
         let configuration: Configuration
         let filled: Bool
+        let highContrast: Bool
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
@@ -183,7 +216,12 @@ private struct PINKeyButtonStyle: ButtonStyle {
                     if filled {
                         Circle()
                             .fill(AppColor.surfaceContainer)
-                            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
+                            .overlay(
+                                Circle().strokeBorder(
+                                    highContrast ? AppColor.textSecondary : AppColor.borderSubtle,
+                                    lineWidth: AppMetrics.borderWidth
+                                )
+                            )
                     }
                 }
                 .contentShape(Circle())
