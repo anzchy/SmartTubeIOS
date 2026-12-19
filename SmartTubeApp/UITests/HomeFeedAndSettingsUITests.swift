@@ -222,7 +222,9 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
         // The popover exposes the action twice in the accessibility tree.
         let confirm = app.buttons["settings.resetAllConfirmButton"].firstMatch
 
-        // Seed a non-default value (Hide Shorts defaults to off).
+        // Seed a non-default value (Hide Shorts defaults to off). The shared app may have left the
+        // form scrolled past the toggle, so look upward first.
+        scrollUpUntilVisible(hideShorts, in: form)
         UITestHelpers.scrollUntilVisible(hideShorts, in: form)
         XCTAssertTrue(hideShorts.waitForExistence(timeout: 5), "settings.hideShortsToggle not found")
         if hideShorts.value as? String == "0" {
@@ -239,7 +241,7 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             "Reset All Settings must ask for confirmation before resetting")
         // iOS 26 presents the dialog as a popover dismissed by tapping outside it; older systems show a
         // Cancel row. The navigation bar is always outside the popover.
-        let cancel = app.buttons["settings.resetAllCancelButton"]
+        let cancel = app.buttons["settings.resetAllCancelButton"].firstMatch
         if cancel.exists && cancel.isHittable {
             cancel.tap()
         } else {

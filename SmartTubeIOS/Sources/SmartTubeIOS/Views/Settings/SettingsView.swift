@@ -254,6 +254,7 @@ public struct SettingsView: View {
                     Button("Clear History", role: .destructive) { LocalWatchHistoryStore.shared.clear() }
                         .accessibilityIdentifier("settings.clearLocalHistoryConfirmButton")
                     Button("Cancel", role: .cancel) {}
+                        .accessibilityIdentifier("settings.clearLocalHistoryCancelButton")
                 } message: {
                     Text(
                         "Removes the videos listed in this device's watch history. Your YouTube account history and saved playback positions are kept."
@@ -262,6 +263,11 @@ public struct SettingsView: View {
             }
             Toggle("Sync to iCloud", isOn: $store.settings.iCloudSyncEnabled)
                 .accessibilityIdentifier("settings.iCloudSyncToggle")
+                // The clear row (and its dialog) disappears when history empties, e.g. via iCloud
+                // sync; drop a pending confirmation so it cannot reappear later unprompted.
+                .onChange(of: LocalWatchHistoryStore.shared.entries.isEmpty) { _, isEmpty in
+                    if isEmpty { confirmClearLocalHistory = false }
+                }
         } header: {
             Text("General")
         } footer: {
@@ -522,7 +528,7 @@ public struct SettingsView: View {
                         .accessibilityIdentifier("settings.resetAllCancelButton")
                 } message: {
                     Text(
-                        "Restores every setting to its default. Your parental-controls PIN, sign-in, watch history and subscriptions are kept."
+                        "Restores every setting to its default, including watch-history recording and analytics and crash reporting. Your parental-controls PIN, sign-in, watch history and subscriptions are kept."
                     )
                 }
         } header: {
