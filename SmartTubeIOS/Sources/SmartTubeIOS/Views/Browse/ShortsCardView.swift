@@ -79,7 +79,7 @@ struct ShortsCardView: View {
                     .padding(8)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: ThumbnailFillView.cornerRadius))
         .overlay(alignment: .bottomTrailing) {
             let dur = video.formattedDuration
             if !dur.isEmpty {

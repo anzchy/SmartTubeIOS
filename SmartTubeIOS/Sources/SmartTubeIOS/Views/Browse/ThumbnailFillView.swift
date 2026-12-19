@@ -10,6 +10,9 @@ import SwiftUI
 // reliable way to prevent SwiftUI layout bleed with fill-mode images.
 
 struct ThumbnailFillView: View {
+    /// Matches the Shorts card's clip shape.
+    static let cornerRadius: CGFloat = 8
+
     /// Primary URL to try first.
     let primaryURL: URL?
     /// Ordered fallbacks tried after `primaryURL` fails.
@@ -32,19 +35,39 @@ struct ThumbnailFillView: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
-                case .failure:
-                    let next = fallbackIndex < 0 ? 0 : fallbackIndex + 1
-                    Color.secondary.opacity(0.15)
+                case .failure(let error):
+                    let url = activeURL
+                    let next = ThumbnailFallback.nextStep(after: fallbackIndex, current: url, fallbacks: fallbackURLs)
+                    placeholder(ThumbnailState(url: url, phase: phase, hasFallback: next != nil), inFlight: false)
+                        .frame(width: geo.size.width, height: geo.size.height)
                         .onAppear {
-                            if next < fallbackURLs.count { fallbackIndex = next }
+                            ThumbnailFallback.logFailure(step: fallbackIndex, error: error, willRetry: next != nil)
+                            if let next { fallbackIndex = next }
                         }
                 default:
-                    Color.secondary.opacity(0.15)
-                        .overlay { ProgressView().tint(.white) }
+                    placeholder(ThumbnailState(url: activeURL, phase: phase), inFlight: true)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .onAppear { if activeURL == nil { ThumbnailFallback.logMissing() } }
                 }
             }
         }
         // Reset fallback chain when the primary URL changes (new video reused in cell).
         .task(id: primaryURL) { fallbackIndex = -1 }
+    }
+
+    /// iOS (including Mac Catalyst): the design-system placeholder (#5); its spinner is tinted so it stays
+    /// visible on light covers. The Shorts card clips the tile to its rounded shape, so the border is drawn with
+    /// the same radius. tvOS keeps the previous grey fill with a white spinner while the request is in flight.
+    @ViewBuilder
+    private func placeholder(_ state: ThumbnailState, inFlight: Bool) -> some View {
+        #if os(iOS)
+        ThumbnailPlaceholder(state: state, cornerRadius: Self.cornerRadius)
+        #else
+        if inFlight {
+            Color.secondary.opacity(0.15).overlay { ProgressView().tint(.white) }
+        } else {
+            Color.secondary.opacity(0.15)
+        }
+        #endif
     }
 }

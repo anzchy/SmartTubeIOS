@@ -881,16 +881,18 @@ public struct VideoCardView: View {
                     img.resizable().scaledToFill()
                         .onAppear { loadedThumbnailURL = url }
                         .onDisappear { if loadedThumbnailURL == url { loadedThumbnailURL = nil } }
-                case .failure:
-                    let nextIndex = thumbnailFallbackIndex + 1
-                    if nextIndex < fallbacks.count {
-                        placeholderThumbnail
-                            .onAppear { thumbnailFallbackIndex = nextIndex }
-                    } else {
-                        placeholderThumbnail
-                    }
+                case .failure(let error):
+                    let next = ThumbnailFallback.nextStep(
+                        after: thumbnailFallbackIndex, current: url, fallbacks: fallbacks)
+                    coverPlaceholder(ThumbnailState(url: url, phase: phase, hasFallback: next != nil), inFlight: false)
+                        .onAppear {
+                            ThumbnailFallback.logFailure(
+                                step: thumbnailFallbackIndex, error: error, willRetry: next != nil)
+                            if let next { thumbnailFallbackIndex = next }
+                        }
                 default:
-                    placeholderThumbnail.overlay(ProgressView())
+                    coverPlaceholder(ThumbnailState(url: url, phase: phase), inFlight: true)
+                        .onAppear { if url == nil { ThumbnailFallback.logMissing() } }
                 }
             }
             .task(id: video.id) {
@@ -923,8 +925,20 @@ public struct VideoCardView: View {
         }
     }
 
-    private var placeholderThumbnail: some View {
-        Rectangle().fill(Color.secondary.opacity(0.2))
+    /// iOS (including Mac Catalyst, built from the iOS target): the design-system placeholder (#5) with a play
+    /// indicator in every state; `cardThumbnail` draws the single rounded border. tvOS and native macOS keep
+    /// the previous rendering: a grey box, with a spinner only while the `AsyncImage` phase is in flight.
+    @ViewBuilder
+    private func coverPlaceholder(_ state: ThumbnailState, inFlight: Bool) -> some View {
+        #if os(iOS)
+        ThumbnailPlaceholder(state: state, bordered: false)
+        #else
+        if inFlight {
+            Rectangle().fill(Color.secondary.opacity(0.2)).overlay(ProgressView())
+        } else {
+            Rectangle().fill(Color.secondary.opacity(0.2))
+        }
+        #endif
     }
 
     private func watchProgressBar(_ fraction: Double) -> some View {
