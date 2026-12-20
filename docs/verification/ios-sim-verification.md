@@ -8,16 +8,16 @@ Screenshots: `docs/screenshots/verification/` (36 PNGs, landscape ones upright, 
 
 | Item | How | Result |
 |---|---|---|
-| Accessibility audits (#14) | `AccessibilityAuditUITests` (in `SmartTubeApp/UITests/SettingsUITests.swift`), `performAccessibilityAudit(for: .all)` per screen at the default size and at AX-XXXL (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`) | 8 tests, 20 audits (10 screens x 2 sizes), 8 pass, 0 skipped |
-| Tab-bar hit map (#12) | `TabBarHitMapUITests`: grid of taps over the tab buttons, with and without the mini player, plus a vertical sweep per tab | 3 tests; pass with documented non-strict expected failures (see below) |
+| Accessibility audits (#14) | `AccessibilityAuditUITests` (`SmartTubeApp/UITests/LibraryHistoryUITests.swift`, rules in `LibraryPlaylistsUITests.swift`; both are existing project files because UI-test files cannot be added without editing `project.pbxproj`), `performAccessibilityAudit(for: .all)` per screen at the default size and at AX-XXXL (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`). One test per screen and size, each asserting a ready state first | 21 tests (20 screen and size audits, 1 AX swipe check): 21 pass, 0 skipped in the final run |
+| Tab-bar hit map (#12) | `TabBarHitMapUITests` (`SmartTubeApp/UITests/MiniPlayerUITests.swift`), **opt-in** (about 20 minutes): grid of taps over the tab buttons with and without the mini player, plus a vertical sweep per tab. Each probe starts from the tab farthest from the point and verifies the baseline | 3 tests, all pass in the final run with `RUN_TAB_HIT_MAP=1`, each recording the strict expected failure (Search/Library height); skipped without the variable |
 | Player suites (#13) | AudioAndLandscapePlayerUITests, LandscapeAutoHideUITests, TOSPlayerIOSUITests, TOSPlayerSwipeNavigationUITests, PlayerDoubleTapUITests, PlayerLiveSwipeUITests (file `PlayerNavigationUITests.swift`), PlayerControlsUITests, PlayerAndMiniPlayerUITests | 49 passed, 10 skipped, 0 failed |
 | Reduce Transparency | simulator preference + scratch capture (not committed), light and dark | working method found and verified, see below |
 | Variant D screenshots | scratch capture (not committed): native and TOS, default and AX-XXXL, light and dark | 36 screenshots kept |
 
-Tests were run one `xcodebuild` at a time (two concurrent runs share the same simulator clone and corrupt each other; a first
+The reports' numbers come from the final run after the audit review fixes. Tests were run one `xcodebuild` at a time (two concurrent runs share the same simulator clone and corrupt each other; a first
 hit-map and player run that overlapped was discarded and repeated).
 
-Player suites per class (passed / skipped): AudioAndLandscape 12/0, LandscapeAutoHide 1/0, TOSPlayerIOS 9/2, TOSPlayerSwipeNavigation 2/2,
+After the VoiceOver label change the final run repeated AudioAndLandscape (12 pass, 0 skipped), PlayerControls (1 pass, 2 skipped: caption cue, PiP; both environmental) and SettingsUITests (pass); the other player classes were not rerun. Earlier run, per class (passed / skipped): AudioAndLandscape 12/0, LandscapeAutoHide 1/0, TOSPlayerIOS 9/2, TOSPlayerSwipeNavigation 2/2,
 PlayerDoubleTap 4/0, PlayerLiveSwipe 2/3, PlayerControls 1/2, PlayerAndMiniPlayer 18/1.
 
 ## Results per ticket and criterion
@@ -30,36 +30,36 @@ PlayerDoubleTap 4/0, PlayerLiveSwipe 2/3, PlayerControls 1/2, PlayerAndMiniPlaye
 | Configurator (`TabBarLiquidGlassConfigurator.swift`) or the system floating bar responsible? | **Pass (simulator evidence)**: with `updateUIView` temporarily returning immediately (not committed), the hit map and vertical extents were identical. The configurator is not the cause of what the simulator shows. Real-finger behaviour is still unknown. |
 | Variant B (opaque bar, distinct mini-player boundary) | **Partly**: with Reduce Transparency the bar is solid and legible; the mini player is a flat bar 695 to 757 pt, the tab buttons start at 795 pt (bar frame 791), so there is no overlap and a 34 pt gap. The device comparison is blocked. |
 | List content does not show through the bar, last rows scroll clear | **Not verified**: the default (glass) bar lets rows show through (Search recent/recommended list, audit contrast issues N2); scroll-to-end clearance was not tested. |
-| Each tab's hit region at least 44 pt wide and high, no dead or wrong-tab zones | **Fail (simulator), see map**: Search and Library are about 40 pt tall (below 44), there is a dead strip between Home and Search. No wrong-tab zones. |
+| Each tab's hit region at least 44 pt wide and high, no dead or wrong-tab zones | **Fail (simulator), see map**: Search and Library respond for about 40 pt (bottom row dead), below 44. Widths are fine, no wrong-tab zones. The "dead strip between Home and Search" of the first run **did not reproduce** (see below) |
 
 Measured map (iPhone 17, 402 pt wide; tab bar frame y 791..874, button frames y 795..849; buttons are 98 pt wide at x 25, 109.7, 194.3, 279, so
-neighbouring accessibility frames overlap by about 13 pt). Taps every 12 pt at three heights (15, 50, 85 percent of the button), each starting
-from a different tab so a dead point cannot look like a hit. `Ho`/`Se`/`Li`/`Se` = Home, Search, Library, Settings; `!` = differs from the nearest
-button centre. `Se` at x>=302 is Settings, the first `Se` run is Search.
+neighbouring accessibility frames overlap by about 13 pt). Taps every 12 pt at three heights (15, 50, 85 percent of the button). Each probe
+selects the tab farthest from the probed x first, verifies it is selected, taps the point and waits until the selection settles (a missing
+selection fails the test). `Hom`/`Sea`/`Lib`/`Set` = Home, Search, Library, Settings; `!` = dead point (the baseline stayed selected).
 
 ```
-x:     26 38 50 62 74 86 98 110 122 134 146 158 170 182 194 206 218 230 242 254 266 278 290 302 314 326 338 350 362 374
-y=803: Ho Ho Ho Ho Ho Ho Ho Se! Ho! Se  Se  Se  Se  Se  Se  Se! Li  Li  Li  Li  Li  Li  Li! Se  Se  Se  Se  Se  Se  Se
-y=822: Ho Ho Ho Ho Ho Ho Ho Se! Ho! Se  Se  Se  Se  Se  Se  Se! Li  Li  Li  Li  Li  Li  Li! Se  Se  Se  Se  Se  Se  Se
-y=841: Ho Ho Ho Ho Ho Ho Ho Se! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Ho! Li! Se  Se  Se  Se  Se  Se  Se
+x:     26   38   50   62   74   86   98   110  122  134  146  158  170  182  194  206  218  230  242  254  266  278  290  302  314  326  338  350  362  374
+y=803: Hom  Hom  Hom  Hom  Hom  Hom  Hom  Hom  Hom  Sea  Sea  Sea  Sea  Sea  Sea  Sea  Lib  Lib  Lib  Lib  Lib  Lib  Lib  Set  Set  Set  Set  Set  Set  Set
+y=822: Hom  Hom  Hom  Hom  Hom  Hom  Hom  Hom  Hom  Sea  Sea  Sea  Sea  Sea  Sea  Sea  Lib  Lib  Lib  Lib  Lib  Lib  Lib  Set  Set  Set  Set  Set  Set  Set
+y=841: Hom  Hom  Hom  Hom  Hom  Hom  Hom  Hom  Set! Set! Set! Set! Set! Set! Set! Hom! Hom! Hom! Hom! Hom! Hom! Hom! Lib  Set  Set  Set  Set  Set  Set  Set
 ```
 
-Reading it (the same map with and without the mini player, and with the configurator disabled):
+(The raw maps are attached to the test result as `hitmap-no-miniplayer` and `hitmap-miniplayer`; with and without the mini player they are identical.)
 
-| Tab | Horizontal hit region (sampled) | Vertical hit region (sweep through the button centre, 4 pt steps) |
+| Tab | Horizontal hit region (sampled, rows 1 and 2) | Vertical hit region (sweep through the button centre, 4 pt steps) |
 |---|---|---|
-| Home | x 26..98 (to about 110) | y 795..851, about 56 pt |
-| Search | x 134..206 (to about 212) | y 795..831, about 40 pt |
-| Library | x 218..290 (to about 296) | y 795..831, about 40 pt |
-| Settings | x 302..374 (to about 380) | y 795..851, about 56 pt |
+| Home | x 26..122 | 60 pt (y 795 to 855) |
+| Search | x 134..206 | 40 pt |
+| Library | x 218..290 | 40 pt |
+| Settings | x 302..374 | 60 pt |
 
-Findings: (1) at x 110..122, every row, taps leave the previous tab selected: a dead strip of 12 to 35 pt between Home and Search (the
-sample at x=110 starts from Search and the one at x=122 from Home, so at least one is a dead point; Search is first hit at x=134).
-(2) The bottom 8 to 20 pt of the Search and Library buttons (y 835..851) is dead; Home and Settings respond there. So Search and Library
-are about 40 pt tall, below the 44 pt target. (3) Taps at x=206 select Search and at x=290 select Library, inside those tabs' accessibility
-frames: not wrong-tab zones. Mini-player tests only add the geometry above. These are encoded as non-strict `XCTExpectFailure`s
-(`TabBarHitMapUITests`), so they pass today and start passing silently when fixed. Cause not found; not caused by the configurator.
-Needs a real finger on a device before any follow-up ticket is cut (synthetic taps were the original #12 observation too).
+Findings: (1) The bottom of the Search and Library buttons (y about 835..851) is dead; Home and Settings respond there. So Search and Library are
+about 40 pt tall, below the 44 pt target. This is the one `XCTExpectFailure(strict: true)` in `TabBarHitMapUITests`, with a floor of 36 pt, so it fails
+when it improves (fixed: remove the exception) or when it worsens. (2) The first run reported a 12 to 35 pt dead strip between Home and Search at
+x 110..122. That came from probing from an adjacent tab: a valid hit on the neighbour looked like a dead tap. With a baseline far from the probe,
+x 110 and 122 select Home and x 134 selects Search, so there is no dead strip. (3) Taps at x=206 select Search and at x=290 select Library, inside
+those tabs' accessibility frames: not wrong-tab zones. Cause not found; the configurator is not responsible. Needs a real finger on a device before any
+follow-up ticket is cut (synthetic taps were the original #12 observation too). The mini-player test only adds a geometry check (bar above the buttons).
 
 ### #13 player variant D
 
@@ -70,7 +70,7 @@ Needs a real finger on a device before any follow-up ticket is cut (synthetic ta
 | About 3 s inactivity returns clean viewing, no persistent collapse button | **Pass** `LandscapeAutoHideUITests.testLandscapeControlsAutoHideWhilePlaying` |
 | S25 More opens settings, usable with auto-hide | **Pass** native menu; TOS `testTOSPlayerMoreOpensASheet` (portrait sheet below the embed, landscape cover) |
 | S26 touch lock: only a centred open lock; taps, double taps, scrubs change nothing; unlock restores; state preserved | **Pass** native `testLandscapeTouchLockOnlyUnlockResponds`, `testTouchLockSurvivesRotationToPortrait`. TOS has no lock by design: `testTOSPlayerHasNoTouchLock` passes |
-| Position and play state preserved across rotation | **Pass** native (`testOrientationButtonRotatesAndReturns`, lock survives rotation). **Skipped** TOS `testTOSPlayerRotationKeepsPlayerAlive`: the playhead never advanced in the simulator |
+| Position and play state preserved across rotation | **Unverified**: the native tests (`testOrientationButtonRotatesAndReturns`, lock survives rotation) check geometry, controls, foreground state and lock persistence, never the playhead or play state before and after. TOS `testTOSPlayerRotationKeepsPlayerAlive` is **skipped** (the playhead never advanced in the simulator). Covered by device checklist item 4 |
 | Double tap seek, swipe navigation | **Pass** PlayerDoubleTapUITests 4/4. Swipe navigation: 2 TOS tests skipped (no feed cards for a guest), 3 live-swipe skipped (related videos or timing) |
 | VoiceOver focus when controls hidden or locked | **Blocked in simulator** (VoiceOver cannot run). Audit-level checks only: seek bar and video surface had no description (fixed, `a753a76`) |
 | TOS: supported iframe visibility, centred unlock, suppression of embedded controls | **Blocked in simulator**: YouTube's own controls and timer events differ per load (`...IframeTimerEventNeverMovesTheBand` skipped: the embed's hide timer never reported) |
@@ -85,51 +85,67 @@ PlayerAndMiniPlayer `testNextVideoButtonLoadsNewVideo` (related videos not loade
 
 | Criterion | Result |
 |---|---|
-| Dynamic Type to the largest accessibility size: one-column cards, chips not truncated, Library segment readable | **Pass for browse screens by audit** (AX-XXXL run has no untriaged issue; one-column cards, chip rows and the Library segment were not re-inspected visually in this pass); **Fail for the native player**, see defects D1 and D2 |
+| Dynamic Type to the largest accessibility size: one-column cards, chips not truncated, Library segment readable | **Unverified for browse screens**: the AX-XXXL audits have no untriaged issue, but no test asserts column count, chip truncation or the Library segment, and they were not inspected visually. **Fail for the native player** (D1, D2, D3). The native portrait AX layout does scroll: `testNativePlayerPortraitAXSwipeReachesQuickAccess` swipes up and the quick-access row (initially at y 805..875 on an 874 pt screen) moves 52 pt up and stays hittable, so the lower controls are reachable, just not visible at first |
 | Reduce Transparency | **Pass**, see below. Increase Contrast was **not run** |
 | VoiceOver order and labels for card, channel, `...`, filter, tab bar | **Blocked in simulator** (needs VoiceOver); element descriptions audited |
 | Player D under VoiceOver (hidden controls leave focus, unlock the only action when locked) | **Blocked in simulator**; XCUI shows the unlock is the only reachable button when locked (`testLandscapeTouchLockOnlyUnlockResponds`) |
 | Light and dark, simulator plus one real device | Simulator done; **device blocked** |
-| Acceptance: no text contrast item below 4.5:1 | **Not fully met**: the audit still reports 2 low-contrast elements (Channel Follow "nearly passed"; AX Auto chip while disabled), plus filtered system cases below. The audit is heuristic: confirm with a contrast tool on device |
-| Acceptance: every control at least 44 x 44 pt | **Pass by audit**: no `hitRegion` issue on any audited screen at either size. Exception: Search/Library tab hit regions are about 40 pt tall in the synthetic hit map (#12) |
+| Acceptance: no text contrast item below 4.5:1 | **Not met**: known contrast defects remain (D5 Channel Follow, D7 feed-card text, D8 player controls over video), plus the filtered system cases below. The audit is heuristic: confirm with a contrast tool on device |
+| Acceptance: every control at least 44 x 44 pt | **Observed, not asserted**: the audit reports no `hitRegion` issue on the native screens at either size (the only ones are inside the YouTube embed, rule N1); no test measures every control. Search/Library tab hit regions are about 40 pt tall in the synthetic hit map (#12) |
 
 ## Audit issue triage
 
-60 issues were recorded across the 20 audits: 52 filtered as non-defects, 8 known defects (unfixed), 0 untriaged. The test fails on any
-issue that matches no rule (`AccessibilityAuditUITests.classify`). Real defects found first were fixed (below).
+The audit fails on any issue that matches no rule of `AuditRules.table` (`SmartTubeApp/UITests/LibraryPlaylistsUITests.swift`). A rule matches only
+when screen, text size, audit type, element and (where set) the symptom text all match; there is no per-type or per-screen blanket ignore. Elements are
+matched by accessibility identifier, or by exact label where the element has none; disabled-control contrast rules also require `isEnabled == false`.
+Issues with no located element must pin screen, size, type, symptom text and the measured count per audit (one more fails).
 
-Fixed (commit `a753a76`): `player.progressBar` (seek bar) and `player.videoSurface` had no description (`PlayerView+ScrubAndQuickAccess.swift:183`,
-`PlayerView+VariantD.swift:136`): the seek bar is now one element labelled Seek with the position as its value.
+**The audit is not deterministic.** The same issue is sometimes reported with its element and sometimes without (Settings headers, the CC label), and
+contrast on controls drawn over the playing video depends on the frame. Rules therefore cover both attributions, and each full run can surface a
+variant not seen before; it then fails and is triaged here, never ignored. The rule table was tuned to the issues observed over several full runs.
 
-Filter rules (non-defects: system or third-party, or heuristic false positives). Each is narrow and justified in code:
+Fixed (commits `a753a76` and the follow-up): `player.progressBar` (seek bar) and `player.videoSurface` had no description. The seek bar is one element
+labelled Seek with the position as its value ("1:23 of 3:33") and, on the iPhone variant D only, VoiceOver increment/decrement actions that seek by
+the configured seek step (clamped to the video). The iPad legacy overlay is unchanged. The inert video frame is hidden from VoiceOver in landscape
+clean viewing, where the full-screen "Show controls" button covers it.
 
-| Rule | Issues | Why it is not ours to fix |
+Non-defects (system or third-party content, or false positives verified against the AX-XXXL run of the same screen):
+
+| Rule | Screen, size, type | Element | Why it is not ours to fix |
+|---|---|---|---|
+| N1 | `tos-portrait`, any size, any type | descendants of the YouTube embed web view only (hit area of its 12 pt controls, its labels). The wrapper element is not exempt | Third-party embed DOM; the rule checks the element against `app.webViews` descendants |
+| N2 | contrast, `home`, `search-empty`, `search-results`, `library`, `channel`, `settings-root`, `settings-layout`, any size | an element whose frame intersects the tab bar, never a tab button | Rows scrolled under the Liquid Glass bar: the audit samples the glass |
+| N3 | contrast "nearly passed", `settings-root`, default | labels Account, Appearance, Feed | System section header colour in the grouped form |
+| N4a-e | Dynamic Type, default size only | `library`: `emptyState.refresh`, `emptyState.findChannels`, two empty-state labels; `settings-root`: label Playback; `channel`: `video.card.channelName`; `native-portrait`: `player.currentTimeLabel`, `player.durationLabel` | Text-style fonts flagged at the default size; the AX-XXXL run of those screens does not report them |
+| N5 | clipped text, `search-empty`, `search-results`, any size | `search.bar` | The audit flags every UITextField; it grows to 64 pt at AX-XXXL |
+| N6 | contrast, `home`, default | label History, only when it extends past the window edge | Chip under the trailing fade mask |
+| N8 | Dynamic Type and clipped text, `native-landscape`, AX only | `player.titleLabel`, `player.channelName` | Capped at xxxLarge and one line by design (`OptionalTextSizeCap`, #13) |
+| N9 | contrast, native portrait and landscape, any size | `player.channelName`, only while disabled | The deep-linked video has no channel id, so the button is disabled (inactive component, WCAG 1.4.3). Not confirmed on a video with a channel id |
+| N10a | contrast, native portrait and landscape | label Auto (quality chip), only while disabled | Dimmed while no formats are loaded (inactive component) |
+| N10b | contrast, `tos-portrait`, default | label CC, only while disabled | Dimmed without caption tracks (inactive component). The native Captions button was not flagged in any run |
+| U1-U11 | contrast, clipped text, element detection, see table below | none located | Status bar, glass chrome, unlabeled layers: nothing to fix by element; counts are exact |
+
+Unlocated issues (screen, size, type, symptom, maximum per audit): U1 home any contrast "Contrast failed" 1; U2 library, native-portrait, search-empty AX
+contrast 1; U3 search-empty default contrast 2; U4 search-results default contrast 1; U5 channel any element detection ("Potentially inaccessible text") 1;
+U6 tos-portrait default clipped text 1; U7 native-portrait default clipped text 1; U8 settings-root default contrast "nearly passed" 3 (the three headers);
+U9 settings-root default contrast failed 3 (the three rows under the tab bar); U10 settings-root AX contrast failed 1; U11 tos-portrait default contrast 1 (CC).
+D1u (below) is the AX-portrait clipped-text count. Screenshots were reviewed for these by eye, not exhaustively.
+
+Known defects (listed, not fixed; each is a rule, remove the rule when fixed):
+
+| ID | Defect | Rule: screen, size, type, element |
 |---|---|---|
-| N1 web view and its descendants | none hit this run | YouTube embed DOM |
-| N2 contrast on content intersecting the tab bar | Search list rows ("workout", "movie trailer") scrolled under the glass | The audit samples the Liquid Glass bar over scrolled rows |
-| N3 contrast or clipped text with no element | many (Home, Library, Search, Settings, TOS, player) | Reported without an element (status bar, glass chrome): nothing to locate or fix; screenshots spot-checked, not exhaustively |
-| N3b Settings section headers, contrast | Account, Appearance, Feed | System grouped-form header colour |
-| N4 Dynamic Type "partially unsupported" at the default size | all default-size ones | False positives for text-style fonts; the AX-XXXL run of the same screen is unfiltered and clean |
-| N5 `search.bar` text clipped | Search, both states and sizes | The audit flags every `UITextField`; it grows to 64 pt at AX-XXXL |
-| N6 contrast on a chip beyond the screen edge | Home "History" chip under the trailing fade | Fade mask over a partly off-screen chip |
-| N7 `emptyState.findChannels` contrast | Library at AX | White on near-black pill by design token; audit misreads the pill |
-| N8 landscape title and channel name at AX | Dynamic Type and clipped | Deliberately capped at xxxLarge and one line (`OptionalTextSizeCap`, #13) |
-| N9 `player.channelName` contrast | player portrait and landscape | Plain button disabled (dimmed) for the deep-linked video, which has no channel id in the harness; not confirmed on a video with a channel id |
-| N10 "Auto" and "CC" contrast in the players | players | Inactive (disabled) controls are exempt from contrast (WCAG 1.4.3) |
+| D1 | Native player at AX-XXXL (portrait): title still clipped; the quick-access chips (speed, quality, sleep) truncate and run off the bottom. The layout does scroll (one swipe moves the row 52 pt) but starts below the fold | `native-portrait` AX clipped text, `player.titleLabel`; D1u: up to 5 clipped-text issues without element |
+| D2 | Native player at AX-XXXL (landscape): the rail overflows and the Return to list pill is clipped (`native-landscape-controls-ax-*.png`). The audit did not flag these in the recorded runs, so no rule exists; seen in the screenshot only | none |
+| D3 | Default size: title (portrait and landscape), channel name (landscape) and the Normal, Auto, Off pills are fixed single-line frames flagged "may be clipped at larger sizes" | D3a `player.titleLabel` clipped, D3b labels Normal/Auto/Off (Dynamic Type, clipped), D3c landscape title and channel (Dynamic Type, clipped); all default size |
+| D4 | `tosPlayer.stateLabel`: an invisible (clear) text readable by VoiceOver ("unstarted", "playing"), a test hook that leaks into the accessibility tree | `tos-portrait` any size, Dynamic Type, `tosPlayer.stateLabel` |
+| D5 | Channel Follow button contrast "nearly passed" | `channel` default, contrast, label Follow |
+| D6 | Search and Library tab hit regions about 40 pt tall | #12, `TabBarHitMapUITests` (not an audit rule) |
+| D7 | Feed-card text: secondary metadata (views, age) contrast on Home (default); card contrast and Dynamic Type/clipped on Channel | D7a `channel` AX contrast and D7b `channel` default Dynamic Type and clipped on a feed card (structural match), D7c `home` default contrast `video.card.metadata` |
+| D8 | Native landscape controls drawn over the playing video: contrast of the time labels, Portrait and CC buttons depends on the video frame (intermittent, not reported in every run) | D8a `player.durationLabel`/`player.currentTimeLabel`, D8b labels Portrait/Off; `native-landscape` any size, contrast |
 
-Known defects (listed, not fixed, rules K1 to K4 in the test; remove a rule when its defect is fixed):
-
-| ID | Defect | Where |
-|---|---|---|
-| D1 | Native player at AX-XXXL (portrait): the quick-access chips (speed, quality, sleep) truncate their labels to an ellipsis and run off the bottom of the screen; the screen does not scroll. Seen in `native-portrait-ax-*.png` | quick-access row, `PlayerView+ScrubAndQuickAccess.swift:197` (`PlayerQuickAccessRow`) and the portrait layout in `PlayerView+VariantD.swift` |
-| D2 | Native player at AX-XXXL (landscape): the rail and the top buttons overflow and the Return to list pill is clipped (`native-landscape-controls-ax-*.png`) | `PlayerView+VariantD.swift` landscape layout |
-| D3 | Default size: title and the speed/quality/sleep chips flagged "may be clipped at larger sizes" (fixed single-line frames) | same |
-| D4 | `tosPlayer.stateLabel`: an invisible (clear) text readable by VoiceOver ("unstarted", "paused"), a test hook that leaks into the accessibility tree | `TOSPlayerView.swift:391-401` |
-| D5 | Channel "Follow" button contrast "nearly passed" | `ChannelView.swift:317-325` |
-| D6 | Search and Library tab hit regions about 40 pt tall, dead strip between Home and Search | see #12 (system TabView; not the configurator) |
-
-Not fixed because they are larger than a small, clearly local change (D1 to D3 need a layout decision for the player at accessibility sizes; D5 a
-design-token decision).
+Not fixed because they are larger than a small, clearly local change (D1 to D3 need a layout decision for the player at accessibility sizes; D5, D7, D8 a
+design-token or scrim decision).
 
 ## Reduce Transparency
 
@@ -205,6 +221,17 @@ Run on an iPhone 17 or similar (iOS 26) and also on a small phone (SE or mini). 
 
 ## Reproducing
 
-- `xcodebuild build-for-testing` then `xcodebuild test-without-building -only-testing:SmartTubeUITests/AccessibilityAuditUITests` (and `TabBarHitMapUITests`);
-  run one `xcodebuild` at a time. The hit-map tests take about 7 minutes each.
-- Player suites: the eight class names listed under "What was run".
+`just` is not installed on the machine used for this report, so the underlying scripts were run directly (they are the same `xcodebuild` calls
+the `just` recipes wrap; with `just` available prefer `just build` and the UI-test recipes from `docs/how-to/run-tests.md`):
+
+- Build once: `xcodebuild build-for-testing -workspace SmartTube.xcworkspace -scheme SmartTube -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath <dd> -xcconfig SmartTubeApp/Config/DevLoop.xcconfig CODE_SIGNING_ALLOWED=NO`
+  (scratch script `bft.sh`).
+- Audits: `xcodebuild test-without-building ... -parallel-testing-enabled YES -maximum-parallel-testing-workers 1 -only-testing:SmartTubeUITests/AccessibilityAuditUITests`
+  (scratch script `twb.sh`). The issue list of each audit is attached to the result as `audit-issues` (export with `xcrun xcresulttool export attachments`).
+- Tab-bar hit map (opt-in, about 20 minutes): the same command with `TEST_RUNNER_RUN_TAB_HIT_MAP=1` in the environment and
+  `-only-testing:SmartTubeUITests/TabBarHitMapUITests`. Without the variable the class skips.
+- Player suites: the class names listed under "What was run". Run one `xcodebuild` at a time (two concurrent runs share the simulator clone and corrupt each other).
+- Screenshots: `docs/screenshots/verification/native-portrait-std-{light,dark}.png` were recaptured with `xcrun simctl ui <udid> appearance light|dark` set
+  before each launch (`--uitesting --uitesting-reset-settings --uitesting-sign-out --uitesting-disable-tos-player-on-ios --uitesting-deeplink-video=dQw4w9WgXcQ --uitesting-show-controls`,
+  `xcrun simctl io <udid> screenshot`). The earlier pair were byte-identical (the appearance had not been switched). The recaptured pair differ only in the
+  video frame: the native player chrome is dark in both appearances, so there is no independent light-mode player evidence.
