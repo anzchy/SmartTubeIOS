@@ -21,7 +21,7 @@ public struct SettingsView: View {
     /// to Settings (e.g. switching tabs) re-locks it — a parental-control PIN that
     /// only had to be entered once per app launch wouldn't stop a kid who's already
     /// seen the tab switch away and back.
-    @State private var isUnlocked = false
+    @State private var lock = SettingsLock()
     @State private var parentalControlsSheetMode: ParentalControlsMode?
     @State private var confirmClearLocalHistory = false
     @State private var confirmResetAll = false
@@ -30,21 +30,21 @@ public struct SettingsView: View {
 
     public var body: some View {
         Group {
-            if let pinHash = store.settings.settingsPINHash, !isUnlocked {
-                SettingsPINLockView(expectedHash: pinHash) { isUnlocked = true }
+            if let pinHash = store.settings.settingsPINHash, !lock.isUnlocked {
+                SettingsPINLockView(expectedHash: pinHash) { lock.isUnlocked = true }
             } else {
                 settingsForm
             }
         }
         #if os(iOS)
         // Sub-pages push over the root, which fires onDisappear; lock when the Settings tab is left instead (#11).
-        // The lock replaces the form, which also pops any open sub-page.
+        // A sub-page left open stays on the tab's stack, so each one is wrapped in `guarded` and locks too.
         .onChange(of: isSelectedTab) { _, selected in
-            if !selected, store.settings.settingsPINHash != nil { isUnlocked = false }
+            if !selected, store.settings.settingsPINHash != nil { lock.isUnlocked = false }
         }
         #else
         .onDisappear {
-            if store.settings.settingsPINHash != nil { isUnlocked = false }
+            if store.settings.settingsPINHash != nil { lock.isUnlocked = false }
         }
         #endif
     }
@@ -53,7 +53,17 @@ public struct SettingsView: View {
     /// locks (#10). Only this view, so another window's Settings stays locked.
     private func keepUnlockedAfterSettingPIN() {
         #if os(iOS)
-        isUnlocked = true
+        lock.isUnlocked = true
+        #endif
+    }
+
+    /// iOS: a pushed Settings page shows the PIN lock while this visit is locked (#11). Elsewhere, the page itself.
+    @ViewBuilder
+    private func guarded<Page: View>(_ page: Page) -> some View {
+        #if os(iOS)
+        SettingsPINGate(lock: lock) { page }
+        #else
+        page
         #endif
     }
 
@@ -162,7 +172,7 @@ public struct SettingsView: View {
                     Text(auth.accountName ?? "Unknown")
                 }
                 NavigationLink {
-                    ChannelSwitcherView()
+                    guarded(ChannelSwitcherView())
                 } label: {
                     LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
                 }
@@ -183,21 +193,21 @@ public struct SettingsView: View {
         Section("Appearance") {
             themeRow
             NavigationLink {
-                AccentColorListView()
+                guarded(AccentColorListView())
             } label: {
                 LabeledContent("Accent Color") {
                     HStack(spacing: AppMetrics.Spacing.small) {
                         Circle()
                             .fill(store.settings.accentColor.color ?? AppColor.accent)
                             .frame(width: AppMetrics.swatchPreviewSize, height: AppMetrics.swatchPreviewSize)
-                            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
+                            .overlay(Circle().strokeBorder(AppColor.textSecondary, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(store.settings.accentColor.displayName)
                     }
                 }
             }
             .accessibilityIdentifier("settings.accentColorLink")
-            NavigationLink("Layout") { LayoutSettingsView() }
+            NavigationLink("Layout") { guarded(LayoutSettingsView()) }
                 .accessibilityIdentifier("settings.layoutLink")
         }
     }
@@ -206,9 +216,9 @@ public struct SettingsView: View {
         Section("Feed") {
             visibleSectionsLink
             HideShortsRow()
-            NavigationLink("Content Filters") { ContentFiltersView() }
+            NavigationLink("Content Filters") { guarded(ContentFiltersView()) }
                 .accessibilityIdentifier("settings.contentFiltersLink")
-            NavigationLink("Playback") { PlaybackSettingsView() }
+            NavigationLink("Playback") { guarded(PlaybackSettingsView()) }
                 .accessibilityIdentifier("settings.playbackLink")
         }
     }
@@ -220,7 +230,7 @@ public struct SettingsView: View {
                 .accessibilityIdentifier("settings.sponsorBlockToggle")
             // Always shown, so the summary can say "Off" (#11).
             NavigationLink {
-                SponsorBlockSettingsView()
+                guarded(SponsorBlockSettingsView())
             } label: {
                 LabeledContent("Segments", value: SponsorBlockSummary.text(for: store.settings))
             }
@@ -327,8 +337,10 @@ public struct SettingsView: View {
 
     private var visibleSectionsLink: some View {
         NavigationLink("Visible Sections") {
-            SectionsSettingsView()
-                .environment(store)
+            guarded(
+                SectionsSettingsView()
+                    .environment(store)
+            )
         }
         .accessibilityIdentifier("settings.visibleSectionsLink")
     }

@@ -188,9 +188,15 @@ final class PINKeypadUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         XCTAssertFalse(lock.exists, "Coming back from a sub-page does not ask for the PIN again")
 
+        // Leave the tab while a sub-page is open: coming back shows the lock, not the sub-page.
+        tapWhenReady(layout)
+        XCTAssertTrue(app.navigationBars["Layout"].waitForExistence(timeout: 5))
         UITestHelpers.tapTab(named: "Home", in: app)
         UITestHelpers.tapTab(named: "Settings", in: app)
-        XCTAssertTrue(lock.waitForExistence(timeout: 5), "Leaving the Settings tab locks it")
+        XCTAssertTrue(lock.waitForExistence(timeout: 5), "Leaving the Settings tab locks it, open sub-page included")
+        XCTAssertFalse(app.collectionViews.switches.firstMatch.exists, "No Settings control is reachable")
+        enter("1234")
+        XCTAssertTrue(lock.waitForNonExistence(timeout: 5), "The PIN unlocks the visit")
     }
 
     func testChangePINShowsThreeSteps() {

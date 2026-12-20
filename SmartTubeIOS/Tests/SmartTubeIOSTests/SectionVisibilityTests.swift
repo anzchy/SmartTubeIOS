@@ -169,4 +169,27 @@ struct SectionVisibilityTests {
         settings.recommendedWhenSignedIn = false
         #expect(settings.resettingGeneralSettings().recommendedWhenSignedIn)
     }
+
+    // MARK: Audit round 2
+
+    @Test("A guest who hides Home still sees Recommended after signing in")
+    func guestHidesHomeThenSignsIn() {
+        var settings = AppSettings()
+        SectionVisibility.hide(.home, in: &settings, isSignedIn: false)
+        #expect(homeTypes(settings, signedIn: true).first == .recommended)
+        #expect(SectionVisibility.rows(for: settings, isSignedIn: true).visible == homeTypes(settings, signedIn: true))
+    }
+
+    @Test("Only Shorts saved with Hide Shorts on: the editor lists the fallback Home chip and keeps it")
+    func fallbackHomeIsListed() {
+        var settings = AppSettings()
+        settings.enabledSections = [.shorts]
+        settings.recommendedWhenSignedIn = false
+        settings.hideShorts = true
+        let rows = SectionVisibility.rows(for: settings, isSignedIn: true)
+        #expect(rows.visible.first == .home)
+        #expect(!rows.hidden.contains(.home))
+        #expect(homeTypes(settings, signedIn: true) == [.home])
+        #expect(!SectionVisibility.canHide(.home, in: settings, isSignedIn: true))
+    }
 }

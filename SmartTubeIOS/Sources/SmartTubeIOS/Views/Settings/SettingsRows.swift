@@ -213,6 +213,8 @@ struct ContentFilterRows: View {
 /// `Show skip button` and `Play through` (#11); tvOS and native macOS keep `Skip` / `Show Toast` / `Nothing`.
 struct SponsorBlockCategoryRows: View {
     @Environment(SettingsStore.self) private var store
+    /// Set by `SettingsPINGate` on iOS, so the nested Excluded Channels page locks with the visit too.
+    @Environment(SettingsLock.self) private var lock: SettingsLock?
 
     var body: some View {
         @Bindable var store = store
@@ -245,19 +247,19 @@ struct SponsorBlockCategoryRows: View {
 
         // Excluded channels
         NavigationLink("Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))") {
-            SponsorBlockExcludedChannelsView()
+            SettingsPINGate(lock: lock) { SponsorBlockExcludedChannelsView() }
         }
         .accessibilityIdentifier("settings.sponsorBlockExcludedChannels")
     }
 
-    /// iOS: the dot token with a `borderSubtle` ring, so yellow and cyan read on white rows too (#11).
+    /// iOS: the dot token with a `textSecondary` ring, so yellow and cyan read on white rows too (#11).
     @ViewBuilder
     private func dot(_ category: SponsorSegment.Category) -> some View {
         #if os(iOS)
         Circle()
             .fill(category.dotColor)
             .frame(width: AppMetrics.categoryDotSize, height: AppMetrics.categoryDotSize)
-            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
+            .overlay(Circle().strokeBorder(AppColor.textSecondary, lineWidth: AppMetrics.borderWidth))
             .accessibilityHidden(true)
         #else
         Circle()
@@ -320,7 +322,7 @@ struct AccentColorListView: View {
                         Circle()
                             .fill(choice.color ?? AppColor.accent)
                             .frame(width: AppMetrics.swatchSize, height: AppMetrics.swatchSize)
-                            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
+                            .overlay(Circle().strokeBorder(AppColor.textSecondary, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(choice.displayName)
                             .foregroundStyle(AppColor.textPrimary)

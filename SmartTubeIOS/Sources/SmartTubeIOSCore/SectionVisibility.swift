@@ -19,7 +19,12 @@ public enum SectionVisibility {
     }
 
     public static func rows(for settings: AppSettings, isSignedIn: Bool) -> Rows {
-        let visible = visibleTypes(settings, isSignedIn: isSignedIn)
+        var visible = visibleTypes(settings, isSignedIn: isSignedIn)
+        // Only Shorts saved and Hide Shorts on: Home falls back to a Home chip, so the editor lists it as visible
+        // too (and `canHide` keeps it).
+        if settings.hideShorts, visible.allSatisfy({ $0 == .shorts }) {
+            visible.insert(.home, at: 0)
+        }
         let hidden = BrowseSection.allSections.map(\.type).filter { !visible.contains($0) }
         return Rows(visible: visible, hidden: hidden)
     }
@@ -72,8 +77,8 @@ public enum SectionVisibility {
         in settings: inout AppSettings,
         isSignedIn: Bool
     ) {
-        // `move(fromOffsets:toOffset:)` lives in SwiftUI; Core is Foundation-only.
-        let visible = visibleTypes(settings, isSignedIn: isSignedIn)
+        // `move(fromOffsets:toOffset:)` lives in SwiftUI; Core is Foundation-only. Offsets index the editor's rows.
+        let visible = rows(for: settings, isSignedIn: isSignedIn).visible
         let moving = source.filter { visible.indices.contains($0) }.map { visible[$0] }
         var rest = visible.enumerated().filter { !source.contains($0.offset) }.map(\.element)
         let insertAt = min(destination - source.filter { $0 < destination }.count, rest.count)
