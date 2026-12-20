@@ -103,7 +103,7 @@ public struct SignInView: View {
             ProgressView().controlSize(.large)
             Text("Connecting to Google…")
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -122,13 +122,13 @@ public struct SignInView: View {
 
                     Text("On any device, open the link below and enter the code.")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Go to:")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                     Text(info.verificationURL.absoluteString)
                         .font(.title3).fontWeight(.semibold)
                         .foregroundStyle(.blue)
@@ -150,7 +150,7 @@ public struct SignInView: View {
                     ProgressView()
                     Text("Waiting for authorisation…")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -165,7 +165,7 @@ public struct SignInView: View {
 
                 Text("Scan to open activation page")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
         }
         .padding(60)
@@ -181,7 +181,7 @@ public struct SignInView: View {
                 .controlSize(.large)
             Text("Connecting to Google…")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -231,7 +231,7 @@ public struct SignInView: View {
                         "On this device, tap the button below — the sign-in page opens with your code already filled in."
                     )
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 }
 
@@ -248,16 +248,28 @@ public struct SignInView: View {
                     Label("Open Activation Page", systemImage: "arrow.up.right")
                         .frame(maxWidth: .infinity)
                 }
+                #if os(iOS)
+                // White on the dark-mode accent is ~2.6:1; the primary pill keeps ≥ 4.5:1 in both modes (#14).
+                .buttonStyle(.primaryPill)
+                #else
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                #endif
 
                 // ── Or: scan from another device ────────────────────────────
                 HStack(spacing: 8) {
                     Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
                     Text("Or scan from another device")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
+                        .foregroundStyle(.secondaryText)
+                        #if os(iOS)
+                    // Wraps at accessibility sizes instead of running past both screen edges (#14).
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                        #else
+                    .fixedSize()
+                        #endif
                     Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
                 }
 
@@ -271,12 +283,18 @@ public struct SignInView: View {
 
                 Text("Scan to open activation page")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
 
                 // User code box
                 Text(info.userCode)
                     .font(.system(size: 42, weight: .bold, design: .monospaced))
                     .tracking(6)
+                    #if os(iOS)
+                // One line, so the code isn't split mid-group on narrow phones; VoiceOver spells it out (#14).
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .speechSpellsOutCharacters()
+                    #endif
                     .padding(.vertical, 20)
                     .padding(.horizontal, 32)
                     .background(Color.secondary.opacity(0.12))
@@ -291,6 +309,11 @@ public struct SignInView: View {
                     #endif
                 } label: {
                     Label("Copy Code", systemImage: AppSymbol.copyDoc)
+                        #if os(iOS)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                    // Primary text, not the accent tint, over the bordered fill: the tint is 4.44:1 there (#14).
+                    .foregroundStyle(AppColor.textPrimary)
+                        #endif
                 }
                 .buttonStyle(.bordered)
 
@@ -304,7 +327,7 @@ public struct SignInView: View {
                     ProgressView()
                     Text("Waiting for authorisation…")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 .padding(.top, 8)
 
@@ -313,7 +336,11 @@ public struct SignInView: View {
                 } label: {
                     Text("Use a different account")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
+                        #if os(iOS)
+                    .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+                    .contentShape(Rectangle())
+                        #endif
                 }
 
                 Spacer(minLength: 20)
@@ -341,7 +368,7 @@ struct QRCodeView: View {
             Image(systemName: AppSymbol.qrcode)
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -383,11 +410,11 @@ private struct CountdownView: View {
             if remaining > 0 {
                 Label(timeString, systemImage: AppSymbol.clock)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             } else {
                 Text("Code expired")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.destructiveText)
             }
         }
         .task {

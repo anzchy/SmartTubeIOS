@@ -51,6 +51,7 @@ public struct VideoCardView: View {
     @State private var loadedThumbnailURL: URL?
     #if os(iOS)
     @Environment(\.videoCardElevated) private var elevated
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
     #if !os(tvOS)
     #if ENABLE_DOWNLOADS
@@ -483,7 +484,13 @@ public struct VideoCardView: View {
     @ViewBuilder
     private var compactLayout: some View {
         #if os(iOS)
-        iosCompactLayout
+        // The compact row fits its metadata into a fixed 44 pt strip; at accessibility sizes the full-width
+        // card gives the title and the stacked metadata room (#14).
+        if dynamicTypeSize.isAccessibilitySize {
+            iosGridLayout
+        } else {
+            iosCompactLayout
+        }
         #else
         legacyCompactLayout
         #endif
@@ -523,7 +530,7 @@ public struct VideoCardView: View {
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .lineLimit(1)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
@@ -580,7 +587,7 @@ public struct VideoCardView: View {
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
                         NotificationCenter.default.post(
@@ -639,8 +646,13 @@ public struct VideoCardView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(AppColor.textPrimary)
                         .multilineTextAlignment(.leading)
-                        // Multi-column rows stay aligned; a single column hugs one-line titles.
-                        .lineLimit(2, reservesSpace: elevated)
+                        // Multi-column rows stay aligned; a single column hugs one-line titles. At accessibility
+                        // sizes the title wraps in full (#14).
+                        .lineLimit(
+                            dynamicTypeSize.isAccessibilitySize ? .max : 2,
+                            reservesSpace: elevated && !dynamicTypeSize.isAccessibilitySize
+                        )
+                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -753,22 +765,32 @@ public struct VideoCardView: View {
     }
 
     private var metadataRow: some View {
-        HStack(spacing: 0) {
+        // At accessibility sizes one line can't hold both: the channel gets its own line and views · age wrap
+        // below it, instead of truncating to `P… · 325.9K vie…` (#14).
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             channelControl
             if !metadataDetail.isEmpty {
-                Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
-                    .lineLimit(1)
-                    .frame(minHeight: AppMetrics.minTouchTarget)
+                Text(stacked || video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
+                    .lineLimit(stacked ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: stacked)
+                    .frame(minHeight: stacked ? nil : AppMetrics.minTouchTarget)
                     .accessibilityIdentifier("video.card.metadata")
                     // Outermost, so the row sees it: views, age and a premiere's start time win the width;
                     // a long channel name truncates first.
                     .layoutPriority(1)
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .font(.caption)
         .foregroundStyle(AppColor.textSecondary)
     }
+
+    /// One line at standard sizes; two at accessibility sizes, where the channel has its own line (#14).
+    private var channelLineLimit: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
 
     /// The channel name opens the channel; it is its own ≥ 44 pt control, separate from the play button.
     @ViewBuilder
@@ -782,7 +804,9 @@ public struct VideoCardView: View {
                 )
             } label: {
                 Text(video.channelTitle)
-                    .lineLimit(1)
+                    .lineLimit(channelLineLimit)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                     .frame(
                         minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget, alignment: .leading
                     )
@@ -794,7 +818,9 @@ public struct VideoCardView: View {
             .accessibilityIdentifier("video.card.channelName")
         } else if !video.channelTitle.isEmpty {
             Text(video.channelTitle)
-                .lineLimit(1)
+                .lineLimit(channelLineLimit)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                 .frame(minHeight: AppMetrics.minTouchTarget)
                 .accessibilityIdentifier("video.card.channelName")
         }
@@ -1024,7 +1050,7 @@ public struct VideoCardView: View {
             .fontWeight(.bold)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(.red)
+            .background(.liveBadgeFill)
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .padding(4)

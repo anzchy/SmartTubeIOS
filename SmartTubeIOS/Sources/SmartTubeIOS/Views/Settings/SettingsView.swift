@@ -142,6 +142,7 @@ public struct SettingsView: View {
             Text("Parental Controls")
         } footer: {
             Text("When a PIN is set, it must be entered every time this Settings screen is opened.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -162,7 +163,7 @@ public struct SettingsView: View {
                             image.resizable().scaledToFill()
                         case .failure, .empty:
                             Circle().fill(Color.secondary.opacity(0.3))
-                                .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
+                                .overlay(Image(systemName: "person.fill").foregroundStyle(.secondaryText))
                         @unknown default:
                             Circle().fill(Color.secondary.opacity(0.3))
                         }
@@ -174,7 +175,11 @@ public struct SettingsView: View {
                 NavigationLink {
                     guarded(ChannelSwitcherView())
                 } label: {
-                    LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
+                    LabeledContent {
+                        Text(auth.activeChannel?.name ?? "").foregroundStyle(.secondaryText)
+                    } label: {
+                        Text("Channel")
+                    }
                 }
                 .accessibilityIdentifier("settings.channelLink")
                 Button("Sign Out", role: .destructive) { auth.signOut() }
@@ -203,6 +208,7 @@ public struct SettingsView: View {
                             .overlay(Circle().strokeBorder(AppColor.textSecondary, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(store.settings.accentColor.displayName)
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -232,7 +238,11 @@ public struct SettingsView: View {
             NavigationLink {
                 guarded(SponsorBlockSettingsView())
             } label: {
-                LabeledContent("Segments", value: SponsorBlockSummary.text(for: store.settings))
+                LabeledContent {
+                    Text(SponsorBlockSummary.text(for: store.settings)).foregroundStyle(.secondaryText)
+                } label: {
+                    Text("Segments")
+                }
             }
             .accessibilityIdentifier("settings.sponsorBlockSegmentsLink")
         }
@@ -250,6 +260,7 @@ public struct SettingsView: View {
             Text(
                 "Watch history is saved on this device. Analytics changes apply after a restart. With a PIN, Settings asks for it each time it opens."
             )
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -320,6 +331,7 @@ public struct SettingsView: View {
             Text(
                 "Watch history is saved on this device. SmartTube also tries to report watches to your YouTube account, but YouTube may not always record them."
             )
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -382,6 +394,7 @@ public struct SettingsView: View {
             Text("SponsorBlock")
         } footer: {
             Text("Skip \u{2014} auto-skips. Show Toast \u{2014} shows a skip button. Nothing \u{2014} plays through.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -395,6 +408,7 @@ public struct SettingsView: View {
             Text("DeArrow")
         } footer: {
             Text("Replace clickbait titles and thumbnails with community-sourced alternatives.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -427,7 +441,7 @@ public struct SettingsView: View {
         // iOS says this in the Privacy footer (#11).
         Text("Restart the app for this to take effect.")
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondaryText)
         #endif
     }
 
@@ -453,7 +467,7 @@ public struct SettingsView: View {
         } label: {
             if reportSent {
                 Label("Report Sent", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.secondaryText)
             } else {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
@@ -463,7 +477,7 @@ public struct SettingsView: View {
                             // Disabled rows show why (#3).
                             Text(reason)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                         #endif
                     }
@@ -497,7 +511,11 @@ public struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Version", value: appVersion)
+            LabeledContent {
+                Text(appVersion).foregroundStyle(.secondaryText)
+            } label: {
+                Text("Version")
+            }
             #if !os(iOS)
             analyticsRows
             #endif
@@ -573,7 +591,7 @@ private struct GitHubQRView: View {
 
                     Text("Scan the QR code with your phone to view the project on GitHub.")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                         .multilineTextAlignment(.center)
                 }
 
@@ -585,7 +603,7 @@ private struct GitHubQRView: View {
 
                 Text(githubURL)
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             .padding(60)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -661,6 +679,7 @@ struct SectionsSettingsView: View {
                         ? "Tap Edit to reorder. A hidden section has no chip on Home; Subscriptions, History and Playlists stay in Library."
                         : "Tap Edit to reorder. Recommended is always shown while signed out. A hidden section has no chip on Home; Subscriptions, History and Playlists stay in Library."
                 )
+                .foregroundStyle(.secondaryText)
             }
 
             if !rows.hidden.isEmpty {

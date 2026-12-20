@@ -29,6 +29,7 @@ public struct HomeView: View {
     /// Device-local; cleared by Reset All Settings (`SettingsStore.reset`).
     @AppStorage(DeviceLocalPreferences.signInBannerDismissedKey) private var signInBannerDismissed = false
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether the last auth update carried a token; detects sign-out.
     @State private var hadAuthToken = false
     /// Global frame of the Shorts shelf; the section swipe ignores drags that start on it.
@@ -331,6 +332,8 @@ public struct HomeView: View {
             Text(section.title)
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 14)
+                // Fits inside the 32 pt capsule at standard sizes; keeps an inset once large text outgrows it (#14).
+                .padding(.vertical, AppMetrics.Spacing.xSmall)
                 .frame(minHeight: AppMetrics.chipHeight)
                 .background(isSelected ? AppColor.chipSelected : AppColor.chipUnselected, in: Capsule())
                 .foregroundStyle(isSelected ? AppColor.chipSelectedText : AppColor.chipUnselectedText)
@@ -378,37 +381,64 @@ public struct HomeView: View {
     /// Compact prompt for guests. Dismissal is remembered on this device across launches and sign-in cycles;
     /// Reset All Settings brings it back. Settings and account-required pages keep their own sign-in entry points.
     private var signInBanner: some View {
-        HStack(spacing: AppMetrics.Spacing.medium) {
-            Image(systemName: AppSymbol.personCircle)
-                .font(.title3)
-                .foregroundStyle(AppColor.textSecondary)
-                .accessibilityHidden(true)
-            Text("Sign in for your feed and history")
-                .font(.subheadline)
-                .foregroundStyle(AppColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Sign In") { showSignIn = true }
-                .buttonStyle(.primaryPill)
-                .accessibilityIdentifier("home.signInBanner.signIn")
-            Button {
-                withAnimation { signInBannerDismissed = true }
-            } label: {
-                Image(systemName: AppSymbol.xmark)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColor.textSecondary)
-                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
-                    .contentShape(Rectangle())
+        Group {
+            // At accessibility sizes the pill gets its own row, so "Sign In" never breaks mid-word (#14).
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: AppMetrics.Spacing.small) {
+                    HStack(alignment: .top, spacing: AppMetrics.Spacing.medium) {
+                        signInBannerMessage
+                        signInBannerDismiss
+                    }
+                    signInBannerButton
+                        .padding(.trailing, AppMetrics.Spacing.large)
+                        .padding(.bottom, AppMetrics.Spacing.small)
+                }
+            } else {
+                HStack(spacing: AppMetrics.Spacing.medium) {
+                    Image(systemName: AppSymbol.personCircle)
+                        .font(.title3)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .accessibilityHidden(true)
+                    signInBannerMessage
+                    signInBannerButton
+                    signInBannerDismiss
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
-            .accessibilityIdentifier("home.signInBanner.dismiss")
         }
         .padding(.leading, AppMetrics.Spacing.large)
         .padding(.vertical, AppMetrics.Spacing.xSmall)
         .background(AppColor.surfaceContainer)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.signInBanner")
+    }
+
+    private var signInBannerMessage: some View {
+        Text("Sign in for your feed and history")
+            .font(.subheadline)
+            .foregroundStyle(AppColor.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var signInBannerButton: some View {
+        Button("Sign In") { showSignIn = true }
+            .buttonStyle(.primaryPill)
+            .accessibilityIdentifier("home.signInBanner.signIn")
+    }
+
+    private var signInBannerDismiss: some View {
+        Button {
+            withAnimation { signInBannerDismissed = true }
+        } label: {
+            Image(systemName: AppSymbol.xmark)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppColor.textSecondary)
+                .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dismiss")
+        .accessibilityIdentifier("home.signInBanner.dismiss")
     }
     #endif
 
@@ -525,10 +555,10 @@ public struct HomeView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Sign in to see your feed")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Button("Sign In") { showSignIn = true }
                 .buttonStyle(.borderedProminent)
         }
@@ -611,7 +641,11 @@ public struct HomeView: View {
 
     /// Grid columns for the current layout; the shelf goes after a full row.
     private var gridColumnCount: Int {
-        store.settings.compactThumbnails ? 1 : videoGridColumns(store.settings, landscape: isLandscapeLayout).count
+        store.settings.compactThumbnails
+            ? 1
+            : videoGridColumns(
+                store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+            ).count
     }
 
     /// Ordinary videos with the titled Shorts shelf placed by `HomeFeedLayout`. `loadMore` pages ordinary videos
@@ -648,11 +682,16 @@ public struct HomeView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let shortsSection = visibleSections.first(where: { $0.type == .shorts }) {
-                    Button("See all") { select(shortsSection) }
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: AppMetrics.minTouchTarget)
-                        .contentShape(Rectangle())
-                        .accessibilityIdentifier("home.shortsShelf.seeAll")
+                    // The 44 pt frame sits inside the label so it is the button's own hit area (#14).
+                    Button {
+                        select(shortsSection)
+                    } label: {
+                        Text("See all")
+                            .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .accessibilityIdentifier("home.shortsShelf.seeAll")
                 }
             }
             .frame(minHeight: AppMetrics.minTouchTarget)
@@ -825,6 +864,11 @@ public struct HomeView: View {
                             systemImage: "line.3.horizontal.decrease.circle"
                         )
                         .font(.subheadline)
+                        #if os(iOS)
+                        // A 44 pt target inside the menu trigger (#14).
+                        .frame(minHeight: AppMetrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                        #endif
                     }
                     .accessibilityIdentifier("home.subscriptionsChannelFilter")
                     Spacer()
@@ -999,12 +1043,12 @@ public struct HomeView: View {
                     .foregroundStyle(.primary)
                 Text("\(queueVideosCount) video\(queueVideosCount == 1 ? "" : "s")")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             Spacer()
             Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -1032,12 +1076,12 @@ public struct HomeView: View {
             if sectionVM.isAuthRequired && !auth.isSignedIn {
                 Image(systemName: AppSymbol.personCircleWarning)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Sign in to see this section")
                     .font(.title3)
                 Text("Your Google account is required.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 Button("Sign In") { showSignIn = true }
                     .buttonStyle(.borderedProminent)
@@ -1045,13 +1089,13 @@ public struct HomeView: View {
             {
                 Image(systemName: "person.badge.plus")
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Follow channels to see their latest videos here")
                     .font(.title3)
                     .multilineTextAlignment(.center)
                 Text("Search for a channel and tap Follow.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Button("Search") {
                     NotificationCenter.default.post(name: .findChannels, object: nil)
                 }
@@ -1059,10 +1103,10 @@ public struct HomeView: View {
             } else {
                 Image(systemName: AppSymbol.tvPlay)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Nothing here yet")
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Button("Refresh") { sectionVM.loadContent(refresh: true) }
                     .buttonStyle(.borderedProminent)
             }

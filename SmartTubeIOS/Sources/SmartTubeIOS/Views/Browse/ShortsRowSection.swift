@@ -26,6 +26,9 @@ struct ShortsRowSection: View {
     #else
     /// Card width on iOS/iPadOS: ~120 pt gives roughly 3 cards on an iPhone screen.
     private let cardWidth: CGFloat = 120
+    /// Card width at accessibility text sizes: room for a few large-text words per line (#14).
+    private let accessibilityCardWidth: CGFloat = 220
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
 
     /// Maximum cards shown on tvOS in horizontal mode. A 1920-pt screen holds
@@ -75,9 +78,16 @@ struct ShortsRowSection: View {
             // accessibility) until the user manually scrolls past them.
             HStack(alignment: .top, spacing: videoGridRowSpacing) {
                 ForEach(videos) { video in
-                    ShortsCardView(video: video, onTap: { onSelect(video) })
-                        .frame(width: cardWidth, height: cardWidth * 16 / 9)
-                        .accessibilityIdentifier("shorts.card.\(video.id)")
+                    if dynamicTypeSize.isAccessibilitySize {
+                        // #14: wider cards with the title below the cover, so large text wraps instead of truncating.
+                        ShortsCardView(video: video, onTap: { onSelect(video) }, titleBelow: true)
+                            .frame(width: accessibilityCardWidth)
+                            .accessibilityIdentifier("shorts.card.\(video.id)")
+                    } else {
+                        ShortsCardView(video: video, onTap: { onSelect(video) })
+                            .frame(width: cardWidth, height: cardWidth * 16 / 9)
+                            .accessibilityIdentifier("shorts.card.\(video.id)")
+                    }
                 }
             }
             .padding(.horizontal)

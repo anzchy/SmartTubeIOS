@@ -93,6 +93,22 @@ struct AppEmptyStateView: View {
     var secondary: AppEmptyStateAction?
 
     var body: some View {
+        // Centered when it fits; at accessibility text sizes it can be taller than the screen, so it scrolls
+        // instead of overflowing and pushing the view above it (Library's section picker) under the status bar (#14).
+        ViewThatFits(in: .vertical) {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .contentShape(Rectangle())
+        // A container, so an identifier set on this view does not replace its buttons' identifiers.
+        .accessibilityElement(children: .contain)
+    }
+
+    private var content: some View {
         VStack(spacing: AppMetrics.Spacing.medium) {
             Image(systemName: symbol)
                 .font(.system(size: AppMetrics.emptyStateSymbolSize))
@@ -128,10 +144,8 @@ struct AppEmptyStateView: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, AppMetrics.emptyStateInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        // A container, so an identifier set on this view does not replace its buttons' identifiers.
-        .accessibilityElement(children: .contain)
+        // Keeps clear of the views above and below even when it only just fits.
+        .padding(.vertical, AppMetrics.Spacing.large)
     }
 }
 

@@ -154,7 +154,7 @@ struct ThumbnailLayoutRows: View {
             // Disabled rows show why (#3).
             Text("Column counts don't apply to Compact thumbnails.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         #endif
     }
@@ -381,6 +381,7 @@ struct ContentFiltersView: View {
                     .accessibilityIdentifier("settings.deArrowToggle")
             } footer: {
                 Text("Replaces clickbait titles and thumbnails with community-sourced ones.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Content Filters")
@@ -409,6 +410,7 @@ struct SponsorBlockSettingsView: View {
                 Text(
                     "Skip: jumps past the segment. Show skip button: you choose. Play through: no action."
                 )
+                .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("SponsorBlock")

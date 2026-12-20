@@ -62,7 +62,7 @@ private struct ChannelListRow: View {
                 if let count = channel.subscriberCount {
                     Text(count)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
             }
             Spacer()
@@ -101,7 +101,7 @@ private struct ChannelListRow: View {
             .overlay(
                 Image(systemName: AppSymbol.personCircle)
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             )
     }
 }

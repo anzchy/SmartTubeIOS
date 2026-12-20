@@ -37,9 +37,11 @@ let videoGridRowSpacing: CGFloat = 40
 let videoGridRowSpacing: CGFloat = 12
 
 /// Fixed (not adaptive) columns avoid the rotation hit-test mismatch of issue #82.
+/// Pass `dynamicTypeSize.isAccessibilitySize` so iOS grids drop to one column at accessibility text sizes (#14).
 @MainActor
-func videoGridColumns(_ settings: AppSettings, landscape: Bool) -> [GridItem] {
-    let count = landscape ? settings.gridColumnsLandscape : settings.gridColumnsPortrait(phone: isPhoneIdiom)
+func videoGridColumns(_ settings: AppSettings, landscape: Bool, isAccessibilitySize: Bool) -> [GridItem] {
+    let configured = landscape ? settings.gridColumnsLandscape : settings.gridColumnsPortrait(phone: isPhoneIdiom)
+    let count = videoGridColumnCount(configured: configured, isAccessibilitySize: isAccessibilitySize)
     return Array(repeating: GridItem(.flexible(), spacing: videoGridRowSpacing), count: count)
 }
 
@@ -53,6 +55,16 @@ var isPhoneIdiom: Bool {
     #endif
 }
 #endif
+
+/// The grid's column count: one column at accessibility text sizes on iOS (#14), so titles and metadata get the
+/// full width; otherwise the configured count. tvOS and native macOS keep the configured count.
+func videoGridColumnCount(configured: Int, isAccessibilitySize: Bool) -> Int {
+    #if os(iOS)
+    isAccessibilitySize ? 1 : configured
+    #else
+    configured
+    #endif
+}
 
 // MARK: - Card selection (#4)
 
@@ -182,6 +194,7 @@ enum AppSymbol {
     static let chevronLeft = "chevron.left"
     static let chevronUp = "chevron.up"
     static let chevronDown = "chevron.down"
+    static let chevronUpDown = "chevron.up.chevron.down"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"

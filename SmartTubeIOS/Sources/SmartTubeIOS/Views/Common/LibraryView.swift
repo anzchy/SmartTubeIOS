@@ -128,7 +128,11 @@ public struct LibraryView: View {
                         .accessibilityIdentifier("library.picker.\(sec.rawValue.lowercased())")
                 }
             }
+            #if os(iOS)
+            .modifier(LibrarySectionPickerStyle(selectionTitle: selectedSection.rawValue))
+            #else
             .pickerStyle(.segmented)
+            #endif
             .accessibilityIdentifier("library.sectionPicker")
             .padding()
             #endif
@@ -289,12 +293,12 @@ public struct LibraryView: View {
                     .foregroundStyle(.primary)
                 Text("\(queueVideosCount) video\(queueVideosCount == 1 ? "" : "s")")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             Spacer()
             Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -357,10 +361,10 @@ public struct LibraryView: View {
             VStack(spacing: 16) {
                 Image(systemName: AppSymbol.personBadgePlus)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Follow channels to see their latest videos here")
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 Button("Search") {
                     NotificationCenter.default.post(name: .findChannels, object: nil)
@@ -372,10 +376,10 @@ public struct LibraryView: View {
             VStack(spacing: 16) {
                 Image(systemName: AppSymbol.stackLayers)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Nothing here yet")
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -387,10 +391,10 @@ public struct LibraryView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Sign in to see your \(selectedSection.rawValue.lowercased())")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Button("Sign In") { showSignIn = true }
                 .buttonStyle(.borderedProminent)
         }
@@ -407,3 +411,35 @@ extension LibraryView {
         #endif
     }
 }
+
+#if os(iOS)
+/// Segmented at standard sizes, as a large control for a taller hit area; a full-width menu at accessibility sizes,
+/// where four segments can't show readable labels (#14).
+private struct LibrarySectionPickerStyle: ViewModifier {
+    let selectionTitle: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // A custom label makes the whole full-width, 44 pt row the menu's own hit area.
+            Menu {
+                content.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: AppMetrics.Spacing.small) {
+                    Text(selectionTitle)
+                    Image(systemName: AppSymbol.chevronUpDown)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: AppMetrics.minTouchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Library Section", bundle: .module))
+            .accessibilityValue(Text(selectionTitle))
+        } else {
+            content
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+        }
+    }
+}
+#endif

@@ -25,6 +25,7 @@ public struct ChannelView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -126,6 +127,10 @@ public struct ChannelView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                #if os(iOS)
+                // A 44 pt segmented control on iOS (#14).
+                .controlSize(.large)
+                #endif
                 .padding(.horizontal)
                 .padding(.vertical, 10)
                 .accessibilityIdentifier("channel.filterPicker")
@@ -208,7 +213,9 @@ public struct ChannelView: View {
                 .padding()
                 #else
                 LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout),
+                    columns: videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(videos) { video in
@@ -229,10 +236,15 @@ public struct ChannelView: View {
                         }
                     }
                 }
-                .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Reset on column-count change: rotation or accessibility text sizes — see VideoGridSection (#82, #14).
+                .id("\(isLandscapeLayout)-\(dynamicTypeSize.isAccessibilitySize)")
                 // Multi-column grids lift cards onto an elevated surface (#4).
                 .environment(
-                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1
+                    \.videoCardElevated,
+                    videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    ).count > 1
                 )
                 .padding()
                 #endif
@@ -241,7 +253,8 @@ public struct ChannelView: View {
     }
 
     private func shortsGrid(_ videos: [Video]) -> some View {
-        let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+        let count = videoGridColumnCount(configured: 2, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: count)
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(videos) { video in
                 VideoCardView(video: video, onSelect: iosCardSelect { selectShort(video, from: videos) })
@@ -249,6 +262,8 @@ public struct ChannelView: View {
                     .cardRowTap { selectShort(video, from: videos) }
             }
         }
+        // Reset on column-count change, like the other grids (#82, #14).
+        .id(count)
         .padding(.horizontal)
         .accessibilityIdentifier("channel.videoGrid")
     }
@@ -284,12 +299,12 @@ public struct ChannelView: View {
                 if let subs = channel.subscriberCount {
                     Text(subs)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 if let desc = channel.description, !desc.isEmpty {
                     Text(desc)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                         .lineLimit(2)
                 }
             }
@@ -302,6 +317,9 @@ public struct ChannelView: View {
                         isFollowedLocally ? "Unfollow" : "Follow",
                         systemImage: isFollowedLocally ? "bell.slash" : "bell"
                     )
+                    #if os(iOS)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                    #endif
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("channel.followButton")

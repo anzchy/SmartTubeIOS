@@ -15,6 +15,7 @@ public struct PlaylistView: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var vm: PlaylistViewModel
     @State private var selectedVideo: Video?
     @State private var channelDestination: ChannelDestination?
@@ -185,7 +186,9 @@ public struct PlaylistView: View {
                 .padding(.vertical, 8)
                 #else
                 LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout),
+                    columns: videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(displayVideos) { video in
@@ -217,10 +220,15 @@ public struct PlaylistView: View {
                         .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                     }
                 }
-                .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Reset on column-count change: rotation or accessibility text sizes — see VideoGridSection (#82, #14).
+                .id("\(isLandscapeLayout)-\(dynamicTypeSize.isAccessibilitySize)")
                 // Multi-column grids lift cards onto an elevated surface (#4).
                 .environment(
-                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1
+                    \.videoCardElevated,
+                    videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    ).count > 1
                 )
                 .padding(.horizontal)
                 .padding(.vertical, 8)
@@ -242,10 +250,10 @@ public struct PlaylistView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.stackLayers)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("No videos in this playlist")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

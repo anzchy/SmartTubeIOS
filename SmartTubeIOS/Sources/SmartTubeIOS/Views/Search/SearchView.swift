@@ -106,16 +106,22 @@ public struct SearchView: View {
                 Image(systemName: AppSymbol.search)
                     .foregroundStyle(AppColor.textSecondary)
                     .accessibilityHidden(true)
-                TextField("Search YouTube", text: $vm.query)
-                    .focused($isSearchFocused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .accessibilityIdentifier("search.bar")
-                    .onSubmit {
-                        vm.search()
-                        isSearchFocused = false
-                    }
+                // The system placeholder grey is 1.7:1 on the field; the token prompt keeps ≥ 4.5:1 (#14).
+                TextField(
+                    text: $vm.query,
+                    prompt: Text("Search YouTube", bundle: .module).foregroundStyle(AppColor.textSecondary)
+                ) {
+                    Text("Search YouTube", bundle: .module)
+                }
+                .focused($isSearchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("search.bar")
+                .onSubmit {
+                    vm.search()
+                    isSearchFocused = false
+                }
                 if !vm.query.isEmpty {
                     Button {
                         vm.clearQuery()
@@ -239,7 +245,7 @@ public struct SearchView: View {
         @Bindable var vm = vm
         return HStack(spacing: 8) {
             Image(systemName: AppSymbol.search)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             TextField("Search YouTube", text: $vm.query)
                 .focused($isSearchFocused)
                 .submitLabel(.search)
@@ -257,7 +263,7 @@ public struct SearchView: View {
                     vm.query = ""
                 } label: {
                     Image(systemName: AppSymbol.xmarkCircle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("search.clearButton")
@@ -375,7 +381,7 @@ public struct SearchView: View {
         return List {
             // History section — only shown when there are matching entries
             if !vm.filteredHistory.isEmpty {
-                Section(header: Text("Recent").font(.caption).foregroundStyle(.secondary)) {
+                Section(header: Text("Recent").font(.caption).foregroundStyle(.secondaryText)) {
                     ForEach(vm.filteredHistory) { entry in
                         #if os(iOS)
                         // Row and remove control are siblings, so each has its own target (remove: 44 pt).
@@ -418,7 +424,7 @@ public struct SearchView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "clock")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.secondaryText)
                                     .frame(width: 20)
                                 Text(entry.query)
                                     .foregroundStyle(.primary)
@@ -452,7 +458,7 @@ public struct SearchView: View {
             }
 
             // Suggestions / Recommended section (existing behaviour)
-            Section(header: Text(suggestionsHeader).font(.caption).foregroundStyle(.secondary)) {
+            Section(header: Text(suggestionsHeader).font(.caption).foregroundStyle(.secondaryText)) {
                 ForEach(vm.suggestions, id: \.self) { suggestion in
                     #if os(iOS)
                     // The fill arrow is its own 44 pt control beside the row, not nested inside it (#7).
@@ -497,7 +503,7 @@ public struct SearchView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: AppSymbol.search)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                                 .frame(width: 20)
                             Text(suggestion)
                                 .foregroundStyle(.primary)
@@ -506,7 +512,7 @@ public struct SearchView: View {
                                 vm.query = suggestion
                             } label: {
                                 Image(systemName: "arrow.up.left")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.secondaryText)
                                     .font(.caption)
                             }
                             .buttonStyle(.plain)
@@ -532,10 +538,10 @@ public struct SearchView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.search)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Search for videos, channels & playlists")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -546,10 +552,10 @@ public struct SearchView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.questionCircle)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("No results for \"\(vm.query)\"")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
@@ -767,7 +773,7 @@ struct SearchFilterSheet: View {
                 }
             }
         } header: {
-            title
+            title.foregroundStyle(AppColor.textSecondary)
         }
     }
     #else

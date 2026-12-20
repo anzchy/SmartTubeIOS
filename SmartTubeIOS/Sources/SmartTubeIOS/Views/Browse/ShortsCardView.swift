@@ -10,6 +10,8 @@ import SwiftUI
 struct ShortsCardView: View {
     let video: Video
     let onTap: () -> Void
+    /// Puts the title under the cover, unclamped, instead of over it (the iOS shelf at accessibility sizes, #14).
+    var titleBelow = false
 
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
@@ -70,7 +72,42 @@ struct ShortsCardView: View {
         #endif
     }
 
+    @ViewBuilder
     private var cardFace: some View {
+        if titleBelow {
+            VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
+                Color.clear
+                    .aspectRatio(9 / 16, contentMode: .fit)
+                    .overlay { ThumbnailFillView(primaryURL: primaryURL, fallbackURLs: video.thumbnailFallbackURLs) }
+                    .clipShape(RoundedRectangle(cornerRadius: ThumbnailFillView.cornerRadius))
+                    .overlay(alignment: .bottomTrailing) { durationBadge }
+                Text(video.title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            overlayFace
+        }
+    }
+
+    @ViewBuilder
+    private var durationBadge: some View {
+        let dur = video.formattedDuration
+        if !dur.isEmpty {
+            Text(dur)
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(.black.opacity(0.75))
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .padding(6)
+        }
+    }
+
+    private var overlayFace: some View {
         ZStack(alignment: .bottom) {
             ThumbnailFillView(primaryURL: primaryURL, fallbackURLs: video.thumbnailFallbackURLs)
 
@@ -89,19 +126,7 @@ struct ShortsCardView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: ThumbnailFillView.cornerRadius))
-        .overlay(alignment: .bottomTrailing) {
-            let dur = video.formattedDuration
-            if !dur.isEmpty {
-                Text(dur)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(.black.opacity(0.75))
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                    .padding(6)
-            }
-        }
+        .overlay(alignment: .bottomTrailing) { durationBadge }
     }
 
     #if !os(iOS)
