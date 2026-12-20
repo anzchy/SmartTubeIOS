@@ -50,7 +50,7 @@ footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
  <section id="notes"><h2>3 · 说明与局限</h2>
   <div class="nt">稿件是静态 HTML:渐变色代替真实封面,CSS 画的底栏代替 Liquid Glass,没有 Dynamic Type。它回答"布局和层级对不对",不回答"真机上渲染得怎样"。</div>
   <div class="nt">B 方案在 Home/Search/Settings 之外的页面(Library、sheet、PIN、播放器等)是我按 B 的原则推演的,评审里没有对应的 A/B/C 对比,请当作建议稿。</div>
-  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18 播放器在模拟器里是黑屏,这里按常见布局示意,不代表现有实现。</div>
+  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18、S22–S26 展示播放器 D 的目标流程。现状模拟器黑屏；D 是静帧原型，真机与嵌入播放器行为待验证。</div>
  </section>
 </main>
 <footer>PROTOTYPE — throwaway · 色彩 token 见 smarttube-ios-design-style.md · 登录态、iPad、横屏未覆盖</footer>
@@ -143,39 +143,43 @@ S.S17={g:'Settings',t:'Settings · Set PIN',tab:null,enter:'S14 › Parental con
 
 const sheetBottom=(behind,body)=>`<div style="position:absolute;inset:0;overflow:hidden"><div style="filter:brightness(.45);pointer-events:none">${behind}</div><div style="position:absolute;left:0;right:0;bottom:0;background:var(--elev);border-radius:16px 16px 0 0;padding-bottom:24px">${body}</div></div>`;
 const shRow=(ic,l,v)=>`<div style="display:flex;align-items:center;gap:18px;min-height:50px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">${ic}</span><span style="flex:1">${l}${v?`<span style="color:var(--t2)"> · ${v}</span>`:''}</span></div>`;
-const actPill=(t,o={})=>`<span style="flex:none;height:36px;padding:0 14px;border-radius:18px;display:inline-flex;align-items:center;gap:6px;font:600 14px system-ui;background:${o.inv?'var(--cta)':'var(--chip)'};color:${o.inv?'var(--ctat)':'var(--t1)'}">${t}</span>`;
-S.S18={g:'Player',t:'播放页',tab:null,enter:'点任意视频卡',
- html:`<div style="background:#000;aspect-ratio:16/9;position:relative;margin-top:-1px;color:#fff"><div style="position:absolute;top:8px;left:12px;right:12px;display:flex;align-items:center;gap:14px;font-size:18px"><span>⌄</span><span class="sp"></span><span>⎘</span><span>CC</span><span>⚙</span></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:30px"><span style="width:44px;height:44px;border-radius:22px;background:#0006;display:grid;place-items:center">⏮</span><span style="width:56px;height:56px;border-radius:28px;background:#0006;display:grid;place-items:center;font-size:22px">❚❚</span><span style="width:44px;height:44px;border-radius:22px;background:#0006;display:grid;place-items:center">⏭</span></div><div style="position:absolute;left:12px;bottom:12px;font:600 11px system-ui;background:#0006;padding:2px 8px;border-radius:10px">0:03 / 12:44</div><div style="position:absolute;right:12px;bottom:10px;font-size:16px">⛶</div><div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff3"><i style="display:block;width:6%;height:3px;background:var(--redg)"></i></div></div>
-<div style="padding:12px 14px 2px"><div style="font:700 17px/1.3 system-ui">${VID[0][0]}</div><div class="meta">@swiftweekly · 128K views · 2 years ago · <b style="color:var(--t1)">more</b></div></div>
-<div style="display:flex;gap:8px;padding:10px 14px;overflow:hidden;align-items:center"><div class="av" style="width:34px;height:34px">S</div>${actPill('Subscribe',{inv:1})}${actPill('👍 2.4K │ 👎')}${actPill('↗ Share')}${actPill('⚑ Save')}</div>
-<div style="margin:2px 14px 8px;padding:10px 12px;border-radius:12px;background:var(--card)"><div style="display:flex;font:600 13px system-ui"><span style="flex:1">Comments <span style="color:var(--t2);font-weight:400">120</span></span><span style="color:var(--t2)">● ○</span></div><div style="display:flex;gap:8px;margin-top:6px;font-size:13px"><span class="av" style="width:22px;height:22px;font-size:10px;background:var(--ph);color:var(--t2)">A</span><span class="vt" style="font-weight:400;font-size:13px">Great walkthrough, the part about SwiftUI state saved me hours…</span></div></div>
-${[VID[1],VID[2]].map(v=>`<div style="margin-bottom:12px">${th(v,'aspect-ratio:16/9')}<div style="display:flex;gap:10px;padding:10px 6px 0 12px"><div class="av">${v[1][0]}</div><div style="flex:1;min-width:0"><div class="vt">${v[0]}</div><div class="meta">${v[1]} · ${v[2]} · ${v[3]}</div></div><div class="more">···</div></div></div>`).join('')}`,
- chg:['顺序照官方:播放器 → 标题 → 元数据 → 可横滑操作行 → 评论预览卡 → 推荐(2026-12-18 实测,见 youtube-ios-reference.md)','Subscribe 用反色中性胶囊(深色为 #F1F1F1 底黑字),与 CTA token 一致','评论预览是圆角 surfaceContainer 卡;推荐用通栏 16:9 大卡 + 头像 + ···','模拟器里现有播放器是黑屏,这仍是示意稿;不含官方的 AI sparkle 按钮']};
+const playerDLink='<a href="player-controls-variants-prototype.html?variant=D&amp;view=both">打开 D 交互原型</a>';
+const playerDSpec='<a href="../player-controls-spec.md">播放器规格</a>';
+const dPicture=(height)=>'<div style="min-height:'+height+'px;background:linear-gradient(135deg,#2b5876,#283b49)" aria-label="视频画面示意"></div>';
+const dButtons=(names)=>names.map(label=>'<span style="min-width:44px;min-height:44px;display:inline-grid;place-items:center;border-radius:22px;background:#3c3c3f;color:#fff;padding:0 6px">'+label+'</span>').join('');
+const dPortrait='<div style="background:#08090a;color:#fff;padding:24px 12px">'+
+ '<div style="margin:35px 0 8px;color:#fff">'+VID[0][0]+'<div style="font-size:12px;color:#ccc">@swiftweekly</div></div>'+
+ dPicture(185)+'<div style="display:flex;justify-content:center;gap:15px;margin:10px 0">'+dButtons(['−10','▶','+30'])+'</div>'+
+ '<div style="display:flex;justify-content:space-between;gap:4px">'+dButtons(['返回','CC','横屏','…'])+'</div></div>';
+S.S18={g:'Player',t:'播放器 D · 竖屏',tab:null,enter:'从 Home 或 Search 点视频卡',
+ html:dPortrait,
+ chg:['标题和频道贴在视频画面上方。播放操作在画面下方，后退和快进到播放键等距。','底行从左到右为返回、CC、横屏、…。后退与 CC 对齐，快进与横屏对齐。','点横屏进入 J6。'+playerDLink]};
 S.S21={g:'Player',t:'视频 ··· 菜单',tab:null,enter:'任意视频卡右侧的 ···(替代只有长按才出现的 contextMenu)',
  html:sheetBottom(S.S02.html,`<div style="display:flex;gap:10px;padding:14px 18px 10px;align-items:center"><div style="width:96px;flex:none">${th(VID[0],'aspect-ratio:16/9;border-radius:8px')}</div><div class="vt" style="font-weight:600">${VID[0][0]}</div></div><div style="height:.5px;background:var(--sep)"></div>`+shRow('⏭','Play next')+shRow('☰','Add to queue')+shRow('◷','Save to Watch later')+shRow('↗','Share')+shRow('◉','Open channel')+shRow('⊘','Hide this channel')+`<div style="height:.5px;background:var(--sep);margin:4px 0"></div>`+shRow('✕','Cancel')),
  tab2:0,
  chg:['卡片上的 ··· 打开底部弹窗,动作就是现有 contextMenu 的那几项(Play next/Queue/Watch later/Share/Open channel/Hide channel)','格式照官方:顶部视频预览 + 带图标的行 + 分割线 + 明确的 Cancel 行;背景 #212121(surfaceElevated)','"Hide this channel" 对应现有 Excluded Channels,不是新功能']};
-S.S22={g:'Player',t:'播放器设置弹窗',tab:null,enter:'S18 右上角 ⚙',
- html:sheetBottom(S.S18.html,shRow('☰','Quality','Auto (480p)')+shRow('CC','Captions','Off')+shRow('▶','Playback speed','Normal')+shRow('⚙','More')+`<div style="height:.5px;background:var(--sep);margin:4px 0"></div>`+shRow('✕','Cancel')),
- chg:['行 = 图标 + 名称 + 当前值,和官方一致','SponsorBlock 开关可放进 More 页,不占播放器主面板']};
-
-const vidL=(inner)=>`<div style="position:absolute;left:75px;right:75px;top:0;bottom:0;background:linear-gradient(135deg,#2b5876,#4e4376)">${inner}</div>`;
-const ctrlBtn=(t,sz)=>`<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:#0007;display:grid;place-items:center;font-size:${Math.round(sz/2.4)}px">${t}</span>`;
-const sbBar=(pos)=>`<div style="position:absolute;left:36px;right:36px;bottom:46px;height:4px;background:#fff4;border-radius:2px"><i style="position:absolute;left:18%;width:7%;height:4px;background:#00c853"></i><i style="position:absolute;left:52%;width:4%;height:4px;background:#3ea6ff"></i><i style="position:absolute;left:0;width:${pos}%;height:4px;background:var(--redg);border-radius:2px"></i><i style="position:absolute;left:${pos}%;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:7px;background:var(--redg)"></i></div>`;
-S.S23={g:'Player',land:true,t:'全屏(横屏)· 控件隐藏',enter:'S18 点全屏图标;系统旋转为横屏',
- html:vidL(`<div class="pl" style="position:absolute;inset:0;display:grid;place-items:center;color:#fff3;font-size:56px">▶</div><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:22px;background:#000a;padding:3px 12px;border-radius:4px;font:500 15px system-ui;white-space:nowrap">Great walkthrough, the part about SwiftUI state saved me hours</div>`)+`<div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff3"><i style="display:block;width:6%;height:3px;background:var(--redg)"></i></div>`,
- chg:['横屏沉浸:不画状态栏和 Home 指示条以外的任何东西,视频按 16:9 居中,两侧黑边','只保留底边 3pt 红色进度线和字幕(官方行为);点一下视频唤出控件','与竖屏播放页是同一个播放器实例,旋转不重新加载']};
-S.S24={g:'Player',land:true,t:'全屏(横屏)· 控件显示',enter:'S23 点一下视频',
- html:vidL('')+`<div style="position:absolute;inset:0;background:linear-gradient(#000b,#0000 32%,#0000 58%,#000c)"></div>
-<div style="position:absolute;top:12px;left:36px;right:36px;display:flex;align-items:flex-start;gap:14px"><div style="flex:1;min-width:0"><div style="font:700 17px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${VID[0][0]}</div><div style="font:500 12px system-ui;opacity:.7;margin-top:2px">@swiftweekly</div></div><span style="width:44px;height:26px;border-radius:13px;background:#fff3;display:grid;place-items:center;font-size:11px">▶</span><span style="font-size:20px;width:30px;text-align:center">⎘</span><span style="font:700 12px system-ui;border:1.5px solid #fff;border-radius:4px;padding:0 3px;margin:3px 6px 0">CC</span><span style="font-size:20px;width:30px;text-align:center">⚙</span></div>
-<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:56px">${ctrlBtn('⏮',52)}${ctrlBtn('❚❚',72)}${ctrlBtn('⏭',52)}</div>
-<div style="position:absolute;left:36px;bottom:92px;font:600 12px system-ui;background:#0007;padding:2px 8px;border-radius:10px">0:03 / 12:44</div>${sbBar(2).replace('bottom:46px','bottom:78px')}
-<div style="position:absolute;left:36px;right:30px;bottom:10px;height:54px;display:flex;align-items:center;gap:10px"><span style="height:36px;padding:0 14px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;gap:12px;font:600 13px system-ui">👍 2.4K <i style="width:1px;height:16px;background:#fff5"></i> 👎</span><span style="height:36px;padding:0 12px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;font:600 13px system-ui">💬 120</span><span style="height:36px;padding:0 12px;border-radius:18px;background:#fff2;display:inline-flex;align-items:center;font:600 13px system-ui">↗ Share</span><span class="sp"></span><span style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:10px;background:#fff2"><span class="th" style="--g:${VID[1][5]};width:62px;aspect-ratio:16/9;border-radius:6px"></span><span style="font:600 11px/1.2 system-ui;max-width:90px">Up next<br><span style="font-weight:400;opacity:.8">Lo-fi Beats…</span></span></span><span style="width:36px;height:36px;border-radius:18px;background:#0007;display:grid;place-items:center;font-size:16px">⤡</span></div>
-<div style="position:absolute;right:36px;top:62px;font:500 11px system-ui;opacity:.9"><i style="display:inline-block;width:8px;height:8px;background:#00c853;margin-right:4px"></i>Sponsor <i style="display:inline-block;width:8px;height:8px;background:#3ea6ff;margin:0 4px 0 12px"></i>Intro</div>`,
- chg:['布局取自官方横屏实测帧:左上是视频标题 + @频道(不是收起箭头),右上依次是自动播放开关、投屏、字幕、设置','中央上一条·暂停·下一条;时间胶囊在进度条左上方;进度条下方是一条底栏:左侧点赞/评论/分享,右侧"下一个视频"缩略图 + 退出全屏','进度条上叠加 SponsorBlock 片段色条与图例(我们独有,色值取自 SponsorBlockColors)','按钮 ≥ 44pt;控件 3 秒无操作自动淡出;切换字幕等动作用底部 toast 反馈']};
-S.S25={g:'Player',land:true,t:'全屏(横屏)· 设置面板',enter:'S24 点 ⚙',
- html:vidL('')+`<div style="position:absolute;inset:0;background:#0009"></div><div style="position:absolute;left:0;right:0;bottom:0;background:var(--elev);border-radius:16px 16px 0 0;color:var(--t1);padding:6px 0 8px">${[['☰','Quality','Auto (360p)'],['▶','Playback speed','Normal'],['CC','Captions','Off'],['⏭','SponsorBlock','Skip sponsor']].map(r=>`<div style="display:flex;align-items:center;gap:18px;min-height:38px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">${r[0]}</span><span style="flex:1">${r[1]}</span><span style="color:var(--t2);font-size:14px">${r[2]} ›</span></div>`).join('')}<div style="display:flex;align-items:center;gap:18px;min-height:38px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">⚙</span><span style="flex:1">More</span><span style="color:var(--t2)">⌄</span></div><div style="height:.5px;background:var(--sep);margin:2px 0"></div>${shRow('✕','Cancel').replace('min-height:50px','min-height:38px')}</div>`,
- chg:['横屏下设置是全宽底部面板(约 70% 高度),标题/视频在上方变暗;行 = 图标 + 名称,当前值靠右并带 › (官方横屏实测;竖屏 S22 的行内 "· 值" 写法与此不同,实现时统一为一种)','SponsorBlock 在此加一行入口(现有功能)','Cancel 行始终可见']};
+const dSettings=shRow('▶','播放速度','1×')+shRow('◖','静音')+shRow('‹','上一条')+shRow('›','下一条')+shRow('✕','关闭');
+S.S22={g:'Player',t:'播放器 D · 竖屏设置',tab:null,enter:'S18 底部右侧点 …',
+ html:sheetBottom(dPortrait,dSettings),
+ chg:['… 打开应用播放设置，倍速在其中。CC 保留一键切换入口。','浏览器模拟面板。两种播放器实际可用的功能由 #13 验证。'+playerDSpec]};
+const dLandscape=(controls='',locked=false)=>'<div style="position:absolute;inset:0;background:#08090a;color:#fff;display:flex;align-items:stretch;flex-direction:column">'+
+ (controls?'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 24px"><span>视频标题 · @swiftweekly</span><span>返回列表　 ↙ 竖屏</span></div>':'')+
+ '<div style="display:flex;flex:1;min-height:0;align-items:stretch;justify-content:center"><div style="position:relative;width:75%;background:linear-gradient(135deg,#2b5876,#283b49)">'+
+ (locked?'<span aria-label="中央解锁键" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#252527;border-radius:50%;font-size:28px;padding:7px 12px">🔓</span>':'')+
+ (controls?'<div style="position:absolute;left:8%;right:8%;bottom:15px;height:3px;background:#fff5;border-left:48px solid #f55" aria-label="模拟进度条"></div>':'')+'</div>'+
+ (controls?'<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 18px">'+dButtons(['−10','+30','CC','🔒','…'])+'</div>':'')+'</div></div>';
+S.S23={g:'Player',land:true,t:'播放器 D · 横屏干净观看',enter:'播放中约 3 秒无操作，或在 S24 点视频画面',
+ html:dLandscape(),
+ chg:['只保留视频。顶部、右栏和进度 UI 一起隐藏，没有「收起控件」或展开把手。','点一下画面恢复 S24。已开启的字幕可以随视频保留。']};
+S.S24={g:'Player',land:true,t:'播放器 D · 横屏控件显示',enter:'S18 点横屏，或 S23 点视频画面',
+ html:dLandscape(true),
+ chg:['左上标题与频道。右上是返回列表和 ↙ 竖屏。右栏有带方向的短跳转、CC、CC 下方的闭锁和底部 …。','应用控件与嵌入区域分开。原型按模拟的嵌入显隐避免双播放键，实际能力按引擎验证。'+playerDLink]};
+S.S25={g:'Player',land:true,t:'播放器 D · 横屏设置',enter:'S24 点右下 …',
+ html:'<div style="position:absolute;inset:0;background:#0a0a0a;color:#fff;display:grid;grid-template-columns:1fr 280px"><div style="background:linear-gradient(135deg,#2b5876,#283b49)"></div><div style="padding:5px 12px"><strong>播放设置</strong>'+dSettings+'</div></div>',
+ chg:['… 在右栏底部，原型中与进度条同高。面板示意应用可提供的操作。','#13 在真机验证进度条旁的误触、设置显隐和播放器支持范围。'+playerDSpec]};
+S.S26={g:'Player',land:true,t:'播放器 D · 口袋防误触',enter:'S24 点右侧 CC 下方的闭锁',
+ html:dLandscape('',true),
+ chg:['当时正在播放就继续播放，画面中央只留开锁键。其他触摸或手势不会暂停、跳转、拖进度或唤出控件。','点中央开锁回到 S24。这个状态是播放器触控锁。真机是否能在嵌入播放器里支持相同体验，由 #13 验证。']};
 S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › Feed layout › Excluded channels',
  html:nav('‹ Feed layout','Excluded Channels')+empty('⊘','No excluded channels','Hide a channel from its ··· menu on any video card.'),
  chg:['空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
@@ -190,7 +194,7 @@ const J=[
  ['J3 · 登录(设备码)','目标:用 Google 账号登录。入口:Home 横幅、Settings 头部、Library 空态,全部同一个 sheet。',['S01','S04','S05','S06']],
  ['J4 · 资料库(Library)','目标:管理订阅、历史、播放列表和 RSS。',['S10','S11','S12','S13']],
  ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']],
- ['J6 · 全屏播放(横屏)','目标:把视频转为横屏观看,并在横屏里用控件和设置。进入点是 S18 的全屏图标。',['S18','S23','S24','S25']]];
+ ['J6 · 横屏观看与口袋防误触（D 版）','进入横屏后，可在显示与隐藏控件之间切换，或点 CC 下方的锁进入防误触。解锁后回到显示控件。',['S18','S24','S23','S25','S26']]];
 const ph=(k)=>{const s=S[k];if(s.land)return `<div class="phone land"><div class="lbody">${s.html}</div></div>`;return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
 window.tabbar=function(on){return '<div class="tabbar">'+[['Home','⌂'],['Search','⌕'],['Library','▤'],['Settings','⚙']].map(t=>'<div class="tab '+(t[0]===on?'on':'')+'"><i>'+t[1]+'</i>'+t[0]+'</div>').join('')+'</div>'};
 function build(){

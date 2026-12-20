@@ -130,6 +130,10 @@ Native grouped `Form` on `groupedCanvas`/`surfaceElevated`. Group as Account · 
 - Tapping `···` opens a **bottom sheet** (`surfaceElevated`, 16 pt top radius): video preview + title, rows of leading icon + label (`Play next`, `Add to queue`, `Save to Watch later`, `Share`, `Open channel`, `Hide this channel`), hairline divider, explicit `Cancel` row. These are the actions the current long-press `contextMenu` already offers; the sheet makes them discoverable.
 - Player settings use the same pattern: `Quality · Auto`, `Captions · Off`, `Playback speed · Normal`, `More`, `Cancel`.
 
+### iPhone player controls
+
+The selected [variant D specification](player-controls-spec.md) defines portrait and landscape controls, clean viewing, and the player-session touch lock. [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) owns device and engine feasibility.
+
 ### Watch page
 Order, taken from the official app (observed 2026-12-18): player (16:9, overlay controls, thin red progress line) → title (bold, up to 2 lines) → one meta line (`@channel · views · age · more`) → horizontally scrolling action row (channel avatar, inverted **Subscribe** pill, like/dislike pill, share, save) → rounded `surfaceContainer` comments preview card → recommended videos as full-bleed 16:9 cards with avatar and `···`. No equivalent of the official AI button is planned.
 

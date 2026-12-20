@@ -112,7 +112,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== JOURNEYS -->
 <section id="journeys">
   <h2>1 · 用户旅程</h2>
-  <p class="sub">五条旅程,均从冷启动开始。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
+  <p class="sub">J1–J5 是从冷启动开始的现状旅程。J6 是播放器 D 的目标旅程。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
 
   <div class="journey">
     <h3>J1 · 游客首次打开并浏览</h3>
@@ -186,6 +186,16 @@ body.dark-shots .fallback-note{display:inline}
       <div class="arrow">→</div>
       <div class="step"><a href="#S17"><img src="../../screenshots/journey/05-settings-set-pin.png" alt=""><div class="cap">S17 Set PIN<small>家长锁</small></div></a></div>
     </div>
+  </div>
+  <div class="journey" id="J6">
+    <h3>J6 · 横屏观看与口袋防误触（D 版目标）</h3>
+    <p class="goal">从竖屏画面下方点「横屏」。横屏顶部是返回列表和竖屏入口，右侧是跳转、CC、触控锁和设置。</p>
+    <ol>
+      <li><a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>。播放约 3 秒无操作后只留画面，轻点视频显示控件。</li>
+      <li><a href="../prototypes/journey-b.html#S24">S24 · 显示控件</a>。再次轻点画面可隐藏。右下 … 打开 <a href="../prototypes/journey-b.html#S25">S25 · 播放设置</a>。</li>
+      <li><a href="../prototypes/journey-b.html#S26">S26 · 防误触已锁定</a>。点右侧 CC 下方的闭锁。画面中央只留开锁键，其他区域的触摸或手势不改变播放。点中央开锁回到 S24。</li>
+    </ol>
+    <p class="goal">这是设计目标。<a href="../prototypes/player-controls-variants-prototype.html?variant=D&amp;view=both">打开 D 交互原型</a> · <a href="../player-controls-spec.md">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/13">真机验证 #13</a></p>
   </div>
 </section>
 
@@ -432,6 +442,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S18</span>Player · 模拟器黑屏</h4>
         <dl>
           <dt>进入</dt><dd>S02 / S08 点任一视频</dd>
+          <dt>D 版目标</dt><dd>标题贴近画面上方；跳转键在画面下方，底行依次为返回、CC、横屏和 …。横屏后的状态见 <a href="#J6">J6</a>。</dd>
           <dt>状态</dt><dd><span class="tag bad">未能截到播放界面</span>全屏纯黑,仅状态栏;等待 25 秒、点击画面均无变化</dd>
           <dt>说明</dt><dd>项目文档已记录模拟器不能解码 VP9/AV1 且不能 PiP,这很可能是环境限制而非应用缺陷,<b>但我没有验证原因</b>。播放器控件、迷你播放器、全屏、Shorts 都需要在真机或能播放的环境下重拍。</dd>
         </dl>
