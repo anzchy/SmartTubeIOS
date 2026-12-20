@@ -29,6 +29,7 @@ public struct HomeView: View {
     /// Device-local; cleared by Reset All Settings (`SettingsStore.reset`).
     @AppStorage(DeviceLocalPreferences.signInBannerDismissedKey) private var signInBannerDismissed = false
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether the last auth update carried a token; detects sign-out.
     @State private var hadAuthToken = false
     /// Global frame of the Shorts shelf; the section swipe ignores drags that start on it.
@@ -378,37 +379,63 @@ public struct HomeView: View {
     /// Compact prompt for guests. Dismissal is remembered on this device across launches and sign-in cycles;
     /// Reset All Settings brings it back. Settings and account-required pages keep their own sign-in entry points.
     private var signInBanner: some View {
-        HStack(spacing: AppMetrics.Spacing.medium) {
-            Image(systemName: AppSymbol.personCircle)
-                .font(.title3)
-                .foregroundStyle(AppColor.textSecondary)
-                .accessibilityHidden(true)
-            Text("Sign in for your feed and history")
-                .font(.subheadline)
-                .foregroundStyle(AppColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Sign In") { showSignIn = true }
-                .buttonStyle(.primaryPill)
-                .accessibilityIdentifier("home.signInBanner.signIn")
-            Button {
-                withAnimation { signInBannerDismissed = true }
-            } label: {
-                Image(systemName: AppSymbol.xmark)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColor.textSecondary)
-                    .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
-                    .contentShape(Rectangle())
+        Group {
+            // At accessibility sizes the pill gets its own row, so "Sign In" never breaks mid-word (#14).
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: AppMetrics.Spacing.small) {
+                    HStack(alignment: .top, spacing: AppMetrics.Spacing.medium) {
+                        signInBannerMessage
+                        signInBannerDismiss
+                    }
+                    signInBannerButton
+                        .padding(.bottom, AppMetrics.Spacing.small)
+                }
+            } else {
+                HStack(spacing: AppMetrics.Spacing.medium) {
+                    Image(systemName: AppSymbol.personCircle)
+                        .font(.title3)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .accessibilityHidden(true)
+                    signInBannerMessage
+                    signInBannerButton
+                    signInBannerDismiss
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
-            .accessibilityIdentifier("home.signInBanner.dismiss")
         }
         .padding(.leading, AppMetrics.Spacing.large)
         .padding(.vertical, AppMetrics.Spacing.xSmall)
         .background(AppColor.surfaceContainer)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.signInBanner")
+    }
+
+    private var signInBannerMessage: some View {
+        Text("Sign in for your feed and history")
+            .font(.subheadline)
+            .foregroundStyle(AppColor.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var signInBannerButton: some View {
+        Button("Sign In") { showSignIn = true }
+            .buttonStyle(.primaryPill)
+            .accessibilityIdentifier("home.signInBanner.signIn")
+    }
+
+    private var signInBannerDismiss: some View {
+        Button {
+            withAnimation { signInBannerDismissed = true }
+        } label: {
+            Image(systemName: AppSymbol.xmark)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppColor.textSecondary)
+                .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dismiss")
+        .accessibilityIdentifier("home.signInBanner.dismiss")
     }
     #endif
 
@@ -611,7 +638,11 @@ public struct HomeView: View {
 
     /// Grid columns for the current layout; the shelf goes after a full row.
     private var gridColumnCount: Int {
-        store.settings.compactThumbnails ? 1 : videoGridColumns(store.settings, landscape: isLandscapeLayout).count
+        store.settings.compactThumbnails
+            ? 1
+            : videoGridColumns(
+                store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+            ).count
     }
 
     /// Ordinary videos with the titled Shorts shelf placed by `HomeFeedLayout`. `loadMore` pages ordinary videos

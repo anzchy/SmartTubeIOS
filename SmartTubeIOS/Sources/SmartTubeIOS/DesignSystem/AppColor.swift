@@ -107,3 +107,17 @@ extension NSColor {
     }
 }
 #endif
+
+// MARK: - Secondary text (#14)
+
+extension ShapeStyle where Self == AnyShapeStyle {
+    /// Secondary text. iOS uses the `textSecondary` token, which keeps ≥ 4.5:1 on every surface (the system
+    /// `.secondary` is 3.44:1 on white); tvOS and native macOS keep the system `.secondary`.
+    static var secondaryText: AnyShapeStyle {
+        #if os(iOS)
+        AnyShapeStyle(AppColor.textSecondary)
+        #else
+        AnyShapeStyle(.secondary)
+        #endif
+    }
+}

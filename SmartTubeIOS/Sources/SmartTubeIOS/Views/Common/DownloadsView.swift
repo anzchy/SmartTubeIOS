@@ -92,13 +92,13 @@ struct DownloadsView: View {
         VStack(spacing: 16) {
             Image(systemName: "arrow.down.to.line.circle")
                 .font(.system(size: 52))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("No Downloaded Videos")
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Download a video from the player to watch it offline.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -156,21 +156,21 @@ private struct DownloadedVideoRow: View {
                     .lineLimit(2)
                 Text(entry.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 HStack(spacing: 8) {
                     if !durationDescription.isEmpty {
                         Text(durationDescription)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                     }
                     if !fileSizeDescription.isEmpty {
                         Text(fileSizeDescription)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                     }
                     Text(Self.dateFormatter.string(from: entry.downloadedAt))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
             }
             Spacer()

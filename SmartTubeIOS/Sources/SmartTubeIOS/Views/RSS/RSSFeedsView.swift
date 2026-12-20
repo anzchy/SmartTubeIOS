@@ -123,13 +123,13 @@ struct RSSFeedsView: View {
         VStack(spacing: 16) {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.system(size: 56))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("No RSS Feeds")
                 .font(.title3)
                 .fontWeight(.semibold)
             Text("Add a YouTube channel RSS feed to see videos here.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             Button {

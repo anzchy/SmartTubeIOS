@@ -289,12 +289,12 @@ public struct LibraryView: View {
                     .foregroundStyle(.primary)
                 Text("\(queueVideosCount) video\(queueVideosCount == 1 ? "" : "s")")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             Spacer()
             Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -357,10 +357,10 @@ public struct LibraryView: View {
             VStack(spacing: 16) {
                 Image(systemName: AppSymbol.personBadgePlus)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Follow channels to see their latest videos here")
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 Button("Search") {
                     NotificationCenter.default.post(name: .findChannels, object: nil)
@@ -372,10 +372,10 @@ public struct LibraryView: View {
             VStack(spacing: 16) {
                 Image(systemName: AppSymbol.stackLayers)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Nothing here yet")
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -387,10 +387,10 @@ public struct LibraryView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Sign in to see your \(selectedSection.rawValue.lowercased())")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Button("Sign In") { showSignIn = true }
                 .buttonStyle(.borderedProminent)
         }

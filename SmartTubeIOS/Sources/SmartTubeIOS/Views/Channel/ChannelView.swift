@@ -25,6 +25,7 @@ public struct ChannelView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -208,7 +209,7 @@ public struct ChannelView: View {
                 .padding()
                 #else
                 LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout),
+                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(videos) { video in
@@ -232,7 +233,7 @@ public struct ChannelView: View {
                 .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
                 // Multi-column grids lift cards onto an elevated surface (#4).
                 .environment(
-                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1
+                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize).count > 1
                 )
                 .padding()
                 #endif
@@ -284,12 +285,12 @@ public struct ChannelView: View {
                 if let subs = channel.subscriberCount {
                     Text(subs)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 if let desc = channel.description, !desc.isEmpty {
                     Text(desc)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                         .lineLimit(2)
                 }
             }

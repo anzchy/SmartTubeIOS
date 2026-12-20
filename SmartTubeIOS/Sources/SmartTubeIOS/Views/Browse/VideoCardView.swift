@@ -51,6 +51,7 @@ public struct VideoCardView: View {
     @State private var loadedThumbnailURL: URL?
     #if os(iOS)
     @Environment(\.videoCardElevated) private var elevated
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
     #if !os(tvOS)
     #if ENABLE_DOWNLOADS
@@ -483,7 +484,13 @@ public struct VideoCardView: View {
     @ViewBuilder
     private var compactLayout: some View {
         #if os(iOS)
-        iosCompactLayout
+        // The compact row fits its metadata into a fixed 44 pt strip; at accessibility sizes the full-width
+        // card gives the title and the stacked metadata room (#14).
+        if dynamicTypeSize.isAccessibilitySize {
+            iosGridLayout
+        } else {
+            iosCompactLayout
+        }
         #else
         legacyCompactLayout
         #endif
@@ -752,19 +759,36 @@ public struct VideoCardView: View {
         [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    @ViewBuilder
     private var metadataRow: some View {
-        HStack(spacing: 0) {
-            channelControl
-            if !metadataDetail.isEmpty {
-                Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
-                    .lineLimit(1)
-                    .frame(minHeight: AppMetrics.minTouchTarget)
-                    .accessibilityIdentifier("video.card.metadata")
-                    // Outermost, so the row sees it: views, age and a premiere's start time win the width;
-                    // a long channel name truncates first.
-                    .layoutPriority(1)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // At accessibility sizes one line can't hold both: the channel gets its own line and
+                // views · age wrap below it, instead of truncating to `P… · 325.9K vie…` (#14).
+                VStack(alignment: .leading, spacing: 0) {
+                    channelControl
+                    if !metadataDetail.isEmpty {
+                        Text(metadataDetail)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("video.card.metadata")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 0) {
+                    channelControl
+                    if !metadataDetail.isEmpty {
+                        Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
+                            .lineLimit(1)
+                            .frame(minHeight: AppMetrics.minTouchTarget)
+                            .accessibilityIdentifier("video.card.metadata")
+                            // Outermost, so the row sees it: views, age and a premiere's start time win the
+                            // width; a long channel name truncates first.
+                            .layoutPriority(1)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
-            Spacer(minLength: 0)
         }
         .font(.caption)
         .foregroundStyle(AppColor.textSecondary)

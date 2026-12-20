@@ -202,6 +202,7 @@ struct VideoGridSection: View {
     @Environment(SettingsStore.self) private var store
     #if !os(tvOS)
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Rotated on every UIDevice orientation change so `.id(orientationToken)` forces
     /// SwiftUI to fully recreate the LazyVGrid, preventing hit-test/layout mismatches
     /// after rotation on iPad (GitHub issue #82 — wrong video tapped in landscape).
@@ -274,7 +275,7 @@ struct VideoGridSection: View {
             #endif
             #else
             LazyVGrid(
-                columns: videoGridColumns(store.settings, landscape: isLandscapeLayout), spacing: videoGridRowSpacing
+                columns: videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize), spacing: videoGridRowSpacing
             ) {
                 ForEach(videos) { video in
                     VideoCardView(video: video, compact: false, onSelect: { onSelect(video) })
@@ -291,7 +292,7 @@ struct VideoGridSection: View {
             // wrong-video-tapped-after-rotation bug (#82).
             .id("\(orientationToken)-\(isLandscapeLayout)")
             // Multi-column grids lift cards onto an elevated surface (#4).
-            .environment(\.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout).count > 1)
+            .environment(\.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize).count > 1)
             .padding(.horizontal)
             .padding(.vertical, 8)
             #if canImport(UIKit)

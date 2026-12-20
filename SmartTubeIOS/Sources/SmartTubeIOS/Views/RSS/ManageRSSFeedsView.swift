@@ -54,7 +54,7 @@ struct ManageRSSFeedsView: View {
                     .fontWeight(.medium)
                 Text(feed.feedURL.absoluteString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }

@@ -57,7 +57,7 @@ struct ChannelSwitcherView: View {
                         image.resizable().scaledToFill()
                     } else {
                         Circle().fill(Color.secondary.opacity(0.3))
-                            .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
+                            .overlay(Image(systemName: "person.fill").foregroundStyle(.secondaryText))
                     }
                 }
                 .frame(width: 40, height: 40)
@@ -68,7 +68,7 @@ struct ChannelSwitcherView: View {
                     if channel.isPrimary {
                         Text("Primary account")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 Spacer()

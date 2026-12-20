@@ -55,7 +55,7 @@ struct PlaylistPickerSheet: View {
                                 Spacer()
                                 if let count = playlist.videoCount {
                                     Text("\(count)")
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(.secondaryText)
                                 }
                             }
                         }

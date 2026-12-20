@@ -162,7 +162,7 @@ public struct SettingsView: View {
                             image.resizable().scaledToFill()
                         case .failure, .empty:
                             Circle().fill(Color.secondary.opacity(0.3))
-                                .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
+                                .overlay(Image(systemName: "person.fill").foregroundStyle(.secondaryText))
                         @unknown default:
                             Circle().fill(Color.secondary.opacity(0.3))
                         }
@@ -174,7 +174,11 @@ public struct SettingsView: View {
                 NavigationLink {
                     guarded(ChannelSwitcherView())
                 } label: {
-                    LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
+                    LabeledContent {
+    Text(auth.activeChannel?.name ?? "").foregroundStyle(.secondaryText)
+} label: {
+    Text("Channel")
+}
                 }
                 .accessibilityIdentifier("settings.channelLink")
                 Button("Sign Out", role: .destructive) { auth.signOut() }
@@ -232,7 +236,11 @@ public struct SettingsView: View {
             NavigationLink {
                 guarded(SponsorBlockSettingsView())
             } label: {
-                LabeledContent("Segments", value: SponsorBlockSummary.text(for: store.settings))
+                LabeledContent {
+    Text(SponsorBlockSummary.text(for: store.settings)).foregroundStyle(.secondaryText)
+} label: {
+    Text("Segments")
+}
             }
             .accessibilityIdentifier("settings.sponsorBlockSegmentsLink")
         }
@@ -427,7 +435,7 @@ public struct SettingsView: View {
         // iOS says this in the Privacy footer (#11).
         Text("Restart the app for this to take effect.")
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondaryText)
         #endif
     }
 
@@ -463,7 +471,7 @@ public struct SettingsView: View {
                             // Disabled rows show why (#3).
                             Text(reason)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                         #endif
                     }
@@ -497,7 +505,11 @@ public struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Version", value: appVersion)
+            LabeledContent {
+    Text(appVersion).foregroundStyle(.secondaryText)
+} label: {
+    Text("Version")
+}
             #if !os(iOS)
             analyticsRows
             #endif
@@ -573,7 +585,7 @@ private struct GitHubQRView: View {
 
                     Text("Scan the QR code with your phone to view the project on GitHub.")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                         .multilineTextAlignment(.center)
                 }
 
@@ -585,7 +597,7 @@ private struct GitHubQRView: View {
 
                 Text(githubURL)
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             .padding(60)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

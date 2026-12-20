@@ -71,7 +71,7 @@ struct PINKeypadView: View {
             if let step {
                 Text(step)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("pinKeypad.step")
                     #if os(iOS)
                 .accessibilityFocused($focusedHeader, equals: .step)
@@ -88,7 +88,7 @@ struct PINKeypadView: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             if let errorMessage {
                 Text(errorMessage)
