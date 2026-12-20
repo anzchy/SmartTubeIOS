@@ -178,6 +178,14 @@ struct PlayerScrubBar: View {
             if !active { vm.cancelScrub() }
         }
         #endif
+        // One element for VoiceOver: the drag surface and its markers have no useful children.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Seek", bundle: .module))
+        .accessibilityValue(
+            Text(
+                "\(formatDuration(vm.isScrubbing ? vm.scrubTime : vm.currentTime)) of \(formatDuration(vm.duration))",
+                bundle: .module)
+        )
         .accessibilityIdentifier("player.progressBar")
     }
 }

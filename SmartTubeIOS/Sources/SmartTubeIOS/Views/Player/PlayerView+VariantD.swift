@@ -132,6 +132,7 @@ extension PlayerView {
                 Color.clear
                     .allowsHitTesting(false)
                     .accessibilityElement()
+                    .accessibilityLabel(Text("Video", bundle: .module))
                     .accessibilityIdentifier("player.videoSurface")
             }
             videoLayers(geo: geo)
