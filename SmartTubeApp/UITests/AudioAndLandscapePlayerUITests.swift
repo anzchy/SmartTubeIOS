@@ -490,9 +490,12 @@ final class LandscapeAutoHideUITests: XCTestCase {
         }
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: returnToList)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 25), .completed, "Controls must auto-hide while playing")
-        let surface = app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
-        XCTAssertTrue(surface.waitForExistence(timeout: 5))
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Clean landscape: the full-screen reveal button is the one element over the video (the inert video
+        // surface is hidden from accessibility there), so tap the window centre.
+        XCTAssertTrue(
+            app.descendants(matching: .any)["player.revealControlsButton"].firstMatch.waitForExistence(timeout: 5),
+            "Clean landscape must expose the Show controls button")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(returnToList.waitForExistence(timeout: 5), "A tap must bring the controls back")
     }
 }

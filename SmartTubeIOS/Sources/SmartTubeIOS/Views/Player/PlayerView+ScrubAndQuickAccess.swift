@@ -67,6 +67,9 @@ struct PlayerSponsorMarkers: View {
 // variant D layout (#13). Extracted verbatim from PlayerControlsOverlay.
 struct PlayerScrubBar: View {
     let vm: PlaybackViewModel
+    /// iPhone variant D passes the user's seek steps to expose the bar as one adjustable VoiceOver element.
+    /// `nil` (the iPad legacy overlay) leaves the bar's accessibility exactly as it was.
+    var voiceOverSeek: PlayerScrubVoiceOver.Step?
     @GestureState private var dragActive = false
 
     var body: some View {
@@ -178,7 +181,59 @@ struct PlayerScrubBar: View {
             if !active { vm.cancelScrub() }
         }
         #endif
+        .modifier(PlayerScrubVoiceOver(vm: vm, seek: voiceOverSeek))
         .accessibilityIdentifier("player.progressBar")
+    }
+}
+
+/// VoiceOver for the scrub bar: one "Seek" element whose value is the position and whose increment and
+/// decrement actions jump by the configured seek step, clamped to the video. Inert when `seek` is nil.
+struct PlayerScrubVoiceOver: ViewModifier {
+    struct Step {
+        let forward: TimeInterval
+        let back: TimeInterval
+    }
+
+    let vm: PlaybackViewModel
+    let seek: Step?
+
+    /// True when the video has a finite, positive length: the only case with a seekable range to adjust within.
+    static func hasSeekableRange(duration: TimeInterval) -> Bool {
+        duration.isFinite && duration > 0
+    }
+
+    /// The position after a step, kept inside 0...duration. Without a seekable range the position is unchanged.
+    static func target(from time: TimeInterval, delta: TimeInterval, duration: TimeInterval) -> TimeInterval {
+        guard hasSeekableRange(duration: duration), time.isFinite else { return time }
+        return min(max(time + delta, 0), duration)
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let seek, Self.hasSeekableRange(duration: vm.duration) {
+            content
+                // One element for VoiceOver: the drag surface and its markers have no useful children.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Seek", bundle: .module))
+                .accessibilityValue(
+                    Text(
+                        "\(formatDuration(vm.isScrubbing ? vm.scrubTime : vm.currentTime)) of \(formatDuration(vm.duration))",
+                        bundle: .module)
+                )
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment:
+                        vm.seek(to: Self.target(from: vm.currentTime, delta: seek.forward, duration: vm.duration))
+                    case .decrement:
+                        vm.seek(to: Self.target(from: vm.currentTime, delta: -seek.back, duration: vm.duration))
+                    @unknown default:
+                        break
+                    }
+                }
+        } else {
+            // Unknown duration (or inert): no value and no adjustable action until a seekable range exists.
+            content
+        }
     }
 }
 

@@ -129,9 +129,14 @@ extension PlayerView {
         ZStack {
             // Frame the UI tests aim gestures at; it takes no touches and draws nothing. Absent while locked.
             if chrome.acceptsPlayerActions {
+                // Landscape with clean chrome: the full-screen "Show controls" button covers the video, so
+                // VoiceOver skips this inert frame there. UI tests still find it in every other state.
+                let revealShown = !portrait && chrome.mode == .clean
                 Color.clear
                     .allowsHitTesting(false)
                     .accessibilityElement()
+                    .accessibilityLabel(Text("Video", bundle: .module))
+                    .accessibilityHidden(revealShown)
                     .accessibilityIdentifier("player.videoSurface")
             }
             videoLayers(geo: geo)
@@ -313,7 +318,7 @@ struct PlayerDControls: View {
     private var portraitRows: some View {
         VStack(spacing: AppMetrics.Spacing.small) {
             chapterTitle
-            PlayerScrubBar(vm: vm)
+            PlayerScrubBar(vm: vm, voiceOverSeek: voiceOverSeekStep)
             timeRow
             portraitTransportRow
             portraitActionRow
@@ -441,7 +446,7 @@ struct PlayerDControls: View {
                         )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         ZStack(alignment: .top) {
-                            PlayerScrubBar(vm: vm)
+                            PlayerScrubBar(vm: vm, voiceOverSeek: voiceOverSeekStep)
                             timeRow.allowsHitTesting(false)
                         }
                     }
@@ -612,6 +617,11 @@ struct PlayerDControls: View {
         .focused($focusedControl, equals: "player.playPauseButton")
         .accessibilityLabel(label)
         .accessibilityIdentifier("player.playPauseButton")
+    }
+
+    /// The user's seek steps, for the scrub bar's VoiceOver increment and decrement.
+    private var voiceOverSeekStep: PlayerScrubVoiceOver.Step {
+        .init(forward: TimeInterval(seekSeconds(forward: true)), back: TimeInterval(seekSeconds(forward: false)))
     }
 
     private func seekSeconds(forward: Bool) -> Int {
