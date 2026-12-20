@@ -93,6 +93,10 @@ extension EnvironmentValues {
 
     /// `true` inside multi-column video grids: cards sit on `surfaceElevated` with a border (#4).
     @Entry var videoCardElevated = false
+
+    /// Whether this view's tab is the selected one (iOS tab bar). Settings re-locks its PIN when its tab is left,
+    /// not when it pushes a sub-page (#11).
+    @Entry var isSelectedTab = true
 }
 
 // MARK: - Accent color
@@ -228,6 +232,10 @@ enum AppSymbol {
     static let personCircleWarning = "person.crop.circle.badge.exclamationmark"
     static let personBadgePlus = "person.badge.plus"
     static let pinDelete = "delete.left"
+    // Visible Sections editor (#11)
+    static let sectionLocked = "lock.fill"
+    static let sectionHide = "minus.circle.fill"
+    static let sectionShow = "plus.circle.fill"
     static let excludedChannel = "person.crop.circle.badge.minus"
 
     // MARK: - Content

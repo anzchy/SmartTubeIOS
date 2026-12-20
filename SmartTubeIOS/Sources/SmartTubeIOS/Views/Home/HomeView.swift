@@ -74,13 +74,17 @@ public struct HomeView: View {
     private var visibleSections: [BrowseSection] {
         #if os(iOS)
         let neverEmpty = true
+        // The Visible Sections editor shares this preference (#11).
+        let recommendedWhenSignedIn = store.settings.recommendedWhenSignedIn
         #else
         let neverEmpty = false  // tvOS and native macOS keep master's behaviour
+        let recommendedWhenSignedIn = true
         #endif
         return HomeSectionPolicy.visibleSections(
             enabled: store.settings.enabledSections,
             isSignedIn: !isGuest,
             hideShorts: store.settings.hideShorts,
+            recommendedWhenSignedIn: recommendedWhenSignedIn,
             neverEmpty: neverEmpty
         )
     }

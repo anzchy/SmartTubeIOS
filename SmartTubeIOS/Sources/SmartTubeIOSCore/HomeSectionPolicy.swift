@@ -31,7 +31,7 @@ public enum HomeSectionPolicy {
         } else if !sections.contains(where: { $0.type == .recommended }) {
             if let home = sections.firstIndex(where: { $0.type == .home }) {
                 sections.insert(BrowseSection(type: .recommended), at: home + 1)
-            } else if !isSignedIn {
+            } else if !isSignedIn || recommendedFirstWithoutHome {
                 sections.insert(BrowseSection(type: .recommended), at: 0)
             }
         }
@@ -40,6 +40,16 @@ public enum HomeSectionPolicy {
         }
         // Never an empty strip (e.g. Shorts as the only saved section with Hide Shorts on).
         return sections.isEmpty && neverEmpty ? [BrowseSection(type: .home)] : sections
+    }
+
+    /// iOS (#11): without a Home chip, a signed-in user who keeps Recommended on still gets it, first, e.g. after
+    /// hiding Home as a guest. tvOS and native macOS keep the earlier rule (Recommended only after Home).
+    private static var recommendedFirstWithoutHome: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
     }
 
     /// The section Home opens on: `Recommended` for guests (videos without extra taps), otherwise the first chip.

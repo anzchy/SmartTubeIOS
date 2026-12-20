@@ -1075,6 +1075,12 @@ final class EmptyStatesUITests: XCTestCase {
     func testExcludedChannelsEmptyHasNoEditButton() {
         launch()
         UITestHelpers.tapTab(named: "Settings", in: app)
+        // #11: Excluded Channels is on the SponsorBlock page.
+        let segments = app.buttons["settings.sponsorBlockSegmentsLink"]
+        UITestHelpers.scrollUntilVisible(segments, in: app.collectionViews.firstMatch)
+        XCTAssertTrue(segments.waitForExistence(timeout: 5))
+        segments.tap()
+        XCTAssertTrue(app.navigationBars["SponsorBlock"].waitForExistence(timeout: 5))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Excluded Channels'")).firstMatch
         let form = app.collectionViews.firstMatch
         UITestHelpers.scrollUntilVisible(row, in: form)

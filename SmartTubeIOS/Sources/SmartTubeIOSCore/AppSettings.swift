@@ -88,6 +88,9 @@ public struct AppSettings: Codable {
     /// Ordered list of section types visible in the sidebar/tab bar.
     /// When empty, all default sections are shown.
     public var enabledSections: [BrowseSection.SectionType]
+    /// Whether signed-in users see the `Recommended` chip (#11). Guests always see it; signing in or out never
+    /// rewrites this. Edited through `SectionVisibility`.
+    public var recommendedWhenSignedIn: Bool
 
     // MARK: General
 
@@ -300,6 +303,7 @@ public struct AppSettings: Codable {
         gridColumnsPortrait = nil
         gridColumnsLandscape = 3
         enabledSections = BrowseSection.defaultSections.map(\.type)
+        recommendedWhenSignedIn = true
         historyState = .enabled
         sponsorBlockEnabled = true
         // Default actions mirror Android's SponsorBlockData defaults:
@@ -400,6 +404,7 @@ extension AppSettings {
         case gridColumnsPortrait
         case gridColumnsLandscape
         case enabledSections
+        case recommendedWhenSignedIn
         case historyState
         case sponsorBlockEnabled
         case sponsorBlockActions
@@ -458,10 +463,14 @@ extension AppSettings {
         gridColumnsPortrait = c.safeDecode(Int?.self, forKey: .gridColumnsPortrait, default: nil)
             .map { min(max($0, columns.lowerBound), columns.upperBound) }
         gridColumnsLandscape = min(
-            max(c.safeDecode(Int.self, forKey: .gridColumnsLandscape, default: d.gridColumnsLandscape), columns.lowerBound),
+            max(
+                c.safeDecode(Int.self, forKey: .gridColumnsLandscape, default: d.gridColumnsLandscape),
+                columns.lowerBound),
             columns.upperBound)
         enabledSections = c.safeDecode(
             [BrowseSection.SectionType].self, forKey: .enabledSections, default: d.enabledSections)
+        recommendedWhenSignedIn = c.safeDecode(
+            Bool.self, forKey: .recommendedWhenSignedIn, default: d.recommendedWhenSignedIn)
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: d.historyState)
         sponsorBlockEnabled = c.safeDecode(Bool.self, forKey: .sponsorBlockEnabled, default: d.sponsorBlockEnabled)
         sponsorBlockActions = c.safeDecode(
