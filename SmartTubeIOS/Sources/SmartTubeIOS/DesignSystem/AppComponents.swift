@@ -101,7 +101,6 @@ struct AppEmptyStateView: View {
             ScrollView {
                 content
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppMetrics.Spacing.large)
             }
         }
         .contentShape(Rectangle())
@@ -145,6 +144,8 @@ struct AppEmptyStateView: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, AppMetrics.emptyStateInset)
+        // Keeps clear of the views above and below even when it only just fits.
+        .padding(.vertical, AppMetrics.Spacing.large)
     }
 }
 

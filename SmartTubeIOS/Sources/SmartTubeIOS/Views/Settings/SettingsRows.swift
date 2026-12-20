@@ -154,7 +154,7 @@ struct ThumbnailLayoutRows: View {
             // Disabled rows show why (#3).
             Text("Column counts don't apply to Compact thumbnails.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         #endif
     }

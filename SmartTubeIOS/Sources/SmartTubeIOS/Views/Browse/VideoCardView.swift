@@ -530,7 +530,7 @@ public struct VideoCardView: View {
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .lineLimit(1)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
@@ -587,7 +587,7 @@ public struct VideoCardView: View {
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
                         NotificationCenter.default.post(
@@ -759,40 +759,33 @@ public struct VideoCardView: View {
         [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    @ViewBuilder
     private var metadataRow: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                // At accessibility sizes one line can't hold both: the channel gets its own line and
-                // views · age wrap below it, instead of truncating to `P… · 325.9K vie…` (#14).
-                VStack(alignment: .leading, spacing: 0) {
-                    channelControl
-                    if !metadataDetail.isEmpty {
-                        Text(metadataDetail)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("video.card.metadata")
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(spacing: 0) {
-                    channelControl
-                    if !metadataDetail.isEmpty {
-                        Text(video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
-                            .lineLimit(1)
-                            .frame(minHeight: AppMetrics.minTouchTarget)
-                            .accessibilityIdentifier("video.card.metadata")
-                            // Outermost, so the row sees it: views, age and a premiere's start time win the
-                            // width; a long channel name truncates first.
-                            .layoutPriority(1)
-                    }
-                    Spacer(minLength: 0)
-                }
+        // At accessibility sizes one line can't hold both: the channel gets its own line and views · age wrap
+        // below it, instead of truncating to `P… · 325.9K vie…` (#14).
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
+            channelControl
+            if !metadataDetail.isEmpty {
+                Text(stacked || video.channelTitle.isEmpty ? metadataDetail : " · " + metadataDetail)
+                    .lineLimit(stacked ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: stacked)
+                    .frame(minHeight: stacked ? nil : AppMetrics.minTouchTarget)
+                    .accessibilityIdentifier("video.card.metadata")
+                    // Outermost, so the row sees it: views, age and a premiere's start time win the width;
+                    // a long channel name truncates first.
+                    .layoutPriority(1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .font(.caption)
         .foregroundStyle(AppColor.textSecondary)
     }
+
+    /// One line at standard sizes; two at accessibility sizes, where the channel has its own line (#14).
+    private var channelLineLimit: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
 
     /// The channel name opens the channel; it is its own ≥ 44 pt control, separate from the play button.
     @ViewBuilder
@@ -806,7 +799,7 @@ public struct VideoCardView: View {
                 )
             } label: {
                 Text(video.channelTitle)
-                    .lineLimit(1)
+                    .lineLimit(channelLineLimit)
                     .frame(
                         minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget, alignment: .leading
                     )
@@ -818,7 +811,7 @@ public struct VideoCardView: View {
             .accessibilityIdentifier("video.card.channelName")
         } else if !video.channelTitle.isEmpty {
             Text(video.channelTitle)
-                .lineLimit(1)
+                .lineLimit(channelLineLimit)
                 .frame(minHeight: AppMetrics.minTouchTarget)
                 .accessibilityIdentifier("video.card.channelName")
         }

@@ -128,7 +128,11 @@ public struct LibraryView: View {
                         .accessibilityIdentifier("library.picker.\(sec.rawValue.lowercased())")
                 }
             }
+            #if os(iOS)
+            .modifier(LibrarySectionPickerStyle())
+            #else
             .pickerStyle(.segmented)
+            #endif
             .accessibilityIdentifier("library.sectionPicker")
             .padding()
             #endif
@@ -407,3 +411,23 @@ extension LibraryView {
         #endif
     }
 }
+
+#if os(iOS)
+/// Segmented at standard sizes, as a large control for a taller hit area; a full-width menu at accessibility sizes,
+/// where four segments can't show readable labels (#14).
+private struct LibrarySectionPickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            content
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, minHeight: AppMetrics.minTouchTarget, alignment: .leading)
+        } else {
+            content
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+        }
+    }
+}
+#endif

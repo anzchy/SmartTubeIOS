@@ -186,7 +186,9 @@ public struct PlaylistView: View {
                 .padding(.vertical, 8)
                 #else
                 LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
+                    columns: videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(displayVideos) { video in
@@ -218,10 +220,15 @@ public struct PlaylistView: View {
                         .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                     }
                 }
-                .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Reset on column-count change: rotation or accessibility text sizes — see VideoGridSection (#82, #14).
+                .id("\(isLandscapeLayout)-\(dynamicTypeSize.isAccessibilitySize)")
                 // Multi-column grids lift cards onto an elevated surface (#4).
                 .environment(
-                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize).count > 1
+                    \.videoCardElevated,
+                    videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    ).count > 1
                 )
                 .padding(.horizontal)
                 .padding(.vertical, 8)

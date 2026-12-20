@@ -45,16 +45,6 @@ func videoGridColumns(_ settings: AppSettings, landscape: Bool, isAccessibilityS
     return Array(repeating: GridItem(.flexible(), spacing: videoGridRowSpacing), count: count)
 }
 
-/// The grid's column count: one column at accessibility text sizes on iOS (#14), so titles and metadata get the
-/// full width; otherwise the configured count. Native macOS keeps the configured count.
-func videoGridColumnCount(configured: Int, isAccessibilitySize: Bool) -> Int {
-    #if os(iOS)
-    isAccessibilitySize ? 1 : configured
-    #else
-    configured
-    #endif
-}
-
 /// `true` on iPhone; picks the unset portrait column default (#4).
 @MainActor
 var isPhoneIdiom: Bool {
@@ -65,6 +55,16 @@ var isPhoneIdiom: Bool {
     #endif
 }
 #endif
+
+/// The grid's column count: one column at accessibility text sizes on iOS (#14), so titles and metadata get the
+/// full width; otherwise the configured count. tvOS and native macOS keep the configured count.
+func videoGridColumnCount(configured: Int, isAccessibilitySize: Bool) -> Int {
+    #if os(iOS)
+    isAccessibilitySize ? 1 : configured
+    #else
+    configured
+    #endif
+}
 
 // MARK: - Card selection (#4)
 

@@ -773,7 +773,7 @@ struct SearchFilterSheet: View {
                 }
             }
         } header: {
-            title
+            title.foregroundStyle(AppColor.textSecondary)
         }
     }
     #else

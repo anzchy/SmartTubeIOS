@@ -332,6 +332,8 @@ public struct HomeView: View {
             Text(section.title)
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 14)
+                // Fits inside the 32 pt capsule at standard sizes; keeps an inset once large text outgrows it (#14).
+                .padding(.vertical, AppMetrics.Spacing.xSmall)
                 .frame(minHeight: AppMetrics.chipHeight)
                 .background(isSelected ? AppColor.chipSelected : AppColor.chipUnselected, in: Capsule())
                 .foregroundStyle(isSelected ? AppColor.chipSelectedText : AppColor.chipUnselectedText)
@@ -388,6 +390,7 @@ public struct HomeView: View {
                         signInBannerDismiss
                     }
                     signInBannerButton
+                        .padding(.trailing, AppMetrics.Spacing.large)
                         .padding(.bottom, AppMetrics.Spacing.small)
                 }
             } else {
@@ -552,10 +555,10 @@ public struct HomeView: View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.personCircleQuestion)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text("Sign in to see your feed")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Button("Sign In") { showSignIn = true }
                 .buttonStyle(.borderedProminent)
         }
@@ -1030,12 +1033,12 @@ public struct HomeView: View {
                     .foregroundStyle(.primary)
                 Text("\(queueVideosCount) video\(queueVideosCount == 1 ? "" : "s")")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             Spacer()
             Image(systemName: AppSymbol.disclosure)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -1063,12 +1066,12 @@ public struct HomeView: View {
             if sectionVM.isAuthRequired && !auth.isSignedIn {
                 Image(systemName: AppSymbol.personCircleWarning)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Sign in to see this section")
                     .font(.title3)
                 Text("Your Google account is required.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 Button("Sign In") { showSignIn = true }
                     .buttonStyle(.borderedProminent)
@@ -1076,13 +1079,13 @@ public struct HomeView: View {
             {
                 Image(systemName: "person.badge.plus")
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Follow channels to see their latest videos here")
                     .font(.title3)
                     .multilineTextAlignment(.center)
                 Text("Search for a channel and tap Follow.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Button("Search") {
                     NotificationCenter.default.post(name: .findChannels, object: nil)
                 }
@@ -1090,10 +1093,10 @@ public struct HomeView: View {
             } else {
                 Image(systemName: AppSymbol.tvPlay)
                     .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Text("Nothing here yet")
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Button("Refresh") { sectionVM.loadContent(refresh: true) }
                     .buttonStyle(.borderedProminent)
             }

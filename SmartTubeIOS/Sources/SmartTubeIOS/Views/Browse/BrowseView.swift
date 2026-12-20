@@ -127,13 +127,13 @@ public struct BrowseView: View {
         HStack(spacing: 12) {
             Image(systemName: AppSymbol.personCircle)
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sign in for your personal feed")
                     .font(.subheadline.weight(.semibold))
                 Text("Showing popular videos")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             Spacer()
             Button("Sign In") { showSignIn = true }
@@ -151,20 +151,20 @@ public struct BrowseView: View {
         VStack(spacing: 16) {
             Image(systemName: vm.isAuthRequired ? AppSymbol.personCircleWarning : AppSymbol.tvPlay)
                 .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             if vm.isAuthRequired && !auth.isSignedIn {
                 Text("Sign in to see your feed")
                     .font(.title3)
                 Text("Your home feed, subscriptions and history\nrequire a Google account.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                 Button("Sign In") { showSignIn = true }
                     .buttonStyle(.borderedProminent)
             } else {
                 Text("Nothing here yet")
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                 Button("Refresh") { vm.loadContent(refresh: true) }
                     .buttonStyle(.borderedProminent)
             }
@@ -275,7 +275,9 @@ struct VideoGridSection: View {
             #endif
             #else
             LazyVGrid(
-                columns: videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize), spacing: videoGridRowSpacing
+                columns: videoGridColumns(
+                    store.settings, landscape: isLandscapeLayout,
+                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize), spacing: videoGridRowSpacing
             ) {
                 ForEach(videos) { video in
                     VideoCardView(video: video, compact: false, onSelect: { onSelect(video) })
@@ -290,9 +292,15 @@ struct VideoGridSection: View {
             // orientation notification, and also on iPad split-screen resizes), so reset the
             // grid's identity on that too — a column change without an identity reset is the
             // wrong-video-tapped-after-rotation bug (#82).
-            .id("\(orientationToken)-\(isLandscapeLayout)")
+            .id("\(orientationToken)-\(isLandscapeLayout)-\(dynamicTypeSize.isAccessibilitySize)")
             // Multi-column grids lift cards onto an elevated surface (#4).
-            .environment(\.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize).count > 1)
+            .environment(
+                \.videoCardElevated,
+                videoGridColumns(
+                    store.settings, landscape: isLandscapeLayout,
+                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                ).count > 1
+            )
             .padding(.horizontal)
             .padding(.vertical, 8)
             #if canImport(UIKit)
@@ -311,8 +319,32 @@ struct VideoGridSection: View {
 struct VideoRowSection: View {
     let videos: [Video]
     let onSelect: (Video) -> Void
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
 
     var body: some View {
+        #if os(iOS)
+        // At accessibility sizes a 220 pt card can't hold its title and metadata: the shelf becomes a full-width
+        // column, like the one-column grids (#14).
+        if dynamicTypeSize.isAccessibilitySize {
+            LazyVStack(spacing: videoGridRowSpacing) {
+                ForEach(videos) { video in
+                    VideoCardView(video: video, compact: false, onSelect: { onSelect(video) })
+                        .accessibilityIdentifier("video.card.\(video.id)")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 4)
+        } else {
+            shelf
+        }
+        #else
+        shelf
+        #endif
+    }
+
+    private var shelf: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: videoGridRowSpacing) {
                 ForEach(videos) { video in

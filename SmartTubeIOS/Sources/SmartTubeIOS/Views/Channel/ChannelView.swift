@@ -209,7 +209,9 @@ public struct ChannelView: View {
                 .padding()
                 #else
                 LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
+                    columns: videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
                     spacing: videoGridRowSpacing
                 ) {
                     ForEach(videos) { video in
@@ -230,10 +232,15 @@ public struct ChannelView: View {
                         }
                     }
                 }
-                .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
+                // Reset on column-count change: rotation or accessibility text sizes — see VideoGridSection (#82, #14).
+                .id("\(isLandscapeLayout)-\(dynamicTypeSize.isAccessibilitySize)")
                 // Multi-column grids lift cards onto an elevated surface (#4).
                 .environment(
-                    \.videoCardElevated, videoGridColumns(store.settings, landscape: isLandscapeLayout, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize).count > 1
+                    \.videoCardElevated,
+                    videoGridColumns(
+                        store.settings, landscape: isLandscapeLayout,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    ).count > 1
                 )
                 .padding()
                 #endif
@@ -242,7 +249,8 @@ public struct ChannelView: View {
     }
 
     private func shortsGrid(_ videos: [Video]) -> some View {
-        let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+        let count = videoGridColumnCount(configured: 2, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: count)
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(videos) { video in
                 VideoCardView(video: video, onSelect: iosCardSelect { selectShort(video, from: videos) })

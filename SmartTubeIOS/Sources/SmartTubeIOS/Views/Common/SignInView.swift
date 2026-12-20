@@ -262,7 +262,14 @@ public struct SignInView: View {
                     Text("Or scan from another device")
                         .font(.caption)
                         .foregroundStyle(.secondaryText)
-                        .fixedSize()
+                        #if os(iOS)
+                    // Wraps at accessibility sizes instead of running past both screen edges (#14).
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                        #else
+                    .fixedSize()
+                        #endif
                     Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
                 }
 
@@ -302,6 +309,9 @@ public struct SignInView: View {
                     #endif
                 } label: {
                     Label("Copy Code", systemImage: AppSymbol.copyDoc)
+                        #if os(iOS)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                        #endif
                 }
                 .buttonStyle(.bordered)
 
@@ -325,6 +335,10 @@ public struct SignInView: View {
                     Text("Use a different account")
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
+                        #if os(iOS)
+                    .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+                    .contentShape(Rectangle())
+                        #endif
                 }
 
                 Spacer(minLength: 20)

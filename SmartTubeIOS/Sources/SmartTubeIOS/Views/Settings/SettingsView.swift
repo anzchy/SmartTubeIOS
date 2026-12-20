@@ -175,10 +175,10 @@ public struct SettingsView: View {
                     guarded(ChannelSwitcherView())
                 } label: {
                     LabeledContent {
-    Text(auth.activeChannel?.name ?? "").foregroundStyle(.secondaryText)
-} label: {
-    Text("Channel")
-}
+                        Text(auth.activeChannel?.name ?? "").foregroundStyle(.secondaryText)
+                    } label: {
+                        Text("Channel")
+                    }
                 }
                 .accessibilityIdentifier("settings.channelLink")
                 Button("Sign Out", role: .destructive) { auth.signOut() }
@@ -207,6 +207,7 @@ public struct SettingsView: View {
                             .overlay(Circle().strokeBorder(AppColor.textSecondary, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(store.settings.accentColor.displayName)
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -237,10 +238,10 @@ public struct SettingsView: View {
                 guarded(SponsorBlockSettingsView())
             } label: {
                 LabeledContent {
-    Text(SponsorBlockSummary.text(for: store.settings)).foregroundStyle(.secondaryText)
-} label: {
-    Text("Segments")
-}
+                    Text(SponsorBlockSummary.text(for: store.settings)).foregroundStyle(.secondaryText)
+                } label: {
+                    Text("Segments")
+                }
             }
             .accessibilityIdentifier("settings.sponsorBlockSegmentsLink")
         }
@@ -506,10 +507,10 @@ public struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent {
-    Text(appVersion).foregroundStyle(.secondaryText)
-} label: {
-    Text("Version")
-}
+                Text(appVersion).foregroundStyle(.secondaryText)
+            } label: {
+                Text("Version")
+            }
             #if !os(iOS)
             analyticsRows
             #endif
