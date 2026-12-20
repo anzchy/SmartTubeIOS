@@ -718,3 +718,11 @@ private struct SignInButtonView: View {
         .sheet(isPresented: $showSignIn) { SignInView() }
     }
 }
+
+#if os(tvOS)
+// The tvOS seek bar (PlayerView+tvOS.swift) overlays the shared marker views at their default inset.
+extension PlayerControlsOverlay {
+    var chapterMarkers: some View { PlayerChapterMarkers(vm: vm) }
+    var sponsorBlockMarkers: some View { PlayerSponsorMarkers(vm: vm) }
+}
+#endif

@@ -6,8 +6,8 @@ import SwiftUI
 //
 // The "…" control on the iPhone embed player opens this sheet instead of a SwiftUI `Menu`.
 // A menu's popover can extend over the embedded player, which YouTube's embedded-player
-// requirements forbid; a sheet is a modal presentation, so on iPhone landscape it covers the
-// screen rather than sitting on a visible player. Its presentation state also tells the player
+// requirements forbid. Portrait presents a single-detent sheet whose top stays below the embed
+// (no dimming layer over the video); landscape presents it as an opaque full-screen cover. Its presentation state also tells the player
 // chrome exactly when to hold the controls, so no timer guesses at a menu being open.
 //
 // Speed and the sleep timer are pages of the same sheet (no NavigationStack).
@@ -19,6 +19,9 @@ struct TOSPlayerMoreSheet: View {
     let video: Video
     /// False while "Landscape Always Play" pins landscape: Comments and Chapters would need portrait.
     let panelsEnabled: Bool
+    /// Portrait sheet height: the area below the embed, so the sheet's top stays under the video. Nil when
+    /// shown as the landscape full-screen cover.
+    let detentHeight: CGFloat?
     let speedLabel: (Double) -> String
     let onComments: () -> Void
     let onChapters: () -> Void
@@ -40,7 +43,8 @@ struct TOSPlayerMoreSheet: View {
             }
             .listStyle(.insetGrouped)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(detentHeight ?? 320)])
+        .presentationBackgroundInteraction(.enabled)
         .presentationDragIndicator(.visible)
     }
 

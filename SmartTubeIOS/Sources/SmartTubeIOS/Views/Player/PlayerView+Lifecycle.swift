@@ -246,6 +246,7 @@ extension PlayerView {
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.2), value: vm.isLoading)
             .allowsHitTesting(false)
+            .accessibilityHidden(!overlaysAcceptActions)
         }
 
         // Hold-to-speed badge — shown while user long-presses to boost to 2×
@@ -254,6 +255,7 @@ extension PlayerView {
             HoldSpeedBadge()
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 .animation(.easeOut(duration: 0.15), value: vm.isHoldingToSpeed)
+                .accessibilityHidden(!overlaysAcceptActions)
         }
         #endif
     }
@@ -303,12 +305,12 @@ extension PlayerView {
     @ViewBuilder
     func videoOverlays(geo: GeometryProxy) -> some View {
         // Error banner
-        if let err = vm.error {
+        if let err = vm.error, overlaysAcceptActions {
             errorBanner(err)
         }
 
         // SponsorBlock skip toast
-        sponsorSkipToast
+        if overlaysAcceptActions, !railShowsSkipPrompt { sponsorSkipToast }
 
         // Caption cue overlay — shown when a track is selected and a cue is active
         if let cue = vm.currentCaptionCue {
@@ -323,12 +325,14 @@ extension PlayerView {
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
+            // Captions stay visible while locked, but are not a target for VoiceOver.
+            .accessibilityHidden(!overlaysAcceptActions)
         }
 
         // End cards — shown in the final seconds of a video.
         // Displayed regardless of controls visibility, matching official YouTube behaviour.
         #if !os(tvOS)
-        if !vm.endCards.isEmpty {
+        if !vm.endCards.isEmpty, overlaysAcceptActions {
             EndCardOverlay(
                 cards: vm.endCards,
                 currentTime: vm.currentTime,
@@ -350,11 +354,36 @@ extension PlayerView {
         #endif
 
         // Stats for Nerds overlay (toggled by two-finger tap)
-        if vm.statsForNerdsVisible {
+        if vm.statsForNerdsVisible, overlaysAcceptActions {
             StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
                 .transition(.opacity)
                 .animation(.easeInOut(duration: 0.2), value: vm.statsForNerdsVisible)
         }
+    }
+
+    #if os(iOS)
+    /// Hides a toast message while the touch lock is on.
+    private func unlockedOnly(_ message: Binding<String?>) -> Binding<String?> {
+        Binding(get: { chrome.acceptsPlayerActions ? message.wrappedValue : nil }, set: { message.wrappedValue = $0 })
+    }
+    #endif
+
+    /// False only while the iPhone touch lock is on: then no overlay is hit-testable or readable by VoiceOver.
+    private var overlaysAcceptActions: Bool {
+        #if os(iOS)
+        chrome.acceptsPlayerActions
+        #else
+        true
+        #endif
+    }
+
+    /// Landscape controls carry the skip prompt in the rail, where the bottom-right toast would sit behind More.
+    private var railShowsSkipPrompt: Bool {
+        #if os(iOS)
+        usesVariantD && variantDLandscape && chrome.mode == .controls
+        #else
+        false
+        #endif
     }
 
     private var captionBottomPadding: CGFloat {
@@ -397,10 +426,18 @@ extension PlayerView {
         }
         .background(Color.black.ignoresSafeArea())
         #if os(iOS)
-        .toast(message: $scaleToast)
-        .toast(message: $seekToastMessage)
-        .toast(message: $qualityToastMessage)
-        .toast(message: Binding(get: { vm.toastMessage }, set: { vm.toastMessage = $0 }))
+        // Locked: no player toast is drawn or read out, and none waits to appear on unlock.
+        .toast(message: unlockedOnly($scaleToast))
+        .toast(message: unlockedOnly($seekToastMessage))
+        .toast(message: unlockedOnly($qualityToastMessage))
+        .toast(message: unlockedOnly(Binding(get: { vm.toastMessage }, set: { vm.toastMessage = $0 })))
+        .onChange(of: chrome.mode) { _, mode in
+            guard mode == .locked else { return }
+            scaleToast = nil
+            seekToastMessage = nil
+            qualityToastMessage = nil
+            vm.toastMessage = nil
+        }
         #endif
     }
 

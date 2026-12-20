@@ -245,6 +245,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     }
 
     private func enterLandscape() throws {
+        #if os(iOS)
         try waitForPlayer()
         XCUIDevice.shared.orientation = .landscapeLeft
         guard app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 10) else {
@@ -252,6 +253,9 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         }
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(window.width, window.height, "Landscape controls need a landscape window")
+        #else
+        throw XCTSkip("Variant D landscape needs an iPhone")
+        #endif
     }
 
     /// The video surface: a frame to aim gestures at, instead of guessing screen fractions.
@@ -331,6 +335,13 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     func testLandscapeTapTogglesCleanViewing() throws {
         try enterLandscape()
         let returnToList = app.buttons["player.returnToListButton"].firstMatch
+        // Playback must be established first: the player ignores a tap while paused or loading.
+        let playPause = app.buttons["player.playPauseButton"].firstMatch
+        if playPause.waitForExistence(timeout: 5), playPause.label == "Play" { playPause.tap() }
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Pause'"), object: playPause)
+        guard XCTWaiter().wait(for: [playing], timeout: 20) == .completed else {
+            throw XCTSkip("The video did not start playing")
+        }
         XCTAssertTrue(videoSurface.waitForExistence(timeout: 5), "player.videoSurface must exist")
         let video = centre(of: videoSurface)
         video.tap()
@@ -373,7 +384,10 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         attach("variantD-landscape-locked")
 
         // Taps, double taps (seek and gravity zones), a press and swipes on the locked surface.
-        XCTAssertTrue(videoSurface.exists, "player.videoSurface is hidden from accessibility while locked")
+        XCTAssertFalse(videoSurface.exists, "player.videoSurface must be absent from accessibility while locked")
+        XCTAssertFalse(
+            app.descendants(matching: .any).matching(identifier: "player.toast").firstMatch.exists,
+            "No player toast may be present while locked")
         let frame = app.windows.firstMatch.frame
         func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
             app.coordinate(withNormalizedOffset: CGVector(dx: x / frame.width, dy: y / frame.height))
@@ -404,6 +418,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
             app.staticTexts["player.titleLabel"].firstMatch.label, titleBefore, "Locked touches must not switch video")
     }
 
+    #if os(iOS)
     /// The lock survives rotation: rotating back to portrait shows only Unlock, and unlocking restores the
     /// portrait controls.
     func testTouchLockSurvivesRotationToPortrait() throws {
@@ -429,11 +444,13 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
             app.buttons["player.backButton"].firstMatch.waitForExistence(timeout: 5),
             "Unlocking restores the portrait controls")
     }
+    #endif
 }
 
 // MARK: - Auto-hide (timer enabled)
 
 /// The shared suite above disables the inactivity timer; this one keeps it on so auto-hide itself is covered.
+#if os(iOS)
 final class LandscapeAutoHideUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -479,3 +496,4 @@ final class LandscapeAutoHideUITests: XCTestCase {
         XCTAssertTrue(returnToList.waitForExistence(timeout: 5), "A tap must bring the controls back")
     }
 }
+#endif  // os(iOS)

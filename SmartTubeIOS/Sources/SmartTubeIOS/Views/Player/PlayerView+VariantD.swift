@@ -127,11 +127,13 @@ extension PlayerView {
     func variantDVideoRegion(geo: GeometryProxy) -> some View {
         let portrait = geo.size.width <= geo.size.height
         ZStack {
-            // Frame the UI tests aim gestures at; it takes no touches and draws nothing.
-            Color.clear
-                .allowsHitTesting(false)
-                .accessibilityElement()
-                .accessibilityIdentifier("player.videoSurface")
+            // Frame the UI tests aim gestures at; it takes no touches and draws nothing. Absent while locked.
+            if chrome.acceptsPlayerActions {
+                Color.clear
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityIdentifier("player.videoSurface")
+            }
             videoLayers(geo: geo)
             videoOverlays(geo: geo)
         }
@@ -270,6 +272,8 @@ struct PlayerDControls: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focusedControl: String?
+    /// The AirPlay route picker is on screen; it is a UIKit control with no focus state of its own.
+    @State private var airPlayPresenting = false
 
     var body: some View {
         Group {
@@ -278,7 +282,10 @@ struct PlayerDControls: View {
             case .landscape: landscape
             }
         }
-        .onChange(of: focusedControl) { _, id in actions.focusChanged(id != nil) }
+        // Any focused control, or the route picker, holds the controls on screen.
+        .onChange(of: focusedControl != nil || airPlayPresenting) { _, holding in actions.focusChanged(holding) }
+        // A focused control that locks or rotates away takes the controls with it: never hold them for good.
+        .onDisappear { actions.focusChanged(false) }
     }
 
     // MARK: Portrait
@@ -317,7 +324,8 @@ struct PlayerDControls: View {
                 showSpeedPicker: $showSpeedPicker,
                 showAudioTrackPicker: $showAudioTrackPicker,
                 showSleepTimerPicker: $showSleepTimerPicker,
-                minHeight: PlayerDMetrics.target
+                minHeight: PlayerDMetrics.target,
+                focus: $focusedControl
             )
         }
         .padding(.bottom, AppMetrics.Spacing.large)
@@ -396,7 +404,12 @@ struct PlayerDControls: View {
                 railSeekButton(forward: false)
                 playPauseButton(diameter: PlayerDMetrics.target)
                 railSeekButton(forward: true)
-                captionsButton(showsTitle: false)
+                // One prompt slot: the SponsorBlock skip prompt takes the place of CC while it is on offer.
+                if let seg = vm.currentToastSegment {
+                    skipPromptButton(seg)
+                } else {
+                    captionsButton(showsTitle: false)
+                }
                 Button {
                     actions.lockTouch()
                 } label: {
@@ -423,7 +436,8 @@ struct PlayerDControls: View {
                             showAudioTrackPicker: $showAudioTrackPicker,
                             showSleepTimerPicker: $showSleepTimerPicker,
                             horizontalPadding: 20,
-                            minHeight: PlayerDMetrics.target
+                            minHeight: PlayerDMetrics.target,
+                            focus: $focusedControl
                         )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         ZStack(alignment: .top) {
@@ -469,6 +483,7 @@ struct PlayerDControls: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focused($focusedControl, equals: "player.channelName")
             .accessibilityIdentifier("player.channelName")
             .disabled(channelId == nil || channelId?.isEmpty == true)
         }
@@ -648,6 +663,24 @@ struct PlayerDControls: View {
         .accessibilityIdentifier(forward ? "player.seekForwardButton" : "player.seekBackButton")
     }
 
+    private func skipPromptButton(_ seg: SponsorSegment) -> some View {
+        Button {
+            actions.activity()
+            vm.skipToastSegment()
+        } label: {
+            Image(systemName: AppSymbol.skipSegment)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .background(seg.category.color.opacity(0.85), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focused($focusedControl, equals: "player.skipPromptButton")
+        .accessibilityLabel("Skip \(seg.category.displayName)")
+        .accessibilityIdentifier("player.skipPromptButton")
+    }
+
     /// CC toggles captions. Without a caption track it is disabled and says why.
     @ViewBuilder
     private func captionsButton(showsTitle: Bool) -> some View {
@@ -729,7 +762,7 @@ struct PlayerDControls: View {
                     if isPiPActive { pip.stopPictureInPicture() } else { pip.startPictureInPicture() }
                 }
             }
-            AirPlayRoutePickerView()
+            AirPlayRoutePickerView(onPresentationChange: { airPlayPresenting = $0 })
                 .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
                 .accessibilityLabel(Text("AirPlay", bundle: .module))
                 .accessibilityIdentifier("player.airPlayButton")

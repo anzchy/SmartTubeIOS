@@ -112,6 +112,8 @@ public struct TOSPlayerView: View {
     @State var portraitRequested = false
     /// The more sheet (speed, sleep timer, panels). Its presentation state holds the band on screen.
     @State var moreSheet: TOSDSheet?
+    /// Height of the portrait more sheet: the area below the embed, so the sheet never covers it.
+    @State var variantDSheetHeight: CGFloat = 320
     /// A player control has keyboard focus, which holds the band on screen.
     @State var chromeControlFocused = false
     @FocusState var focusedControl: String?
@@ -289,7 +291,13 @@ public struct TOSPlayerView: View {
                     #if os(iOS)
                     // No cover over the embed while it starts: the black ZStack background and the web
                     // view's own black (opaque, scroll view and under-page colours) avoid the white flash,
-                    // and YouTube's own frames and error UI stay visible (#13).
+                    // and YouTube's own frames and error UI stay visible (#13). iPad keeps its legacy cover.
+                    if !usesVariantD && !vm.isReady {
+                        Color.black
+                            .ignoresSafeArea()
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                     #endif
 
                     #if os(macOS)
@@ -324,6 +332,7 @@ public struct TOSPlayerView: View {
                             tosState.stop()
                         },
                         // iPhone: only a drag that starts outside the embed acts (variant D).
+                        isEnabled: !variantDHoldsPanels,
                         activeFrames: usesVariantD ? variantDSwipeFrames(geo) : nil
                     )
                     .ignoresSafeArea()
@@ -368,6 +377,7 @@ public struct TOSPlayerView: View {
                 }
                 #if os(iOS)
                 .onChange(of: geo.size, initial: true) { _, size in
+                    variantDSheetHeight = variantDLayout(geo).controls.height
                     variantDLayoutChanged(isLandscape: size.width > size.height)
                 }
                 #endif
@@ -389,6 +399,8 @@ public struct TOSPlayerView: View {
                 .font(.caption2)
                 .allowsHitTesting(false)
                 .accessibilityIdentifier("tosPlayer.stateLabel")
+                // Whole seconds of playhead, so UI tests can tell that playback keeps advancing.
+                .accessibilityValue("\(Int(vm.currentTime))")
                 .accessibilityHidden(false)
             }
             .onAppear {
@@ -553,23 +565,10 @@ public struct TOSPlayerView: View {
             .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
             #endif
             #if os(iOS)
-            .sheet(item: $moreSheet) { _ in
-                TOSPlayerMoreSheet(
-                    vm: vm, video: video, panelsEnabled: variantDPanelsEnabled,
-                    speedLabel: { speedLabel(for: $0) },
-                    onComments: {
-                        moreSheet = nil
-                        showCommentsSheet = true
-                        panelOpened()
-                        vm.loadComments()
-                    },
-                    onChapters: {
-                        moreSheet = nil
-                        showChaptersSheet = true
-                        panelOpened()
-                    },
-                    onClose: { moreSheet = nil })
-            }
+            // Portrait: a sheet whose top stays below the embed. Landscape: an opaque full-screen cover (the
+            // web view stays mounted underneath, so playback continues). Neither can sit over the video.
+            .sheet(item: portraitMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
+            .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
             .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
             #endif
             .alert(item: $reportSegmentAlert) { item in
@@ -606,6 +605,34 @@ public struct TOSPlayerView: View {
                 .animation(.easeOut(duration: 0.2), value: showChaptersSheet)
         }
     }
+
+    #if os(iOS)
+    private var portraitMoreSheet: Binding<TOSDSheet?> {
+        Binding(get: { layoutIsLandscape ? nil : moreSheet }, set: { moreSheet = $0 })
+    }
+
+    private var landscapeMoreSheet: Binding<TOSDSheet?> {
+        Binding(get: { layoutIsLandscape ? moreSheet : nil }, set: { moreSheet = $0 })
+    }
+
+    private func moreSheetContent(vm: TOSPlayerViewModel, detentHeight: CGFloat?) -> some View {
+        TOSPlayerMoreSheet(
+            vm: vm, video: video, panelsEnabled: variantDPanelsEnabled, detentHeight: detentHeight,
+            speedLabel: { speedLabel(for: $0) },
+            onComments: {
+                moreSheet = nil
+                showCommentsSheet = true
+                panelOpened()
+                vm.loadComments()
+            },
+            onChapters: {
+                moreSheet = nil
+                showChaptersSheet = true
+                panelOpened()
+            },
+            onClose: { moreSheet = nil })
+    }
+    #endif
 
     /// Comments and chapters open below the video, so landscape rotates to portrait first (#13).
     private func panelOpened() {

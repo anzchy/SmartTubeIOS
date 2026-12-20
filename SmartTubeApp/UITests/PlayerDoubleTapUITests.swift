@@ -63,7 +63,11 @@ final class PlayerDoubleTapUITests: XCTestCase {
         }
     }
 
+    #if os(iOS)
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    #else
+    private var isPhone: Bool { false }
+    #endif
 
     /// The video surface: its frame is the target for gestures (no guessed screen fractions).
     private var videoSurface: XCUIElement {
@@ -74,8 +78,9 @@ final class PlayerDoubleTapUITests: XCTestCase {
     /// need the video surface. iPad keeps the legacy overlay: bring its controls up, wait for them to
     /// auto-hide, and confirm they stay hidden, so the gesture overlay is active.
     private func prepareVideoSurface() {
-        XCTAssertTrue(videoSurface.waitForExistence(timeout: 10), "player.videoSurface must exist")
-        if !isPhone {
+        if isPhone {
+            XCTAssertTrue(videoSurface.waitForExistence(timeout: 10), "player.videoSurface must exist")
+        } else {
             // Tap the top edge, outside all three gesture zones, to reach a known visible state.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
             let playPause = app.buttons["player.playPauseButton"].firstMatch
@@ -96,9 +101,14 @@ final class PlayerDoubleTapUITests: XCTestCase {
         }
     }
 
-    /// Performs a double-tap at the given normalised X position, in the middle of the video surface.
+    /// Performs a double-tap at the given normalised X position, at mid-height of the video surface
+    /// (iPhone) or of the window (iPad's full-bleed legacy layout, which has no video surface element).
     private func doubleTap(normalizedX: CGFloat) {
-        videoSurface.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
+        if isPhone {
+            videoSurface.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
+        }
     }
 
     // MARK: - Tests

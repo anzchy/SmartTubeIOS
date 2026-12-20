@@ -24,7 +24,8 @@ import UIKit
 //  - The band reacts only to real user input: a tap on the black band, or a genuine tap on the embed
 //    surface (reported with `userInitiated`). The iframe script's own 4 s hide timer never moves it.
 //  - There is no cover over the embed while it starts; the web view's own black background avoids the flash.
-//  - "…" opens a sheet, never a popover that could extend over the video.
+//  - "…" opens a sheet that stays below the video (portrait) or an opaque full-screen cover (landscape),
+//    never a popover that could extend over the video.
 //
 // iPad, macOS and tvOS keep the legacy layout.
 
@@ -65,6 +66,9 @@ extension TOSPlayerView {
         moreSheetPresented || voiceOverEnabled || showCommentsSheet || showChaptersSheet || chromeControlFocused
     }
 
+    /// A sheet or panel is open: the window-level swipe pan must not act on drags inside it.
+    var variantDHoldsPanels: Bool { moreSheetPresented || showCommentsSheet || showChaptersSheet }
+
     var variantDTimerKey: PlayerDTimerKey {
         PlayerDTimerKey(
             autoHides: usesVariantD && layoutIsLandscape && chrome.autoHides,
@@ -84,7 +88,15 @@ extension TOSPlayerView {
 
     func variantDLayoutChanged(isLandscape: Bool) {
         guard usesVariantD else { return }
+        let wasLandscape = layoutIsLandscape
         layoutIsLandscape = isLandscape
+        if isLandscape && !wasLandscape {
+            // The panels are not mounted in landscape and the more sheet changes presentation; leaving any
+            // of them set would hold the band on screen for good.
+            showCommentsSheet = false
+            showChaptersSheet = false
+            moreSheet = nil
+        }
         // Leaving landscape returns clean viewing to controls; portrait controls are always shown.
         guard !isLandscape else { return }
         chrome.resetToControls()
@@ -309,6 +321,10 @@ extension TOSPlayerView {
                 .accessibilityHidden(chrome.mode == .controls)
             if chrome.mode == .controls {
                 bandRail(vm: vm)
+            } else if bandPrompt(vm: vm) {
+                // Clean viewing hides the rail, but a time-limited SponsorBlock prompt is still offered
+                // here: the band is outside the embed.
+                bandPromptView(vm: vm)
             }
             if let gestureHUD {
                 GestureAdjustmentHUD(info: gestureHUD)

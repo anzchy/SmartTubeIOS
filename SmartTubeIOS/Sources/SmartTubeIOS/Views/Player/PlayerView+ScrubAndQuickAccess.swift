@@ -1,11 +1,15 @@
 import SmartTubeIOSCore
 import SwiftUI
 
+#if os(iOS)
+import UIKit
+#endif
+
 /// Chapter tick marks on the progress bar: small notches at each chapter boundary,
 /// each with a 24x44 pt transparent tap area that seeks to the chapter.
 struct PlayerChapterMarkers: View {
     let vm: PlaybackViewModel
-    /// Distance from each edge to the track; tvOS passes 40.
+    /// Distance from each edge to the track.
     var horizontalPadding: CGFloat = 20
 
     var body: some View {
@@ -37,7 +41,7 @@ struct PlayerChapterMarkers: View {
 /// SponsorBlock segment markers on the progress bar.
 struct PlayerSponsorMarkers: View {
     let vm: PlaybackViewModel
-    /// Distance from each edge to the track; tvOS passes 40.
+    /// Distance from each edge to the track.
     var horizontalPadding: CGFloat = 20
 
     var body: some View {
@@ -63,6 +67,7 @@ struct PlayerSponsorMarkers: View {
 // variant D layout (#13). Extracted verbatim from PlayerControlsOverlay.
 struct PlayerScrubBar: View {
     let vm: PlaybackViewModel
+    @GestureState private var dragActive = false
 
     var body: some View {
         // Wrap in an outer GeometryReader so the highPriorityGesture below can
@@ -149,6 +154,7 @@ struct PlayerScrubBar: View {
             // the invisible tooltip strip above the visible progress bar.
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($dragActive) { _, active, _ in active = true }
                     .onChanged { value in
                         let fraction = min(max((value.location.x - hPad) / trackW, 0), 1)
                         if !vm.isScrubbing { vm.beginScrubbing() }
@@ -161,6 +167,17 @@ struct PlayerScrubBar: View {
         .frame(height: 60)
         // Rotation can remove the bar mid-drag, which would never deliver `onEnded`: drop the drag, no seek.
         .onDisappear { vm.cancelScrub() }
+        #if os(iOS)
+        // The bar survives a landscape-left to landscape-right turn, so disappearing is not enough.
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            vm.cancelScrub()
+        }
+        // The system can cancel the drag (an interruption, an edge gesture); `onEnded` never fires then.
+        // The gesture state resets either way, and a committed drag has already cleared `isScrubbing`.
+        .onChange(of: dragActive) { _, active in
+            if !active { vm.cancelScrub() }
+        }
+        #endif
         .accessibilityIdentifier("player.progressBar")
     }
 }
@@ -179,6 +196,8 @@ struct PlayerQuickAccessRow: View {
     var horizontalPadding: CGFloat = 20
     /// Minimum pill height; variant D passes the 44 pt touch target, the legacy overlay keeps its own.
     var minHeight: CGFloat = 0
+    /// Variant D passes its focus state so a focused pill holds the controls on screen.
+    var focus: FocusState<String?>.Binding?
 
     @ViewBuilder var body: some View {
         HStack(spacing: 8) {
@@ -261,7 +280,22 @@ struct PlayerQuickAccessRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .modifier(OptionalFocus(binding: focus, id: accessibilityId))
         .accessibilityIdentifier(accessibilityId)
+    }
+}
+
+/// Tracks keyboard focus in the caller's focus state when it supplies one.
+private struct OptionalFocus: ViewModifier {
+    let binding: FocusState<String?>.Binding?
+    let id: String
+
+    func body(content: Content) -> some View {
+        if let binding {
+            content.focused(binding, equals: id)
+        } else {
+            content
+        }
     }
 }
 #endif

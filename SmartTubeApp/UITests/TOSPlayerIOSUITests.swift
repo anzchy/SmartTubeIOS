@@ -532,8 +532,9 @@ final class TOSPlayerIOSUITests: XCTestCase {
     /// so a single tap is not guaranteed to reach the app; the retry moves to another spot.
     @discardableResult
     private func tapVideo(until done: () -> Bool) -> Bool {
-        for dx in [0.2, 0.8, 0.5] {
-            webView.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.4)).tap()
+        // The spots vary in both axes: YouTube's captions and its own control hit areas move between loads.
+        for (dx, dy) in [(0.2, 0.4), (0.8, 0.4), (0.5, 0.4), (0.3, 0.2), (0.7, 0.2), (0.5, 0.65)] {
+            webView.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy)).tap()
             if done() { return true }
         }
         return false
@@ -645,14 +646,6 @@ final class TOSPlayerIOSUITests: XCTestCase {
             "While playing, the band controls hide after the inactivity timeout")
         attachScreenshot("tosD-landscape-clean")
 
-        // Past the iframe script's own 4 s hide timer, with no input, the band must stay hidden.
-        let reappeared = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == true"), object: returnToList)
-        reappeared.isInverted = true
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [reappeared], timeout: 6), .completed,
-            "The band must not come back without user input (iframe timer messages are ignored)")
-
         // Out-of-frame reveal: tapping the black band brings the controls back.
         let reveal = button("tosPlayer.revealControlsButton")
         XCTAssertTrue(reveal.waitForExistence(timeout: 5), "The black band exposes a reveal action")
@@ -660,6 +653,53 @@ final class TOSPlayerIOSUITests: XCTestCase {
         reveal.tap()
         XCTAssertTrue(returnToList.waitForExistence(timeout: 5), "A tap on the band must reveal the controls")
         XCTAssertEqual(stateLabel.label, "playing", "Revealing the band must not pause playback")
+    }
+
+    /// The iframe script arms its own 4 s hide timer on a real tap and reports it as `userInitiated: false`.
+    /// With the band hidden again before that timer fires, the report must change nothing, and a real tap
+    /// afterwards must still reveal the band.
+    func testTOSPlayerIframeTimerEventNeverMovesTheBand() throws {
+        launchApp(extraArguments: ["--uitesting-deeplink-video=dQw4w9WgXcQ"])
+        guard button("tosPlayer.backButton").waitForExistence(timeout: 30) else {
+            throw XCTSkip("The TOS player did not open")
+        }
+        let stateLabel = app.staticTexts["tosPlayer.stateLabel"]
+        let playing = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == 'playing'"), object: stateLabel)
+        guard XCTWaiter().wait(for: [playing], timeout: 30) == .completed else {
+            throw XCTSkip("The embed did not reach playing (network or YouTube availability)")
+        }
+        try enterLandscape()
+        let returnToList = button("tosPlayer.returnToListButton")
+        XCTAssertTrue(waitUntilGone(returnToList, timeout: 20), "While playing, the band hides after the timeout")
+
+        // A real tap on the embed reveals the band and arms the iframe's own timer.
+        let timerEvent = XCTDarwinNotificationExpectation(
+            notificationName: "com.void.smarttube.tosplayer.surfacetap.timer")
+        XCTAssertTrue(
+            tapVideo(until: { returnToList.waitForExistence(timeout: 3) }), "A video tap must reveal the band")
+        // Hide the band again at once: a tap on the black strip beside the rail.
+        let window = app.windows.firstMatch
+        let strip = window.coordinate(
+            withNormalizedOffset: CGVector(dx: (webView.frame.maxX + 3) / window.frame.width, dy: 0.5))
+        strip.tap()
+        XCTAssertTrue(waitUntilGone(returnToList, timeout: 3), "A tap on the band hides it while playing")
+
+        // The iframe timer fires about 4 s after the tap. Wait for the event itself, so the test cannot pass
+        // without it having been delivered.
+        guard XCTWaiter().wait(for: [timerEvent], timeout: 8) == .completed else {
+            throw XCTSkip("The embed's own hide timer never reported (YouTube's player markup differs)")
+        }
+        let reappeared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"), object: returnToList)
+        reappeared.isInverted = true
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [reappeared], timeout: 2), .completed,
+            "The iframe timer's report (userInitiated false) must not reveal the band")
+
+        XCTAssertTrue(
+            tapVideo(until: { returnToList.waitForExistence(timeout: 3) }),
+            "A real tap on the video must still reveal the band afterwards")
     }
 
     /// No touch lock on the embed engine: the lock would block YouTube's own controls. The embed stays
@@ -679,10 +719,22 @@ final class TOSPlayerIOSUITests: XCTestCase {
         button("tosPlayer.moreButton").tap()
         let speed = button("tosPlayer.speedButton")
         XCTAssertTrue(speed.waitForExistence(timeout: 5), "More must open a sheet listing speed")
-        let done = app.buttons["Done"].firstMatch
+        let done = app.buttons["tosPlayer.moreSheet.doneButton"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5), "The sheet has a Done button")
+        // The sheet's top stays below the embed: its first control sits under the video's bottom edge.
+        XCTAssertGreaterThanOrEqual(done.frame.minY, webView.frame.maxY - 1, "The sheet must not cover the embed")
+        attachScreenshot("tosD-more-sheet-portrait")
         done.tap()
         XCTAssertTrue(waitUntilGone(speed, timeout: 5), "Done must dismiss the sheet")
+
+        // Landscape: an opaque full-screen cover, so nothing of the app sits over a visible player.
+        try enterLandscape()
+        button("tosPlayer.moreButton").tap()
+        XCTAssertTrue(speed.waitForExistence(timeout: 5), "More must open in landscape too")
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        attachScreenshot("tosD-more-sheet-landscape")
+        done.tap()
+        XCTAssertTrue(waitUntilGone(speed, timeout: 5), "Done must dismiss the landscape cover")
     }
 
     /// Rotating keeps the session and shows orientation-specific controls: Return to list and a Portrait label
@@ -697,16 +749,32 @@ final class TOSPlayerIOSUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertGreaterThan(window.frame.height, window.frame.width, "Starts in portrait")
         XCTAssertEqual(button("tosPlayer.orientationButton").label, "Landscape")
+        // The playhead must be advancing before the rotation, so "keeps advancing" means something.
+        func playhead() -> Double { Double(stateLabel.value as? String ?? "") ?? 0 }
+        func waitForPlayhead(above target: Double, timeout: TimeInterval) -> Bool {
+            let advanced = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in playhead() > target }, object: nil)
+            return XCTWaiter().wait(for: [advanced], timeout: timeout) == .completed
+        }
+        guard waitForPlayhead(above: 0.5, timeout: 30) else {
+            throw XCTSkip("The embed never started playing (network or YouTube availability)")
+        }
+        let before = playhead()
+        guard waitForPlayhead(above: before + 1, timeout: 15) else {
+            throw XCTSkip("The playhead is not advancing before the rotation")
+        }
         // Resizing the web view must not reload the embed.
         let reload = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.loadstarted")
         reload.isInverted = true
-        let playheadBefore = stateLabel.label
 
         try enterLandscape()
         XCTAssertGreaterThan(window.frame.width, window.frame.height, "Landscape geometry")
         XCTAssertTrue(waitUntilGone(button("tosPlayer.backButton"), timeout: 5), "Back is portrait-only")
         XCTAssertEqual(button("tosPlayer.orientationButton").label, "Portrait")
         XCTAssertTrue(stateLabel.exists, "The player session survives rotation")
+        let inLandscape = playhead()
+        XCTAssertTrue(
+            waitForPlayhead(above: inLandscape + 1, timeout: 30), "The playhead must keep advancing in landscape")
 
         button("tosPlayer.orientationButton").tap()
         XCTAssertTrue(
@@ -717,11 +785,9 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertEqual(button("tosPlayer.orientationButton").label, "Landscape")
         XCTAssertEqual(
             XCTWaiter().wait(for: [reload], timeout: 3), .completed, "Rotating must not reload the embed")
-        // The state only moves forward (unstarted to playing) while the embed starts; it never resets.
-        if playheadBefore == "playing" {
-            XCTAssertTrue(
-                ["playing", "buffering", "paused"].contains(stateLabel.label), "A playing embed survives rotation")
-        }
+        let inPortrait = playhead()
+        XCTAssertTrue(
+            waitForPlayhead(above: inPortrait + 1, timeout: 30), "The playhead must keep advancing after rotating back")
     }
 
     /// Regression for #111: surface taps must reveal AND dismiss controls without
