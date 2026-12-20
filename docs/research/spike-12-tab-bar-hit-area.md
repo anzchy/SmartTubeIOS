@@ -13,16 +13,16 @@ underneath, while the label row worked. Reviewers disagreed on the cause:
 
 ## What the code does
 
-`TabBarLiquidGlassConfigurator.updateUIView` runs on every SwiftUI update of `MainTabView`. Each time, it
-schedules (on the next main-queue tick) a fresh `UITabBarAppearance` and assigns it to `standardAppearance` and
-`scrollEdgeAppearance` on the live `UITabBar`:
+`TabBarLiquidGlassConfigurator.updateUIView` (`TabBarLiquidGlassConfigurator.swift:27-40`) runs whenever SwiftUI
+updates the configurator. Each call schedules a lookup on the next main-queue tick. If it finds the live `UITabBar`,
+it assigns a fresh `UITabBarAppearance` to `standardAppearance` and `scrollEdgeAppearance`:
 
 - `configureWithOpaqueBackground()` when **Disable Liquid Glass** is on;
 - `configureWithDefaultBackground()` otherwise.
 
-These assignments restyle the bar's background. They don't change its frame or hit testing, and nothing in the
-configurator touches gesture recognizers or `isUserInteractionEnabled`. Re-assigning appearances on every update
-is wasteful, but that alone doesn't explain touches passing through to the content.
+The app itself makes no frame, gesture or `isUserInteractionEnabled` changes to the bar. Whether UIKit's response
+to repeated appearance writes affects the floating bar's hit testing cannot be read from the source, so the cause
+of the reported tap is **unverified**. Re-assigning appearances on every update is wasteful either way.
 
 ## Simulator probe (iPhone 17, iOS 26.2)
 
@@ -39,8 +39,13 @@ It ran with Liquid Glass on and with **Disable Liquid Glass** on.
 | Liquid Glass | tab selected, nothing underneath opened | selected | selected |
 | Opaque (Disable Liquid Glass) | selected | selected | selected |
 
-- The tab buttons measured 54 pt tall at y = 795 pt in both modes.
-- **Result: not reproducible in the simulator.** One caveat: the original symptom involved the Accent Color pop-up menu, which no longer exists. #11 replaced it with a pushed list, so a row under the bar now pushes a page instead of opening a menu. The probe would have caught that push as well, and none happened.
+- The tab buttons measured 54 pt tall at y = 795 pt in both modes. No mini player was showing (nothing playing).
+- The probe did not record which Settings row sat under each tap point, only that the tab switched and no page or
+  menu opened.
+- **Result: not reproducible in the simulator,** for the current Settings layout and these synthetic tap points.
+- One caveat: the original symptom involved the Accent Color pop-up menu, which no longer exists; #11 replaced it
+  with a pushed list. Other pop-up pickers (Theme, Watch History) remain on the Settings root. The probe checked for
+  both a pushed page and an opened menu, and saw neither.
 
 ## Still open (needs a real iPhone on iOS 26)
 
@@ -54,14 +59,22 @@ Run each of these with Liquid Glass on and off, with Reduce Transparency, and wi
   - Liquid Glass is translucent by design;
   - with Reduce Transparency or Disable Liquid Glass on, list content must not show through.
 
-If a real device shows touches passing through, the next step is:
+If a real device shows touches passing through, isolate the cause before fixing it:
 
-1. Set the appearance only when `disableLiquidGlass` changes, not on every update.
-2. Re-test with the mini player overlay disabled, to tell the configurator's role apart from the overlay's.
+1. **Configurator:** repeat the failing tap with the configurator bypassed (for example, a debug build that skips
+   `TabBarLiquidGlassConfigurator`), keeping the same glass setting and mini-player state. If the problem goes away,
+   set the appearance only when `disableLiquidGlass` changes.
+2. **Mini player:** separately, repeat with and without the mini player, with the configurator unchanged.
+3. If neither comparison changes the result, record the cause as the system floating bar and leave it unresolved.
 
 Open a separate follow-up issue then; per this epic, the tab bar stays as it is.
 
 ## Variant B (opaque bar with a distinct mini-player boundary)
 
-Not adopted. Disable Liquid Glass already gives users an opaque bar, and the probe found no hit-area difference
-between the two. Revisit only if real-device results show a benefit.
+Deferred to the real-device comparison; this epic keeps the current tab bar.
+
+- Disable Liquid Glass already gives users an opaque bar (it is off by default), and the probe found no hit-area
+  difference between the two.
+- The probe never ran with the mini player showing. The TOS mini player (`Views/Player/TOSMiniPlayerView.swift`)
+  uses `.regularMaterial` with no divider, and the AVPlayer mini player has only a top `Divider()`, so neither has a
+  distinct boundary against the bar today. Compare that on the device (see the checklist above) before deciding.
