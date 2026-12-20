@@ -196,6 +196,31 @@ enum AppSymbol {
     static let chevronDown = "chevron.down"
     static let chevronUpDown = "chevron.up.chevron.down"
 
+    // MARK: - Player controls (variant D, #13)
+    static let play = "play.fill"
+    static let pause = "pause.fill"
+    static let captions = "captions.bubble"
+    static let captionsOn = "captions.bubble.fill"
+    /// Closed lock: enables the player touch lock.
+    static let touchLock = "lock.fill"
+    /// Open lock: the centred unlock while the player is locked.
+    static let touchUnlock = "lock.open.fill"
+    static let toLandscape = "rectangle.landscape.rotate"
+    static let toPortrait = "rectangle.portrait.rotate"
+    static let returnToList = "chevron.down"
+
+    /// SF Symbols ships numbered seek glyphs only for these intervals.
+    private static let numberedSeekIntervals: Set<Int> = [5, 10, 15, 30, 45, 60, 75, 90]
+
+    /// `gobackward.N` for a supported interval, otherwise the unnumbered glyph; labels carry the exact value.
+    static func seekBack(_ seconds: Int) -> String {
+        numberedSeekIntervals.contains(seconds) ? "gobackward.\(seconds)" : "gobackward"
+    }
+
+    static func seekForward(_ seconds: Int) -> String {
+        numberedSeekIntervals.contains(seconds) ? "goforward.\(seconds)" : "goforward"
+    }
+
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"
     static let nextTrack = "forward.end.fill"
