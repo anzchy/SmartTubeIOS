@@ -12,7 +12,7 @@ struct SectionVisibilityTests {
         HomeSectionPolicy.visibleSections(
             enabled: settings.enabledSections,
             isSignedIn: signedIn,
-            hideShorts: false,
+            hideShorts: settings.hideShorts,
             recommendedWhenSignedIn: settings.recommendedWhenSignedIn
         ).map(\.type)
     }
@@ -112,5 +112,61 @@ struct SectionVisibilityTests {
 
         let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(legacy.recommendedWhenSignedIn)
+    }
+
+    // MARK: Audit round 1
+
+    @Test("Hiding Home never writes the empty list (which would bring every default back)")
+    func hidingNeverWritesEmptyList() {
+        var settings = AppSettings()
+        settings.enabledSections = [.home]
+        SectionVisibility.hide(.home, in: &settings, isSignedIn: true)
+        #expect(!settings.enabledSections.isEmpty)
+        #expect(homeTypes(settings, signedIn: true) == [.recommended])
+    }
+
+    @Test("Showing Recommended works without a Home anchor")
+    func showRecommendedWithoutHome() {
+        var settings = AppSettings()
+        settings.enabledSections = [.subscriptions]
+        settings.recommendedWhenSignedIn = false
+        SectionVisibility.show(.recommended, in: &settings, isSignedIn: true)
+        #expect(homeTypes(settings, signedIn: true) == [.recommended, .subscriptions])
+    }
+
+    @Test("The last-section guard counts what Home shows (Hide Shorts on)")
+    func guardRespectsHideShorts() {
+        var settings = AppSettings()
+        settings.enabledSections = [.home, .shorts]
+        settings.recommendedWhenSignedIn = false
+        settings.hideShorts = true
+        #expect(!SectionVisibility.canHide(.home, in: settings, isSignedIn: true))
+        // Shorts itself can still be hidden: Home keeps its Home chip.
+        #expect(SectionVisibility.canHide(.shorts, in: settings, isSignedIn: true))
+    }
+
+    @Test("A guest cannot hide every section but the locked Recommended")
+    func guestKeepsOneUnlockedSection() {
+        var settings = AppSettings()
+        settings.enabledSections = [.home]
+        #expect(!SectionVisibility.canHide(.home, in: settings, isSignedIn: false))
+    }
+
+    @Test("A guest's reorder does not save the guest-only Recommended")
+    func guestMoveKeepsRecommendedImplicit() {
+        var settings = AppSettings()
+        let before = SectionVisibility.rows(for: settings, isSignedIn: false).visible
+        SectionVisibility.move(
+            fromOffsets: IndexSet(integer: before.count - 1), toOffset: 0, in: &settings, isSignedIn: false)
+        #expect(!settings.enabledSections.contains(.recommended))
+        #expect(homeTypes(settings, signedIn: false).first == before.last)
+        #expect(homeTypes(settings, signedIn: false).contains(.recommended))
+    }
+
+    @Test("Reset All Settings shows Recommended to signed-in users again")
+    func resetRestoresRecommended() {
+        var settings = AppSettings()
+        settings.recommendedWhenSignedIn = false
+        #expect(settings.resettingGeneralSettings().recommendedWhenSignedIn)
     }
 }

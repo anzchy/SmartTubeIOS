@@ -164,6 +164,35 @@ final class PINKeypadUITests: XCTestCase {
         XCTAssertEqual(hideShorts.value as? String, "0", "Reset restored Hide Shorts' default")
     }
 
+    /// #11: opening a Settings sub-page and coming back keeps the visit unlocked; leaving the tab locks it.
+    func testSubPagesKeepTheVisitUnlocked() {
+        UITestHelpers.tapTab(named: "Settings", in: app)
+        let setPIN = form.buttons["settings.setPINButton"]
+        UITestHelpers.scrollUntilVisible(setPIN, in: form)
+        tapWhenReady(setPIN)
+        enter("1234")
+        XCTAssertTrue(app.staticTexts["Confirm New PIN"].waitForExistence(timeout: 5))
+        enter("1234")
+        XCTAssertTrue(app.navigationBars["Set PIN"].waitForNonExistence(timeout: 5))
+
+        let lock = app.descendants(matching: .any)["settingsPINLock"].firstMatch
+        var swipes = 0
+        let layout = form.buttons["settings.layoutLink"]
+        while !layout.isHittable && swipes < 8 {
+            form.swipeDown()
+            swipes += 1
+        }
+        tapWhenReady(layout)
+        XCTAssertTrue(app.navigationBars["Layout"].waitForExistence(timeout: 5))
+        app.navigationBars["Layout"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(lock.exists, "Coming back from a sub-page does not ask for the PIN again")
+
+        UITestHelpers.tapTab(named: "Home", in: app)
+        UITestHelpers.tapTab(named: "Settings", in: app)
+        XCTAssertTrue(lock.waitForExistence(timeout: 5), "Leaving the Settings tab locks it")
+    }
+
     func testChangePINShowsThreeSteps() {
         UITestHelpers.tapTab(named: "Settings", in: app)
         let setPIN = form.buttons["settings.setPINButton"]
@@ -199,7 +228,7 @@ final class SettingsRestructureUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         // Guest, default settings.
-        app.launchArguments += ["--uitesting", "--uitesting-reset-settings"]
+        app.launchArguments += ["--uitesting", "--uitesting-reset-settings", "--uitesting-sign-out"]
         app.launch()
         UITestHelpers.tapTab(named: "Settings", in: app)
     }
@@ -245,6 +274,8 @@ final class SettingsRestructureUITests: XCTestCase {
         XCTAssertEqual(system.label, "Default")
 
         let yellow = app.buttons["settings.accent.yellow"]
+        UITestHelpers.scrollUntilVisible(yellow, in: app.collectionViews.firstMatch)
+        XCTAssertTrue(yellow.waitForExistence(timeout: 5))
         yellow.tap()
         XCTAssertTrue(yellow.isSelected)
         XCTAssertFalse(system.isSelected)

@@ -194,13 +194,17 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             toggleQuery.waitForExistence(timeout: 5),
             "settings.sponsorBlockToggle must be present in the SponsorBlock section")
 
-        // #11: the categories are on a sub-page, reached from the Segments row that shows while enabled.
+        // #11: the categories are on a sub-page, reached from the Segments row; its summary says Off when disabled.
         let segments = form.buttons["settings.sponsorBlockSegmentsLink"]
         // Tap the switch itself (right edge); a centre tap lands on the label on iOS 26.
         if (toggleQuery.value as? String) == "1" {
             toggleQuery.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
-            XCTAssertTrue(segments.waitForNonExistence(timeout: 5), "Turning SponsorBlock off hides its segments")
         }
+        XCTAssertTrue(segments.waitForExistence(timeout: 5))
+        let off = NSPredicate(format: "label CONTAINS 'Off'")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: off, object: segments)], timeout: 5),
+            .completed, "The Segments summary says Off: \(segments.label)")
 
         let enableToggle = app.switches["settings.sponsorBlockToggle"].firstMatch
         XCTAssertTrue(
@@ -208,7 +212,10 @@ final class HomeFeedAndSettingsUITests: XCTestCase {
             "settings.sponsorBlockToggle must still be present after turning it off")
         enableToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
 
-        XCTAssertTrue(segments.waitForExistence(timeout: 5), "Turning SponsorBlock on shows the Segments row")
+        let counts = NSPredicate(format: "label CONTAINS 'skipped'")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: counts, object: segments)], timeout: 5),
+            .completed, "Turning SponsorBlock on shows the counts: \(segments.label)")
         segments.tap()
         let excludedChannelsRow = app.buttons
             .matching(NSPredicate(format: "label BEGINSWITH 'Excluded Channels'"))

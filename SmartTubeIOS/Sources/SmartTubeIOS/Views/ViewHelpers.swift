@@ -93,6 +93,10 @@ extension EnvironmentValues {
 
     /// `true` inside multi-column video grids: cards sit on `surfaceElevated` with a border (#4).
     @Entry var videoCardElevated = false
+
+    /// Whether this view's tab is the selected one (iOS tab bar). Settings re-locks its PIN when its tab is left,
+    /// not when it pushes a sub-page (#11).
+    @Entry var isSelectedTab = true
 }
 
 // MARK: - Accent color

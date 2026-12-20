@@ -3,13 +3,16 @@ import Foundation
 // MARK: - SectionVisibility (#11)
 
 /// The Visible Sections editor's model. It lists exactly the chips `HomeSectionPolicy` gives Home, and its edits
-/// change only the saved preference (`enabledSections`, `recommendedWhenSignedIn`), never one derived from the
-/// current sign-in state, so signing in or out cannot overwrite them.
+/// change only the saved preference (`enabledSections`, `recommendedWhenSignedIn`), so signing in or out cannot
+/// overwrite them.
 ///
-/// `Hide Shorts` is a separate filter: the editor still lists `Shorts` while it is on (the view says so).
+/// - Edits save the order the editor shows, so they never write the empty list (which means "all defaults").
+/// - A guest's `Recommended` is implicit: it is locked visible and not saved by a guest's edits.
+/// - `Hide Shorts` is a separate filter: the editor still lists `Shorts` while it is on (the view says so), but the
+///   last-section guard counts only what Home shows.
 public enum SectionVisibility {
     public struct Rows: Equatable, Sendable {
-        /// In Home's order.
+        /// In Home's order (Shorts included even while Hide Shorts is on).
         public let visible: [BrowseSection.SectionType]
         /// In canonical order.
         public let hidden: [BrowseSection.SectionType]
@@ -21,15 +24,21 @@ public enum SectionVisibility {
         return Rows(visible: visible, hidden: hidden)
     }
 
-    /// Guests always get `Recommended` (the public feed), so it cannot be hidden while signed out.
+    /// Guests always get `Recommended` (the public feed), so it cannot be hidden or moved while signed out.
     public static func isLocked(_ type: BrowseSection.SectionType, isSignedIn: Bool) -> Bool {
         type == .recommended && !isSignedIn
     }
 
-    /// False for a locked section and for the last visible one.
+    /// False for a locked section, and when hiding it would leave Home without a chip it can edit.
     public static func canHide(_ type: BrowseSection.SectionType, in settings: AppSettings, isSignedIn: Bool) -> Bool {
-        let visible = visibleTypes(settings, isSignedIn: isSignedIn)
-        return !isLocked(type, isSignedIn: isSignedIn) && visible.contains(type) && visible.count > 1
+        guard !isLocked(type, isSignedIn: isSignedIn),
+            visibleTypes(settings, isSignedIn: isSignedIn).contains(type)
+        else { return false }
+        let remaining = visibleTypes(settings, isSignedIn: isSignedIn)
+            .filter { $0 != type }
+            .filter { !(settings.hideShorts && $0 == .shorts) }
+            .filter { !isLocked($0, isSignedIn: isSignedIn) }
+        return !remaining.isEmpty
     }
 
     public static func hide(_ type: BrowseSection.SectionType, in settings: inout AppSettings, isSignedIn: Bool) {
@@ -37,18 +46,22 @@ public enum SectionVisibility {
         if type == .recommended {
             settings.recommendedWhenSignedIn = false
         }
-        settings.enabledSections = savedOrder(settings).filter { $0 != type }
+        let order = visibleTypes(settings, isSignedIn: isSignedIn).filter { $0 != type }
+        settings.enabledSections = saved(order, settings: settings, isSignedIn: isSignedIn)
     }
 
-    /// Recommended returns to its saved place (after Home by default); any other section goes to the end.
+    /// Recommended goes back after Home (first when there is no Home); any other section goes to the end.
     public static func show(_ type: BrowseSection.SectionType, in settings: inout AppSettings, isSignedIn: Bool) {
+        var order = savedOrder(settings)
         if type == .recommended {
             settings.recommendedWhenSignedIn = true
-            return
+            guard !order.contains(.recommended) else { return }
+            let anchor = order.firstIndex(of: .home).map { $0 + 1 } ?? 0
+            order.insert(.recommended, at: anchor)
+        } else {
+            guard !order.contains(type) else { return }
+            order.append(type)
         }
-        var order = savedOrder(settings)
-        guard !order.contains(type) else { return }
-        order.append(type)
         settings.enabledSections = order
     }
 
@@ -65,7 +78,7 @@ public enum SectionVisibility {
         var rest = visible.enumerated().filter { !source.contains($0.offset) }.map(\.element)
         let insertAt = min(destination - source.filter { $0 < destination }.count, rest.count)
         rest.insert(contentsOf: moving, at: max(insertAt, 0))
-        settings.enabledSections = rest
+        settings.enabledSections = saved(rest, settings: settings, isSignedIn: isSignedIn)
     }
 
     private static func visibleTypes(_ settings: AppSettings, isSignedIn: Bool) -> [BrowseSection.SectionType] {
@@ -73,8 +86,19 @@ public enum SectionVisibility {
             enabled: settings.enabledSections,
             isSignedIn: isSignedIn,
             hideShorts: false,
-            recommendedWhenSignedIn: settings.recommendedWhenSignedIn
+            recommendedWhenSignedIn: settings.recommendedWhenSignedIn,
+            neverEmpty: false
         ).map(\.type)
+    }
+
+    /// The order to save: a guest's implicit Recommended is left out, so it never leaks into the signed-in list.
+    private static func saved(
+        _ order: [BrowseSection.SectionType],
+        settings: AppSettings,
+        isSignedIn: Bool
+    ) -> [BrowseSection.SectionType] {
+        guard !isSignedIn, !settings.enabledSections.contains(.recommended) else { return order }
+        return order.filter { $0 != .recommended }
     }
 
     /// The saved list, with the default sections standing in for an empty one (as `HomeSectionPolicy` does).

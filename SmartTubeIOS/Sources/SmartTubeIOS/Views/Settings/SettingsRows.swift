@@ -218,10 +218,7 @@ struct SponsorBlockCategoryRows: View {
         @Bindable var store = store
         ForEach(SponsorSegment.Category.allCases, id: \.self) { cat in
             HStack {
-                Circle()
-                    .fill(dotColor(cat))
-                    .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
+                dot(cat)
                 Picker(
                     cat.displayName,
                     selection: Binding(
@@ -253,11 +250,19 @@ struct SponsorBlockCategoryRows: View {
         .accessibilityIdentifier("settings.sponsorBlockExcludedChannels")
     }
 
-    private func dotColor(_ category: SponsorSegment.Category) -> Color {
+    /// iOS: the dot token with a `borderSubtle` ring, so yellow and cyan read on white rows too (#11).
+    @ViewBuilder
+    private func dot(_ category: SponsorSegment.Category) -> some View {
         #if os(iOS)
-        category.dotColor
+        Circle()
+            .fill(category.dotColor)
+            .frame(width: AppMetrics.categoryDotSize, height: AppMetrics.categoryDotSize)
+            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
+            .accessibilityHidden(true)
         #else
-        category.color
+        Circle()
+            .fill(category.color)
+            .frame(width: 10, height: 10)
         #endif
     }
 }
@@ -311,10 +316,10 @@ struct AccentColorListView: View {
                 Button {
                     store.settings.accentColor = choice
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: AppMetrics.Spacing.medium) {
                         Circle()
                             .fill(choice.color ?? AppColor.accent)
-                            .frame(width: 20, height: 20)
+                            .frame(width: AppMetrics.swatchSize, height: AppMetrics.swatchSize)
                             .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(choice.displayName)

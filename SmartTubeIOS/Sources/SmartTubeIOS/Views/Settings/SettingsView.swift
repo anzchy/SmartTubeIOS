@@ -10,6 +10,7 @@ import SwiftUI
 public struct SettingsView: View {
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
+    @Environment(\.isSelectedTab) private var isSelectedTab
     @State private var showSignIn = false
     @State private var reportSent = false
     #if os(tvOS)
@@ -35,9 +36,17 @@ public struct SettingsView: View {
                 settingsForm
             }
         }
+        #if os(iOS)
+        // Sub-pages push over the root, which fires onDisappear; lock when the Settings tab is left instead (#11).
+        // The lock replaces the form, which also pops any open sub-page.
+        .onChange(of: isSelectedTab) { _, selected in
+            if !selected, store.settings.settingsPINHash != nil { isUnlocked = false }
+        }
+        #else
         .onDisappear {
             if store.settings.settingsPINHash != nil { isUnlocked = false }
         }
+        #endif
     }
 
     /// Whoever just set the PIN in this view's sheet has entered it twice: keep this visit open; the next visit
@@ -76,6 +85,11 @@ public struct SettingsView: View {
         #if os(macOS)
         .formStyle(.grouped)
         #endif
+        // The clear row (and its dialog) disappears when history empties, e.g. via iCloud
+        // sync; drop a pending confirmation so it cannot reappear later unprompted.
+        .onChange(of: LocalWatchHistoryStore.shared.entries.isEmpty) { _, isEmpty in
+            if isEmpty { confirmClearLocalHistory = false }
+        }
         // Hide the navigation bar on tvOS only — a visible nav bar there conflicts with the
         // TabView tab bar scroll-hide animation (issue #102 / gh-34). On iOS a hidden bar let
         // the form scroll under the status bar (#3), so iOS shows a large title instead.
@@ -175,7 +189,8 @@ public struct SettingsView: View {
                     HStack(spacing: AppMetrics.Spacing.small) {
                         Circle()
                             .fill(store.settings.accentColor.color ?? AppColor.accent)
-                            .frame(width: 12, height: 12)
+                            .frame(width: AppMetrics.swatchPreviewSize, height: AppMetrics.swatchPreviewSize)
+                            .overlay(Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppMetrics.borderWidth))
                             .accessibilityHidden(true)
                         Text(store.settings.accentColor.displayName)
                     }
@@ -203,14 +218,13 @@ public struct SettingsView: View {
         return Section("SponsorBlock") {
             Toggle("Enable SponsorBlock", isOn: $store.settings.sponsorBlockEnabled)
                 .accessibilityIdentifier("settings.sponsorBlockToggle")
-            if store.settings.sponsorBlockEnabled {
-                NavigationLink {
-                    SponsorBlockSettingsView()
-                } label: {
-                    LabeledContent("Segments", value: SponsorBlockSummary.text(for: store.settings))
-                }
-                .accessibilityIdentifier("settings.sponsorBlockSegmentsLink")
+            // Always shown, so the summary can say "Off" (#11).
+            NavigationLink {
+                SponsorBlockSettingsView()
+            } label: {
+                LabeledContent("Segments", value: SponsorBlockSummary.text(for: store.settings))
             }
+            .accessibilityIdentifier("settings.sponsorBlockSegmentsLink")
         }
     }
 
@@ -283,11 +297,6 @@ public struct SettingsView: View {
         @Bindable var store = store
         return Toggle("Sync to iCloud", isOn: $store.settings.iCloudSyncEnabled)
             .accessibilityIdentifier("settings.iCloudSyncToggle")
-            // The clear row (and its dialog) disappears when history empties, e.g. via iCloud
-            // sync; drop a pending confirmation so it cannot reappear later unprompted.
-            .onChange(of: LocalWatchHistoryStore.shared.entries.isEmpty) { _, isEmpty in
-                if isEmpty { confirmClearLocalHistory = false }
-            }
     }
 
     private var generalSection: some View {
@@ -625,8 +634,10 @@ struct SectionsSettingsView: View {
             Section {
                 ForEach(rows.visible, id: \.self) { type in
                     visibleRow(type)
+                        .moveDisabled(SectionVisibility.isLocked(type, isSignedIn: auth.isSignedIn))
                 }
                 .onMove { offsets, destination in
+                    // A locked row (a guest's Recommended) has no handle; everything else saves the new order.
                     SectionVisibility.move(
                         fromOffsets: offsets, toOffset: destination, in: &store.settings, isSignedIn: auth.isSignedIn)
                 }
@@ -695,6 +706,8 @@ struct SectionsSettingsView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!SectionVisibility.canHide(type, in: store.settings, isSignedIn: auth.isSignedIn))
+                // The last section's button reads as unavailable.
+                .opacity(SectionVisibility.canHide(type, in: store.settings, isSignedIn: auth.isSignedIn) ? 1 : 0.35)
                 .accessibilityLabel(Text("Hide \(BrowseSection(type: type).title)"))
                 .accessibilityIdentifier("sections.hide.\(type.rawValue)")
             }
@@ -712,7 +725,7 @@ struct SectionsSettingsView: View {
                 Spacer()
                 Image(systemName: AppSymbol.sectionShow)
                     .font(.title3)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AppColor.accent)
                     .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
             }
             .contentShape(Rectangle())

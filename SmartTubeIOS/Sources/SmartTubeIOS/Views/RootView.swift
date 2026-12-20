@@ -196,6 +196,7 @@ struct MainTabView: View {
         TabView(selection: $selectedTab) {
             ForEach(AppSection.allCases) { section in
                 NavigationStack { section.destination(api: api) }
+                    .environment(\.isSelectedTab, selectedTab == section)
                     // Capture the bottom safe-area inset as seen from inside the tab
                     // (UITabBarController sets this to tab-bar height + home-indicator).
                     // The value is propagated up to tabBarBottomInset via PreferenceKey

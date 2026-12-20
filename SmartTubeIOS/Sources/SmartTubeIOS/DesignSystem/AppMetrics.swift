@@ -33,6 +33,10 @@ enum AppMetrics {
     static let chipHeight: CGFloat = 32
     static let chipGap: CGFloat = Spacing.small
     static let avatarSize: CGFloat = 36
+    /// Settings colour dots (#11): the Accent Color list, its root-row preview, and SponsorBlock categories.
+    static let swatchSize: CGFloat = 20
+    static let swatchPreviewSize: CGFloat = 12
+    static let categoryDotSize: CGFloat = 10
     static let borderWidth: CGFloat = 1
 
     /// Primary pill button horizontal padding.

@@ -16,6 +16,8 @@ struct SettingsRestructureTests {
         return (resolved.red, resolved.green, resolved.blue)
     }
 
+    #if os(iOS)
+    // iOS only: tvOS and native macOS keep the system default (`nil`) for Default.
     @Test("Every Accent Color option is distinguishable from every other, in light and dark", arguments: [false, true])
     func accentOptionsDistinct(dark: Bool) throws {
         let choices = AppSettings.AccentColorChoice.allCases
@@ -38,13 +40,17 @@ struct SettingsRestructureTests {
         let resolved = rgb(system, dark: false)
         #expect(accent == resolved)
     }
+    #endif
 
     @Test(
         "Every SponsorBlock category dot is visible (3:1) on a dark grouped row",
         arguments: SponsorSegment.Category.allCases)
     func sponsorDotsVisibleOnDark(category: SponsorSegment.Category) {
-        let ratio = WCAG.contrastRatio(category.dotToken.dark, AppPalette.surfaceElevated.dark)
-        #expect(ratio >= 3, "\(category) dot is \(ratio):1 on dark")
+        // The design token, and the native grouped-row colour the Settings form actually draws (#1C1C1E).
+        for row in [AppPalette.surfaceElevated.dark, PaletteColor(hex: 0x1C1C1E)] {
+            let ratio = WCAG.contrastRatio(category.dotToken.dark, row)
+            #expect(ratio >= 3, "\(category) dot is \(ratio):1 on dark")
+        }
     }
 
     @Test("SponsorBlock summary counts each action, and says Off when disabled")
