@@ -682,11 +682,16 @@ public struct HomeView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let shortsSection = visibleSections.first(where: { $0.type == .shorts }) {
-                    Button("See all") { select(shortsSection) }
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: AppMetrics.minTouchTarget)
-                        .contentShape(Rectangle())
-                        .accessibilityIdentifier("home.shortsShelf.seeAll")
+                    // The 44 pt frame sits inside the label so it is the button's own hit area (#14).
+                    Button {
+                        select(shortsSection)
+                    } label: {
+                        Text("See all")
+                            .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .accessibilityIdentifier("home.shortsShelf.seeAll")
                 }
             }
             .frame(minHeight: AppMetrics.minTouchTarget)
@@ -859,6 +864,11 @@ public struct HomeView: View {
                             systemImage: "line.3.horizontal.decrease.circle"
                         )
                         .font(.subheadline)
+                        #if os(iOS)
+                        // A 44 pt target inside the menu trigger (#14).
+                        .frame(minHeight: AppMetrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                        #endif
                     }
                     .accessibilityIdentifier("home.subscriptionsChannelFilter")
                     Spacer()

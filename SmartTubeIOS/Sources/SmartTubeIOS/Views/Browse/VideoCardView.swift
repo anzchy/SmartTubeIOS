@@ -646,8 +646,13 @@ public struct VideoCardView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(AppColor.textPrimary)
                         .multilineTextAlignment(.leading)
-                        // Multi-column rows stay aligned; a single column hugs one-line titles.
-                        .lineLimit(2, reservesSpace: elevated)
+                        // Multi-column rows stay aligned; a single column hugs one-line titles. At accessibility
+                        // sizes the title wraps in full (#14).
+                        .lineLimit(
+                            dynamicTypeSize.isAccessibilitySize ? .max : 2,
+                            reservesSpace: elevated && !dynamicTypeSize.isAccessibilitySize
+                        )
+                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -800,6 +805,8 @@ public struct VideoCardView: View {
             } label: {
                 Text(video.channelTitle)
                     .lineLimit(channelLineLimit)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                     .frame(
                         minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget, alignment: .leading
                     )
@@ -812,6 +819,8 @@ public struct VideoCardView: View {
         } else if !video.channelTitle.isEmpty {
             Text(video.channelTitle)
                 .lineLimit(channelLineLimit)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                 .frame(minHeight: AppMetrics.minTouchTarget)
                 .accessibilityIdentifier("video.card.channelName")
         }
@@ -1041,7 +1050,7 @@ public struct VideoCardView: View {
             .fontWeight(.bold)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(.red)
+            .background(.liveBadgeFill)
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .padding(4)

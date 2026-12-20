@@ -127,6 +127,10 @@ public struct ChannelView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                #if os(iOS)
+                // A 44 pt segmented control on iOS (#14).
+                .controlSize(.large)
+                #endif
                 .padding(.horizontal)
                 .padding(.vertical, 10)
                 .accessibilityIdentifier("channel.filterPicker")
@@ -258,6 +262,8 @@ public struct ChannelView: View {
                     .cardRowTap { selectShort(video, from: videos) }
             }
         }
+        // Reset on column-count change, like the other grids (#82, #14).
+        .id(count)
         .padding(.horizontal)
         .accessibilityIdentifier("channel.videoGrid")
     }
@@ -311,6 +317,9 @@ public struct ChannelView: View {
                         isFollowedLocally ? "Unfollow" : "Follow",
                         systemImage: isFollowedLocally ? "bell.slash" : "bell"
                     )
+                    #if os(iOS)
+                    .frame(minHeight: AppMetrics.minTouchTarget)
+                    #endif
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("channel.followButton")

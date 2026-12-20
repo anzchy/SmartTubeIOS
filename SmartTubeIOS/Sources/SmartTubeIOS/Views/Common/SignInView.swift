@@ -311,6 +311,8 @@ public struct SignInView: View {
                     Label("Copy Code", systemImage: AppSymbol.copyDoc)
                         #if os(iOS)
                     .frame(minHeight: AppMetrics.minTouchTarget)
+                    // Primary text, not the accent tint, over the bordered fill: the tint is 4.44:1 there (#14).
+                    .foregroundStyle(AppColor.textPrimary)
                         #endif
                 }
                 .buttonStyle(.bordered)
@@ -412,7 +414,7 @@ private struct CountdownView: View {
             } else {
                 Text("Code expired")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.destructiveText)
             }
         }
         .task {

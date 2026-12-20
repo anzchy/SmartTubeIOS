@@ -194,6 +194,7 @@ enum AppSymbol {
     static let chevronLeft = "chevron.left"
     static let chevronUp = "chevron.up"
     static let chevronDown = "chevron.down"
+    static let chevronUpDown = "chevron.up.chevron.down"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"

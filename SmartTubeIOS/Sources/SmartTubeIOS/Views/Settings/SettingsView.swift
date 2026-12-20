@@ -142,6 +142,7 @@ public struct SettingsView: View {
             Text("Parental Controls")
         } footer: {
             Text("When a PIN is set, it must be entered every time this Settings screen is opened.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -259,6 +260,7 @@ public struct SettingsView: View {
             Text(
                 "Watch history is saved on this device. Analytics changes apply after a restart. With a PIN, Settings asks for it each time it opens."
             )
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -329,6 +331,7 @@ public struct SettingsView: View {
             Text(
                 "Watch history is saved on this device. SmartTube also tries to report watches to your YouTube account, but YouTube may not always record them."
             )
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -391,6 +394,7 @@ public struct SettingsView: View {
             Text("SponsorBlock")
         } footer: {
             Text("Skip \u{2014} auto-skips. Show Toast \u{2014} shows a skip button. Nothing \u{2014} plays through.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -404,6 +408,7 @@ public struct SettingsView: View {
             Text("DeArrow")
         } footer: {
             Text("Replace clickbait titles and thumbnails with community-sourced alternatives.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -462,7 +467,7 @@ public struct SettingsView: View {
         } label: {
             if reportSent {
                 Label("Report Sent", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.secondaryText)
             } else {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
@@ -674,6 +679,7 @@ struct SectionsSettingsView: View {
                         ? "Tap Edit to reorder. A hidden section has no chip on Home; Subscriptions, History and Playlists stay in Library."
                         : "Tap Edit to reorder. Recommended is always shown while signed out. A hidden section has no chip on Home; Subscriptions, History and Playlists stay in Library."
                 )
+                .foregroundStyle(.secondaryText)
             }
 
             if !rows.hidden.isEmpty {

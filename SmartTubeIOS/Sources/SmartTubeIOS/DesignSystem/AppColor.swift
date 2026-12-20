@@ -120,4 +120,22 @@ extension ShapeStyle where Self == AnyShapeStyle {
         AnyShapeStyle(.secondary)
         #endif
     }
+
+    /// Error text: the `destructive` token on iOS (system red is 3.55:1 on white), system red elsewhere (#14).
+    static var destructiveText: AnyShapeStyle {
+        #if os(iOS)
+        AnyShapeStyle(AppColor.destructive)
+        #else
+        AnyShapeStyle(.red)
+        #endif
+    }
+
+    /// The LIVE badge fill behind white text: the `liveBadge` token on iOS, system red elsewhere (#14).
+    static var liveBadgeFill: AnyShapeStyle {
+        #if os(iOS)
+        AnyShapeStyle(AppColor.liveBadge)
+        #else
+        AnyShapeStyle(.red)
+        #endif
+    }
 }

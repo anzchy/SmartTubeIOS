@@ -50,7 +50,7 @@ struct AddRSSFeedView: View {
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(.destructiveText)
                     }
                 }
 
