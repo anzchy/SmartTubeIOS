@@ -52,6 +52,14 @@ public struct PlayerView: View {
     @State var pipDelegate: PiPDelegate?
     @State var isPiPActive: Bool = false
     @State var isLandscapeLocked = false
+    /// Variant D (#13): controls / clean viewing / touch lock for the iPhone landscape layout.
+    @State var chrome = PlayerChrome()
+    /// Bumped by control taps so the inactivity timer restarts.
+    @State var chromeActivity = 0
+    /// Set by the Portrait button so a physically landscape device still returns to portrait.
+    @State var portraitRequested = false
+    /// Last caption language turned off with CC, so the next CC tap restores it.
+    @State var lastCaptionLanguage: String?
     var playerLayer: AVPlayerLayer { playerState.playerHostView.playerLayer }
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass

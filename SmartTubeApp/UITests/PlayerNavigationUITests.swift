@@ -82,17 +82,21 @@ final class PlayerLiveSwipeUITests: XCTestCase {
         app.staticTexts["player.titleLabel"].firstMatch
     }
 
+    /// Normalised Y of the middle of the 16:9 video box in the portrait variant D layout (#13).
+    /// Swipes must start on the video; below it are the transport rows.
+    private let videoBoxCentreY: CGFloat = 0.27
+
     /// Swipe left (advance to next video).
     private func swipeLeft() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: videoBoxCentreY))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: videoBoxCentreY))
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     /// Swipe right (go back to previous video).
     private func swipeRight() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: videoBoxCentreY))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: videoBoxCentreY))
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
@@ -229,14 +233,11 @@ final class PlayerLiveSwipeUITests: XCTestCase {
     // The swipe is performed immediately while the overlay is on screen.
 
     /// Returns true once `player.nextBtn` exists AND is enabled (hasNext = true),
-    /// keeping the controls overlay alive by tapping every 3.5 s.
-    /// Controls auto-hide after 4 s, so we re-tap before they disappear.
+    /// Portrait variant D controls never auto-hide, so there is nothing to re-tap.
     private func waitForControlsWithNextEnabled(timeout: TimeInterval = 20) -> Bool {
-        let centre = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let nextBtn = app.buttons["player.nextBtn"]
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            centre.tap()  // show / refresh controls
             if nextBtn.waitForExistence(timeout: 3.5), nextBtn.isEnabled {
                 return true
             }

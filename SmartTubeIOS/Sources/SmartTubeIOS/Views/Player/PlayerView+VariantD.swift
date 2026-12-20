@@ -1,0 +1,707 @@
+#if os(iOS)
+import AVKit
+import SmartTubeIOSCore
+import SwiftUI
+import UIKit
+
+// MARK: - Variant D player controls (#13)
+//
+// iPhone control layout from docs/design/player-controls-spec.md.
+//
+//  - Portrait: title and channel above a 16:9 video; scrubber, transport rows and a
+//    Back / CC / Landscape / More row below it. Always visible.
+//  - Landscape: the `PlayerChrome` state machine (controls, clean viewing, touch lock).
+//    Controls show a right rail; clean viewing shows only the video; the lock shows only a
+//    centred unlock button.
+//
+// iPad, macOS and tvOS keep the legacy `PlayerControlsOverlay`.
+
+enum PlayerDMetrics {
+    /// Title and channel block above the portrait video.
+    static let headerHeight: CGFloat = 64
+    static let videoAspect: CGFloat = 16.0 / 9.0
+    static let transportDiameter: CGFloat = 48
+    static let seekDiameter: CGFloat = 46
+    static let unlockDiameter: CGFloat = 72
+    /// Compact controls sit on the video, so they keep the minimum touch target and no more.
+    static let target = AppMetrics.minTouchTarget
+    static let neutralFill = Color.white.opacity(0.18)
+    /// Space the landscape bottom bar takes above the safe area; keeps captions clear of it.
+    static let landscapeCaptionClearance: CGFloat = 150
+    static let portraitCaptionClearance: CGFloat = 8
+    static let cleanCaptionClearance: CGFloat = 24
+}
+
+/// Restarts the landscape inactivity timer whenever one of its inputs changes.
+struct PlayerDTimerKey: Equatable {
+    var autoHides: Bool
+    var mode: PlayerChromeMode
+    var activity: Int
+}
+
+// MARK: - PlayerView glue
+
+extension PlayerView {
+
+    /// Variant D is the iPhone layout; iPad keeps the legacy overlay.
+    var usesVariantD: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    /// Whether the visible title block (not the hidden accessibility label) is on screen.
+    var variantDShowsTitle: Bool {
+        usesVariantD && (!vm.isLandscape || chrome.mode == .controls)
+    }
+
+    /// A picker, sheet or scrub holds the landscape controls on screen.
+    var variantDHoldsControls: Bool {
+        showMoreMenu || showSpeedPicker || showQualityPicker || showCaptionPicker || showAudioTrackPicker
+            || showSleepTimerPicker || showDescriptionSheet || showCommentsSheet || vm.isScrubbing
+    }
+
+    var variantDTimerKey: PlayerDTimerKey {
+        PlayerDTimerKey(
+            autoHides: usesVariantD && vm.isLandscape && chrome.autoHides,
+            mode: chrome.mode,
+            activity: chromeActivity)
+    }
+
+    var variantDCaptionBottomPadding: CGFloat {
+        if !vm.isLandscape { return PlayerDMetrics.portraitCaptionClearance }
+        return chrome.mode == .controls
+            ? PlayerDMetrics.landscapeCaptionClearance : PlayerDMetrics.cleanCaptionClearance
+    }
+
+    /// Waits `controlsHideTimeout` seconds of inactivity, then returns to clean viewing.
+    func runVariantDInactivityTimer() async {
+        guard usesVariantD, vm.isLandscape, chrome.autoHides else { return }
+        // UI tests that need the controls to stay put pass this flag.
+        guard !ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") else { return }
+        try? await Task.sleep(for: .seconds(store.settings.controlsHideTimeout))
+        guard !Task.isCancelled else { return }
+        chrome.inactivityElapsed()
+    }
+
+    /// A tap on the unobstructed video. Portrait controls are always visible, so only landscape reacts.
+    func variantDTapVideo() {
+        guard vm.isLandscape else { return }
+        chrome.tapVideo()
+    }
+
+    func variantDBack() {
+        if store.settings.miniPlayerEnabled { playerState.minimize() } else { playerState.stop() }
+    }
+
+    func variantDRequestLandscape() {
+        portraitRequested = false
+        isLandscapeLocked = true
+        vm.isLandscape = true
+        OrientationManager.shared.playerIsActive = true
+    }
+
+    func variantDRequestPortrait() {
+        portraitRequested = true
+        isLandscapeLocked = false
+        vm.isLandscape = false
+        OrientationManager.shared.playerIsActive = false
+    }
+
+    /// CC: off clears the track; on restores the last language, then the saved preference, then the first track.
+    func variantDToggleCaptions() {
+        chromeActivity += 1
+        if let current = vm.selectedCaption {
+            lastCaptionLanguage = current.languageCode
+            vm.selectCaption(nil)
+        } else if let track = CaptionTrackChoice.track(
+            in: vm.availableCaptions,
+            preferredLanguages: [lastCaptionLanguage, vm.settings.preferredCaptionLanguage].compactMap { $0 })
+        {
+            vm.selectCaption(track)
+        }
+    }
+
+    /// The video, its swipe layer and its overlays. Portrait confines them to a 16:9 box under the header;
+    /// landscape keeps them full-bleed. The same view tree serves both so rotation never rebuilds the surface.
+    @ViewBuilder
+    func variantDVideoRegion(geo: GeometryProxy) -> some View {
+        let portrait = !vm.isLandscape
+        ZStack {
+            videoLayers(geo: geo)
+            videoOverlays(geo: geo)
+        }
+        .frame(
+            width: portrait ? geo.size.width : nil,
+            height: portrait ? geo.size.width / PlayerDMetrics.videoAspect : nil
+        )
+        .mask(Rectangle().ignoresSafeArea(edges: portrait ? [] : .all))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, portrait ? PlayerDMetrics.headerHeight : 0)
+        // Locked: no tap, double tap, press, swipe or end-card reaches the player.
+        .allowsHitTesting(chrome.acceptsPlayerActions)
+    }
+
+    @ViewBuilder
+    func variantDChrome(geo: GeometryProxy) -> some View {
+        Group {
+            if !vm.isLandscape {
+                variantDControls(.portrait)
+            } else {
+                switch chrome.mode {
+                case .controls:
+                    variantDControls(.landscape).transition(.opacity)
+                case .clean:
+                    EmptyView()
+                case .locked:
+                    PlayerDUnlockButton {
+                        chrome.unlock()
+                    }
+                    .transition(.opacity)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: chrome.mode)
+    }
+
+    private func variantDControls(_ layout: PlayerDControls.Layout) -> some View {
+        PlayerDControls(
+            layout: layout,
+            video: video,
+            vm: vm,
+            pipController: $pipController,
+            isPiPActive: $isPiPActive,
+            showMoreMenu: $showMoreMenu,
+            showQualityPicker: $showQualityPicker,
+            showSpeedPicker: $showSpeedPicker,
+            showAudioTrackPicker: $showAudioTrackPicker,
+            showSleepTimerPicker: $showSleepTimerPicker,
+            hidesOrientationButton: store.settings.landscapeAlwaysPlay,
+            actions: PlayerDActions(
+                back: { variantDBack() },
+                toLandscape: { variantDRequestLandscape() },
+                toPortrait: { variantDRequestPortrait() },
+                lockTouch: { chrome.lock() },
+                toggleCaptions: { variantDToggleCaptions() },
+                activity: { chromeActivity += 1 }
+            )
+        )
+    }
+}
+
+// MARK: - Actions
+
+struct PlayerDActions {
+    var back: () -> Void
+    var toLandscape: () -> Void
+    var toPortrait: () -> Void
+    var lockTouch: () -> Void
+    var toggleCaptions: () -> Void
+    /// Any control tap; restarts the inactivity timer.
+    var activity: () -> Void
+}
+
+// MARK: - Unlock
+
+/// The only control while the touch lock is on.
+struct PlayerDUnlockButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: AppSymbol.touchUnlock)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: PlayerDMetrics.unlockDiameter, height: PlayerDMetrics.unlockDiameter)
+                .background(Color.black.opacity(0.55), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: AppMetrics.borderWidth))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Unlock controls", bundle: .module))
+        .accessibilityIdentifier("player.touchUnlockButton")
+    }
+}
+
+// MARK: - Controls
+
+struct PlayerDControls: View {
+    enum Layout { case portrait, landscape }
+
+    let layout: Layout
+    let video: Video
+    let vm: PlaybackViewModel
+    @Binding var pipController: AVPictureInPictureController?
+    @Binding var isPiPActive: Bool
+    @Binding var showMoreMenu: Bool
+    @Binding var showQualityPicker: Bool
+    @Binding var showSpeedPicker: Bool
+    @Binding var showAudioTrackPicker: Bool
+    @Binding var showSleepTimerPicker: Bool
+    /// "Landscape always play" pins the player to landscape, so there is no Portrait button.
+    let hidesOrientationButton: Bool
+    let actions: PlayerDActions
+
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        switch layout {
+        case .portrait: portrait
+        case .landscape: landscape
+        }
+    }
+
+    // MARK: Portrait
+
+    private var portrait: some View {
+        VStack(spacing: 0) {
+            titleBlock
+                .padding(.horizontal, AppMetrics.Spacing.large)
+                .frame(maxWidth: .infinity, minHeight: PlayerDMetrics.headerHeight, alignment: .leading)
+                .frame(height: PlayerDMetrics.headerHeight)
+            // The video sits here; PlayerView draws it under this slot.
+            Color.clear
+                .aspectRatio(PlayerDMetrics.videoAspect, contentMode: .fit)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            VStack(spacing: AppMetrics.Spacing.small) {
+                chapterTitle
+                PlayerScrubBar(vm: vm)
+                timeRow
+                portraitTransportRow
+                portraitActionRow
+                secondaryStrip
+                PlayerQuickAccessRow(
+                    vm: vm,
+                    showQualityPicker: $showQualityPicker,
+                    showSpeedPicker: $showSpeedPicker,
+                    showAudioTrackPicker: $showAudioTrackPicker,
+                    showSleepTimerPicker: $showSleepTimerPicker
+                )
+            }
+            .padding(.bottom, AppMetrics.Spacing.large)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Row 1: seek back, play or pause, seek forward. Seek back sits over CC and seek forward over
+    /// Landscape (row 2 uses four equal columns), so the trio is symmetric about the centre.
+    private var portraitTransportRow: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                seekButton(forward: false, diameter: PlayerDMetrics.seekDiameter)
+                    .frame(maxWidth: .infinity)
+                seekButton(forward: true, diameter: PlayerDMetrics.seekDiameter)
+                    .frame(maxWidth: .infinity)
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            }
+            playPauseButton(diameter: PlayerDMetrics.transportDiameter)
+        }
+        .disabled(vm.isLoading)
+        .opacity(vm.isLoading ? AppMetrics.disabledOpacity : 1)
+    }
+
+    /// Row 2: Back, CC, Landscape, More.
+    private var portraitActionRow: some View {
+        HStack(spacing: 0) {
+            labelledButton(
+                symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
+                id: "player.backButton"
+            ) { actions.back() }
+            .frame(maxWidth: .infinity)
+            captionsButton(showsTitle: true)
+                .frame(maxWidth: .infinity)
+            if hidesOrientationButton {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            } else {
+                labelledButton(
+                    symbol: AppSymbol.toLandscape, title: String(localized: "Landscape", bundle: .module),
+                    id: "player.orientationButton"
+                ) { actions.toLandscape() }
+                .frame(maxWidth: .infinity)
+            }
+            moreButton
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, AppMetrics.Spacing.small)
+    }
+
+    // MARK: Landscape
+
+    private var landscape: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.black.opacity(0.6), .clear, .clear, .black.opacity(0.6)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+
+            // Top left: title, channel and the secondary controls.
+            VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
+                titleBlock
+                secondaryStrip
+            }
+            .padding(.trailing, 230)
+            .padding(.horizontal, AppMetrics.Spacing.large)
+            .padding(.top, AppMetrics.Spacing.small)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            // Top right: return to the list (outlined) and portrait (filled).
+            HStack(spacing: AppMetrics.Spacing.small) {
+                Button {
+                    actions.back()
+                } label: {
+                    Label {
+                        Text("Return to list", bundle: .module)
+                    } icon: {
+                        Image(systemName: AppSymbol.returnToList)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, AppMetrics.Spacing.medium)
+                    .frame(minHeight: PlayerDMetrics.target)
+                    .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: AppMetrics.borderWidth))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("player.returnToListButton")
+                if !hidesOrientationButton {
+                    Button {
+                        actions.toPortrait()
+                    } label: {
+                        Label {
+                            Text("Portrait", bundle: .module)
+                        } icon: {
+                            Image(systemName: AppSymbol.toPortrait)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, AppMetrics.Spacing.medium)
+                        .frame(minHeight: PlayerDMetrics.target)
+                        .background(PlayerDMetrics.neutralFill, in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("player.orientationButton")
+                }
+            }
+            .padding(.horizontal, AppMetrics.Spacing.large)
+            .padding(.top, AppMetrics.Spacing.small)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+
+            // Right rail: seek values, play or pause, CC, touch lock.
+            VStack(spacing: AppMetrics.Spacing.xSmall) {
+                railSeekButton(forward: false)
+                playPauseButton(diameter: PlayerDMetrics.target)
+                railSeekButton(forward: true)
+                captionsButton(showsTitle: false)
+                Button {
+                    actions.lockTouch()
+                } label: {
+                    roundIcon(AppSymbol.touchLock, diameter: PlayerDMetrics.target)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Lock controls", bundle: .module))
+                .accessibilityIdentifier("player.touchLockButton")
+            }
+            .padding(.horizontal, AppMetrics.Spacing.large)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+
+            // Bottom: progress bar with More at the bottom of the rail.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: 0) {
+                    VStack(spacing: AppMetrics.Spacing.xSmall) {
+                        chapterTitle
+                        PlayerQuickAccessRow(
+                            vm: vm,
+                            showQualityPicker: $showQualityPicker,
+                            showSpeedPicker: $showSpeedPicker,
+                            showAudioTrackPicker: $showAudioTrackPicker,
+                            showSleepTimerPicker: $showSleepTimerPicker,
+                            horizontalPadding: 20
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        ZStack(alignment: .top) {
+                            PlayerScrubBar(vm: vm)
+                            timeRow.allowsHitTesting(false)
+                        }
+                    }
+                    moreButton
+                        // The track sits 44 pt below the top of the 60 pt bar; centre More on it.
+                        .offset(y: 6)
+                        .padding(.trailing, AppMetrics.Spacing.large)
+                }
+            }
+        }
+    }
+
+    // MARK: Shared pieces
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(vm.playerInfo?.video.title ?? video.title)
+                .font(.headline)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .accessibilityIdentifier("player.titleLabel")
+            let channelId = vm.playerInfo?.video.channelId ?? video.channelId
+            let channelTitle = vm.playerInfo?.video.channelTitle ?? video.channelTitle
+            Button {
+                guard let cid = channelId, !cid.isEmpty else { return }
+                // Presented without a NavigationStack: post the shared notification, then dismiss.
+                NotificationCenter.default.post(
+                    name: .openChannel, object: nil, userInfo: ["channelId": cid])
+                dismiss()
+            } label: {
+                Text(channelTitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(1)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("player.channelName")
+            .disabled(channelId == nil || channelId?.isEmpty == true)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    @ViewBuilder
+    private var chapterTitle: some View {
+        if let chapter = vm.currentChapter {
+            Text(chapter.title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var timeRow: some View {
+        HStack {
+            Text(formatDuration(vm.currentTime))
+                .accessibilityIdentifier("player.currentTimeLabel")
+            Spacer()
+            Text(formatDuration(vm.duration))
+                .accessibilityIdentifier("player.durationLabel")
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.white.opacity(0.8))
+        .padding(.horizontal, 20)
+    }
+
+    private func roundIcon(_ symbol: String, diameter: CGFloat, font: CGFloat = 18) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: font, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: diameter, height: diameter)
+            .background(PlayerDMetrics.neutralFill, in: Circle())
+            .contentShape(Circle())
+    }
+
+    private func labelledButton(
+        symbol: String, title: String, id: String, action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            action()
+        } label: {
+            HStack(spacing: AppMetrics.Spacing.xSmall) {
+                Image(systemName: symbol)
+                Text(title).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(minHeight: PlayerDMetrics.target)
+            .background(PlayerDMetrics.neutralFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func playPauseButton(diameter: CGFloat) -> some View {
+        let symbol = vm.videoEnded ? "arrow.counterclockwise" : (vm.isPlaying ? AppSymbol.pause : AppSymbol.play)
+        let label =
+            vm.videoEnded
+            ? String(localized: "Replay", bundle: .module)
+            : (vm.isPlaying ? String(localized: "Pause", bundle: .module) : String(localized: "Play", bundle: .module))
+        return Button {
+            actions.activity()
+            vm.togglePlayPause()
+        } label: {
+            roundIcon(symbol, diameter: diameter, font: diameter > PlayerDMetrics.target ? 26 : 20)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("player.playPauseButton")
+    }
+
+    private func seekSeconds(forward: Bool) -> Int {
+        forward ? store.settings.seekForwardSeconds : store.settings.seekBackSeconds
+    }
+
+    private func seekLabel(forward: Bool) -> String {
+        let seconds = seekSeconds(forward: forward)
+        return forward
+            ? String(localized: "Forward \(seconds) seconds", bundle: .module)
+            : String(localized: "Back \(seconds) seconds", bundle: .module)
+    }
+
+    /// Portrait seek: the numbered SF Symbol glyph in a round control.
+    private func seekButton(forward: Bool, diameter: CGFloat) -> some View {
+        let seconds = seekSeconds(forward: forward)
+        return Button {
+            actions.activity()
+            vm.seekRelative(seconds: forward ? Double(seconds) : -Double(seconds))
+        } label: {
+            roundIcon(
+                forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds),
+                diameter: diameter, font: 24)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(seekLabel(forward: forward))
+        .accessibilityIdentifier(forward ? "player.seekForwardButton" : "player.seekBackButton")
+    }
+
+    /// Landscape seek: the explicit signed value on the rail.
+    private func railSeekButton(forward: Bool) -> some View {
+        let seconds = seekSeconds(forward: forward)
+        return Button {
+            actions.activity()
+            vm.seekRelative(seconds: forward ? Double(seconds) : -Double(seconds))
+        } label: {
+            Text(forward ? "+\(seconds)" : "\u{2212}\(seconds)")
+                .font(.callout.weight(.bold).monospacedDigit())
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.7)
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .background(PlayerDMetrics.neutralFill, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(seekLabel(forward: forward))
+        .accessibilityIdentifier(forward ? "player.seekForwardButton" : "player.seekBackButton")
+    }
+
+    /// CC toggles captions. Without a caption track it is disabled and says why.
+    @ViewBuilder
+    private func captionsButton(showsTitle: Bool) -> some View {
+        let available = !vm.availableCaptions.isEmpty
+        let on = vm.selectedCaption != nil
+        Button {
+            actions.toggleCaptions()
+        } label: {
+            if showsTitle {
+                HStack(spacing: AppMetrics.Spacing.xSmall) {
+                    Image(systemName: on ? AppSymbol.captionsOn : AppSymbol.captions)
+                    Text("CC")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, AppMetrics.Spacing.medium)
+                .frame(minHeight: PlayerDMetrics.target)
+                .background(PlayerDMetrics.neutralFill, in: Capsule())
+                .contentShape(Capsule())
+            } else {
+                roundIcon(on ? AppSymbol.captionsOn : AppSymbol.captions, diameter: PlayerDMetrics.target)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!available)
+        .opacity(available ? 1 : AppMetrics.disabledOpacity)
+        .accessibilityLabel(Text("Captions", bundle: .module))
+        .accessibilityValue(
+            on ? Text("On", bundle: .module) : Text("Off", bundle: .module)
+        )
+        .accessibilityHint(available ? Text("") : Text("No captions available for this video", bundle: .module))
+        .accessibilityIdentifier("player.captionsButton")
+    }
+
+    private var moreButton: some View {
+        Button {
+            actions.activity()
+            showMoreMenu = true
+        } label: {
+            roundIcon(AppSymbol.more, diameter: PlayerDMetrics.target)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("More", bundle: .module))
+        .accessibilityIdentifier("player.moreButton")
+    }
+
+    // MARK: Secondary controls
+
+    /// Previous and next video, chapters, Picture in Picture, AirPlay and audio-only.
+    private var secondaryStrip: some View {
+        HStack(spacing: AppMetrics.Spacing.xSmall) {
+            stripButton(
+                symbol: AppSymbol.previousTrack, label: String(localized: "Previous video", bundle: .module),
+                id: "player.prevBtn", enabled: vm.hasPrevious && !vm.isLoading
+            ) { vm.playPrevious() }
+            if !vm.chapters.isEmpty {
+                stripButton(
+                    symbol: AppSymbol.previousChapter,
+                    label: String(localized: "Previous chapter", bundle: .module),
+                    id: "player.prevChapterBtn", enabled: vm.hasPreviousChapter && !vm.isLoading
+                ) { vm.skipToPreviousChapter() }
+                stripButton(
+                    symbol: AppSymbol.nextChapter, label: String(localized: "Next chapter", bundle: .module),
+                    id: "player.nextChapterBtn", enabled: vm.hasNextChapter && !vm.isLoading
+                ) { vm.skipToNextChapter() }
+            }
+            stripButton(
+                symbol: AppSymbol.nextTrack, label: String(localized: "Next video", bundle: .module),
+                id: "player.nextBtn", enabled: vm.hasNext
+            ) { vm.playNext() }
+            if store.settings.pipEnabled, let pip = pipController {
+                stripButton(
+                    symbol: isPiPActive ? "pip.exit" : "pip.enter",
+                    label: String(localized: "Picture in Picture", bundle: .module),
+                    id: "player.pipButton", enabled: true
+                ) {
+                    if isPiPActive { pip.stopPictureInPicture() } else { pip.startPictureInPicture() }
+                }
+            }
+            AirPlayRoutePickerView()
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .accessibilityLabel(Text("AirPlay", bundle: .module))
+                .accessibilityIdentifier("player.airPlayButton")
+            Button {
+                actions.activity()
+                vm.toggleAudioOnlyLive()
+                store.settings.audioOnlyMode = vm.isAudioOnlyMode
+            } label: {
+                Image(systemName: store.settings.audioOnlyMode ? "video" : AppSymbol.audioOnly)
+                    .font(.system(size: 18))
+                    .foregroundStyle(store.settings.audioOnlyMode ? Color.accentColor : .white)
+                    .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Audio only", bundle: .module))
+            .accessibilityIdentifier("player.audioOnlyButton")
+        }
+    }
+
+    private func stripButton(
+        symbol: String, label: String, id: String, enabled: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            actions.activity()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+                .foregroundStyle(enabled ? .white : .white.opacity(0.3))
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+}
+#endif
