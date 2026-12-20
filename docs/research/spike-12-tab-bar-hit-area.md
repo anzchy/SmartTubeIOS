@@ -13,7 +13,7 @@ underneath, while the label row worked. Reviewers disagreed on the cause:
 
 ## What the code does
 
-`TabBarLiquidGlassConfigurator.updateUIView` (`TabBarLiquidGlassConfigurator.swift:27-40`) runs whenever SwiftUI
+`TabBarLiquidGlassConfigurator.updateUIView` (`SmartTubeIOS/Sources/SmartTubeIOS/Views/TabBarLiquidGlassConfigurator.swift:27-40`) runs whenever SwiftUI
 updates the configurator. Each call schedules a lookup on the next main-queue tick. If it finds the live `UITabBar`,
 it assigns a fresh `UITabBarAppearance` to `standardAppearance` and `scrollEdgeAppearance`:
 
@@ -51,7 +51,9 @@ It ran with Liquid Glass on and with **Disable Liquid Glass** on.
 
 Run each of these with Liquid Glass on and off, with Reduce Transparency, and with and without the mini player:
 
-- **Real-finger taps** on the icon row over scrolled content: Settings, Home cards and the Library list.
+- **Real-finger taps** on the icon row, paired with taps on the label row, over scrolled content whose actionable
+  element under the bar is known: Settings rows, Home cards and the Library list. For each tap, record the element
+  underneath and which control received it.
 - **Bottom safe area:**
   - the last rows of Settings, Home and Library scroll clear of the bar;
   - with the mini player showing, the bar has a distinct boundary.
@@ -61,11 +63,13 @@ Run each of these with Liquid Glass on and off, with Reduce Transparency, and wi
 
 If a real device shows touches passing through, isolate the cause before fixing it:
 
-1. **Configurator:** repeat the failing tap with the configurator bypassed (for example, a debug build that skips
-   `TabBarLiquidGlassConfigurator`), keeping the same glass setting and mini-player state. If the problem goes away,
-   set the appearance only when `disableLiquidGlass` changes.
+1. **Configurator:** bypassing it would also change the bar's look (opaque mode comes from its writes), so instead
+   compare a debug build that applies the same appearance **once** per live `UITabBar` against the current repeated
+   writes, with the same glass setting and mini-player state. If the one-shot build fixes it, set the appearance only
+   when `disableLiquidGlass` changes.
 2. **Mini player:** separately, repeat with and without the mini player, with the configurator unchanged.
-3. If neither comparison changes the result, record the cause as the system floating bar and leave it unresolved.
+3. **System bar:** attribute it to the iOS floating bar only if a stock `TabView` with no configurator, over the
+   same scrolled content, reproduces it. Otherwise keep the cause unverified.
 
 Open a separate follow-up issue then; per this epic, the tab bar stays as it is.
 
@@ -75,6 +79,9 @@ Deferred to the real-device comparison; this epic keeps the current tab bar.
 
 - Disable Liquid Glass already gives users an opaque bar (it is off by default), and the probe found no hit-area
   difference between the two.
-- The probe never ran with the mini player showing. The TOS mini player (`Views/Player/TOSMiniPlayerView.swift`)
+- The probe never ran with the mini player showing. The TOS mini player (`SmartTubeIOS/Sources/SmartTubeIOS/Views/Player/TOSMiniPlayerView.swift`)
   uses `.regularMaterial` with no divider, and the AVPlayer mini player has only a top `Divider()`, so neither has a
-  distinct boundary against the bar today. Compare that on the device (see the checklist above) before deciding.
+  distinct boundary against the bar today.
+- To decide, build a device-only candidate: native tabs, an opaque bar, and an explicit mini-player boundary (for
+  example, a hairline plus an opaque mini-player background). Compare it with the current bar for real-finger taps,
+  content showing through, and last-row clearance.
