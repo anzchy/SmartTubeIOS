@@ -37,11 +37,16 @@ struct AuditObservation {
     static let tabNames: Set<String> = ["Home", "Search", "Library", "Settings"]
 
     var isTabBarButton: Bool { elementType == .button && Self.tabNames.contains(label) }
-    var underTabBar: Bool { !tabBar.isEmpty && frame.intersects(tabBar) && !isTabBarButton }
-    /// A feed card: a text element as wide as the content column (window minus 16 pt margins) and tall.
+    /// Content the tab bar occludes: identified (identifier or label), never a tab button, and its centre lies at
+    /// or below the top of the bar, so most of it is under the glass. Text that is merely near the bar is not.
+    var occludedByTabBar: Bool {
+        hasElement && !isTabBarButton && !(identifier.isEmpty && label.isEmpty) && !tabBar.isEmpty
+            && frame.height > 0 && frame.intersects(tabBar) && frame.midY >= tabBar.minY
+    }
+    /// A feed card: a tall text element nearly as wide as the content column (the margins differ per text size).
     var isFeedCard: Bool {
         hasElement && identifier.isEmpty && elementType == .staticText && frame.height > 150
-            && abs(frame.width - (window.width - 32)) < 1
+            && frame.width > window.width * 0.8 && frame.width <= window.width - 16
     }
 }
 
@@ -57,8 +62,8 @@ enum AuditElement {
     case none
     /// A descendant of the YouTube embed's web view (not the web view wrapper itself).
     case webViewContent
-    /// Content scrolled under the floating tab bar, never the tab buttons themselves.
-    case belowTabBar
+    /// Identified content mostly occluded by the floating tab bar, never the tab buttons themselves.
+    case occludedByTabBar
     /// A chip clipped by the screen edge (its frame extends beyond the window).
     case beyondWindowEdge(labels: [String])
 }
@@ -81,6 +86,8 @@ struct AuditRule {
     var requiresDisabled = false
     /// Most issues this rule may absorb in one audit (the measured count); one more is untriaged.
     var maxPerAudit: Int?
+    /// Rules that describe the same issues (one attributed to an element, one not) share one per-audit budget.
+    var budgetGroup: String?
     let reason: String
 
     func matches(_ obs: AuditObservation) -> Bool {
@@ -106,7 +113,7 @@ struct AuditRule {
         case .feedCard: obs.isFeedCard
         case .none: !obs.hasElement && symptom != nil && maxPerAudit != nil
         case .webViewContent: obs.hasElement && obs.elementType != .webView && obs.insideWebView()
-        case .belowTabBar: obs.hasElement && obs.underTabBar
+        case .occludedByTabBar: obs.occludedByTabBar
         case .beyondWindowEdge(let labels):
             obs.hasElement && labels.contains(obs.label) && obs.frame.maxX > obs.window.maxX
         }
@@ -117,7 +124,7 @@ enum AuditRules {
     /// The first matching rule, counting it against its per-audit maximum; `nil` is an untriaged issue.
     static func match(_ obs: AuditObservation, counts: inout [String: Int]) -> AuditRule? {
         guard let rule = table.first(where: { $0.matches(obs) }) else { return nil }
-        let key = "\(rule.id)|\(obs.screen)|\(obs.ax)"
+        let key = "\(rule.budgetGroup ?? rule.id)|\(obs.screen)|\(obs.ax)"
         counts[key, default: 0] += 1
         if let limit = rule.maxPerAudit, counts[key, default: 0] > limit { return nil }
         return rule
@@ -139,11 +146,14 @@ enum AuditRules {
             screens: [
                 "home", "search-empty", "search-results", "library", "channel", "settings-root", "settings-layout",
             ], size: .any,
-            types: .contrast, element: .belowTabBar,
-            reason: "Rows under the Liquid Glass tab bar: the audit samples the glass. Tab buttons are never exempt."),
+            types: .contrast, element: .occludedByTabBar, budgetGroup: "under-tab-bar",
+            reason:
+                "Identified rows mostly under the Liquid Glass tab bar (centre below the bar top): the audit samples the glass. Tab buttons and visible text are never exempt."
+        ),
         AuditRule(
             id: "N3", kind: .nonDefect, screens: ["settings-root"], size: .defaultOnly, types: .contrast,
-            element: .labels(["Account", "Appearance", "Feed"]), symptom: "nearly passed",
+            element: .labels(["Account", "Appearance", "Feed"]), symptom: "nearly passed", maxPerAudit: 3,
+            budgetGroup: "settings-headers",
             reason:
                 "System-styled section headers of the grouped Settings form (secondary label on grouped background)."),
         AuditRule(
@@ -212,7 +222,7 @@ enum AuditRules {
         AuditRule(
             id: "D3b", kind: .knownDefect, screens: ["native-portrait"], size: .defaultOnly, types: sizeTypes,
             element: .labels(["Auto", "Off", "Normal"]),
-            reason: "Default size: the speed, quality and caption pills use fixed-height single-line labels."),
+            reason: "Default size: the speed, quality and sleep-timer pills use fixed-height single-line labels."),
         AuditRule(
             id: "D3c", kind: .knownDefect, screens: ["native-landscape"], size: .defaultOnly, types: sizeTypes,
             element: titleAndChannel,
@@ -225,7 +235,7 @@ enum AuditRules {
             id: "D5", kind: .knownDefect, screens: ["channel"], size: .defaultOnly, types: .contrast,
             element: .labels(["Follow"]), symptom: "nearly passed", reason: "Channel Follow button text contrast."),
         AuditRule(
-            id: "D7a", kind: .knownDefect, screens: ["channel"], size: .axOnly, types: .contrast, element: .feedCard,
+            id: "D7a", kind: .knownDefect, screens: ["channel"], size: .any, types: .contrast, element: .feedCard,
             reason: "Contrast inside a video card (grey glyph on a placeholder thumbnail, or secondary text)."),
         AuditRule(
             id: "D7c", kind: .knownDefect, screens: ["home"], size: .defaultOnly, types: .contrast,
@@ -240,7 +250,31 @@ enum AuditRules {
             id: "D8b", kind: .knownDefect, screens: ["native-landscape"], size: .any, types: .contrast,
             element: .labels(["Portrait", "Off"]),
             reason:
-                "White rail and top buttons drawn over the live video frame: contrast depends on the frame (intermittent)."
+                "White Portrait button and Sleep Timer pill (label Off) drawn over the live video frame: contrast depends on the frame (intermittent)."
+        ),
+        AuditRule(
+            id: "D7d", kind: .knownDefect, screens: ["home"], size: .axOnly, types: .contrast, element: .feedCard,
+            maxPerAudit: 2,
+            reason:
+                "Home feed card at AX-XXXL flagged for contrast (measured 1 per audit; formerly exempted as under the tab bar, but its text lies above the bar)."
+        ),
+        AuditRule(
+            id: "D11", kind: .knownDefect, screens: ["settings-root"], size: .defaultOnly, types: .contrast,
+            element: .labels(["SponsorBlock"]), maxPerAudit: 1,
+            reason:
+                "Last visible Settings row (label SponsorBlock), drawn mostly above the tab bar, flagged for contrast; not occluded, so not a tab-bar non-defect."
+        ),
+        AuditRule(
+            id: "D14", kind: .knownDefect, screens: ["settings-root"], size: .axOnly, types: .contrast,
+            element: .labels(["Accent Color"]), maxPerAudit: 1,
+            reason:
+                "Settings row Accent Color at AX-XXXL, centre above the tab bar top, flagged for contrast; not occluded, so not a tab-bar non-defect."
+        ),
+        AuditRule(
+            id: "D15", kind: .knownDefect, screens: ["search-empty"], size: .defaultOnly, types: .contrast,
+            element: .labels(["workout"]), maxPerAudit: 1,
+            reason:
+                "Last visible Search suggestion (label workout) sits just above the tab bar, not under it, and is flagged for contrast (intermittent)."
         ),
         AuditRule(
             id: "D7b", kind: .knownDefect, screens: ["channel"], size: .defaultOnly, types: sizeTypes,
@@ -255,30 +289,30 @@ enum AuditRules {
     /// Nothing can be located, so each rule pins screen, size, type, the symptom text and the measured count.
     /// One more issue of the same kind exceeds the count and fails. Screenshots were reviewed manually.
     private static let unlocated: [AuditRule] = [
-        located("U1", ["home"], .any, .contrast, "Contrast failed", 1),
-        located("U2", ["library", "native-portrait", "search-empty"], .axOnly, .contrast, "Contrast failed", 1),
-        located("U3", ["search-empty"], .defaultOnly, .contrast, "Contrast failed", 2),
-        located("U4", ["search-results"], .defaultOnly, .contrast, "Contrast failed", 1),
-        located("U5", ["channel"], .any, .elementDetection, "Potentially inaccessible text", 1),
-        located("U6", ["tos-portrait"], .defaultOnly, .textClipped, "Text clipped", 1),
-        // The dimmed CC label of the TOS band (rule N10b) is sometimes reported without its element.
-        located("U11", ["tos-portrait"], .defaultOnly, .contrast, "Contrast failed", 1),
-        located("U7", ["native-portrait"], .defaultOnly, .textClipped, "Text clipped", 1),
+        located("U1", ["home"], .any, .contrast, ("Contrast failed", 1)),
+        located("U3", ["search-empty"], .defaultOnly, .contrast, ("Contrast failed", 2)),
+        located("U4", ["search-results"], .defaultOnly, .contrast, ("Contrast failed", 1)),
         // Settings: the audit attributes these six rows (section headers, rows under the tab bar) to an element in
-        // some runs (rules N2, N3) and to none in others; the counts are the same.
-        located("U8", ["settings-root"], .defaultOnly, .contrast, "nearly passed", 3),
-        located("U9", ["settings-root"], .defaultOnly, .contrast, "Contrast failed", 3),
-        located("U10", ["settings-root"], .axOnly, .contrast, "Contrast failed", 1),
-        located("D1u", ["native-portrait"], .axOnly, .textClipped, "Text clipped", 5),
+        // some runs (rules N2, N3) and to none in others; each pair shares one budget, so the total cannot grow.
+        located("U8", ["settings-root"], .defaultOnly, .contrast, ("nearly passed", 3), group: "settings-headers"),
+        located("U9", ["settings-root"], .defaultOnly, .contrast, ("Contrast failed", 3), group: "under-tab-bar"),
+        located("U10", ["settings-root"], .axOnly, .contrast, ("Contrast failed", 1)),
+        located("D1u", ["native-portrait"], .axOnly, .textClipped, ("Text clipped", 5)),
+        // Unattributed and unverified: no element, so no cause was established. Listed as defects, not non-defects.
+        located("D9", ["channel"], .any, .elementDetection, ("Potentially inaccessible text", 1)),
+        located("D10", ["search-empty", "library", "native-portrait"], .axOnly, .contrast, ("Contrast failed", 1)),
+        located("D3u", ["native-portrait"], .defaultOnly, .textClipped, ("Text clipped", 1)),
+        located("D12", ["tos-portrait"], .defaultOnly, .contrast, ("Contrast failed", 1)),
+        located("D13", ["tos-portrait"], .defaultOnly, .textClipped, ("Text clipped", 1)),
     ]
 
     private static func located(
         _ id: String, _ screens: Set<String>, _ size: AuditRule.Size, _ type: XCUIAccessibilityAuditType,
-        _ symptom: String, _ count: Int
+        _ budget: (symptom: String, count: Int), group: String? = nil
     ) -> AuditRule {
         AuditRule(
             id: id, kind: id.hasPrefix("D") ? .knownDefect : .nonDefect, screens: screens, size: size, types: type,
-            element: .none, symptom: symptom, maxPerAudit: count,
+            element: .none, symptom: budget.symptom, maxPerAudit: budget.count, budgetGroup: group,
             reason: "Reported without an element; matched by screen, size, type, symptom and measured count.")
     }
 }

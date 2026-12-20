@@ -200,6 +200,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     private func tosPortrait(ax: Bool) throws {
+        // Register for the bridge-ready notification before launching so it cannot be missed.
+        let bridgeReady = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.ready")
         launch(
             [
                 "--uitesting-enable-tos-player-on-ios", "--uitesting-deeplink-video=\(Self.videoID)",
@@ -208,10 +210,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         guard app.buttons["tosPlayer.backButton"].firstMatch.waitForExistence(timeout: 30) else {
             try captureAndSkip("TOS player did not open (network)", in: app)
         }
-        // Ready: the web view is up and its JS bridge has reported a player state.
-        let ready = app.descendants(matching: .any).matching(identifier: "tosPlayer.stateLabel")
-        guard app.webViews.firstMatch.waitForExistence(timeout: 20), waitFor(ready, timeout: 20) else {
-            try captureAndSkip("TOS web view did not become ready (network)", in: app)
+        // Ready: the web view is up and its JS bridge has reported that the player is ready (duration known).
+        guard app.webViews.firstMatch.waitForExistence(timeout: 20),
+            XCTWaiter().wait(for: [bridgeReady], timeout: 30) == .completed
+        else {
+            try captureAndSkip("TOS player bridge never reported ready (network)", in: app)
         }
         try audit("tos-portrait", ax: ax)
     }
@@ -248,10 +251,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Quick-access row exists at AX-XXXL")
         let screen = app.windows.firstMatch.frame
         let before = row.frame
+        let hittableBefore = row.isHittable
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
         let after = row.frame
-        report += "[swipe] window=\(screen) row before=\(before) hittable=\(row.isHittable) after=\(after)\n"
+        report += "[swipe] window=\(screen) row before=\(before) hittable=\(hittableBefore) after=\(after)\n"
         report += "[swipe] moved=\(after.minY != before.minY) hittable after=\(row.isHittable)\n"
         XCTAssertLessThan(after.minY, before.minY, "The AX portrait layout must scroll under a swipe")
         XCTAssertTrue(row.isHittable, "The quick-access row must be reachable after the swipe")

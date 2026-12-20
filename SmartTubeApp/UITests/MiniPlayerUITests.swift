@@ -8,16 +8,18 @@ import XCTest
 
 #if os(iOS)
 
-// Taps a grid of points across the tab bar (and the mini player when shown) and records which tab each point
-// selects. It takes about 21 minutes, so it is opt-in:
+// Taps a grid of points across the tab bar, with and without the mini player shown above it, and records which
+// tab each point selects. It takes about 21 minutes, so it is opt-in:
 //
 //     TEST_RUNNER_RUN_TAB_HIT_MAP=1 xcodebuild test-without-building ... -only-testing:SmartTubeUITests/TabBarHitMapUITests
 //
 // Every probe starts from a tab far from the probed point, verifies that this baseline is selected, taps the
 // point, and waits for the selection to settle. Assertions are strict except for the one measured finding of #12
 // (docs/verification/ios-sim-verification.md): the Search and Library hit regions are about 40 pt tall (bottom row
-// dead), below 44 pt; floor `shortTabFloor`. It is wrapped in `XCTExpectFailure(strict: true)` so any change,
-// better or worse, is noticed. The dead strip between Home and Search seen with an adjacent baseline did not
+// dead), below 44 pt. That shortfall sits in `XCTExpectFailure(strict: true)` blocks, and its measured bounds
+// (`shortTabHeight`, an empty bottom row) are also asserted outside them, per tab and per mini-player state, so a
+// recovery or a worsening of either tab fails. Sizes are conservative: the span between confirmed hits, with edges
+// refined to 1 pt, never padded by a sampling step. The dead strip between Home and Search seen with an adjacent baseline did not
 // reproduce with a far baseline (it was a measurement artefact), so no exception exists for it.
 final class TabBarHitMapUITests: XCTestCase {
 
@@ -41,10 +43,17 @@ final class TabBarHitMapUITests: XCTestCase {
     private static let minimumTarget: CGFloat = 44
     /// Measured finding: Search and Library respond for about 40 pt; they must not get worse than this floor.
     private static let shortTabs: Set<String> = ["Search", "Library"]
-    private static let shortTabFloor: CGFloat = 36
+    /// Bounds of the measured vertical span between confirmed hits (1 pt resolution) of a short tab.
+    private static let shortTabHeight: ClosedRange<CGFloat> = 38...40
+    /// Sample rows from this offset below the buttons' top are "bottom" rows (the dead strip of the short tabs).
+    private static let shortTabReach: CGFloat = 36
+    /// Samples this close to a button's left or right edge are edge cases of the measured finding.
+    private static let edgeInset: CGFloat = 12
 
     private var app: XCUIApplication!
     private var sweepLog = ""
+    private var expectMiniPlayer = false
+    private var miniPlayerLost = false
 
     override func setUpWithError() throws {
         try XCTSkipUnless(
@@ -103,6 +112,10 @@ final class TabBarHitMapUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
         // A hit leaves the baseline; a dead point never does, so this wait times out for those only.
         _ = wait(base, "isSelected == false", timeout: 0.8)
+        if expectMiniPlayer, !miniPlayerLost, !app.otherElements["miniPlayer.bar"].firstMatch.exists {
+            miniPlayerLost = true
+            XCTFail("The mini player disappeared during the probe at (\(Int(x)),\(Int(y)))")
+        }
         let current = bar.buttons.matching(NSPredicate(format: "isSelected == true")).firstMatch
         guard current.waitForExistence(timeout: 2) else {
             XCTFail("No tab is selected after the tap at (\(Int(x)),\(Int(y)))")
@@ -160,17 +173,18 @@ final class TabBarHitMapUITests: XCTestCase {
 
     /// The bottom sample row of Search and Library is the measured finding (their hit region ends near 40 pt).
     private func isShortBottom(tab name: String, y: CGFloat, tabs: [Tab]) -> Bool {
-        Self.shortTabs.contains(name) && y >= (tabs.map(\.frame.minY).min() ?? 0) + Self.shortTabFloor
+        Self.shortTabs.contains(name) && y >= (tabs.map(\.frame.minY).min() ?? 0) + Self.shortTabReach
     }
 
-    /// Per tab and row: one contiguous run at least 44 pt wide (sampling resolution added).
+    /// Per tab and row: one contiguous run whose span between confirmed hits is at least 44 pt (no sampling step
+    /// added: a region 36 pt wide must not pass as 48 pt).
     private func assertWidths(_ samples: [Sample], tabs: [Tab]) {
         for tab in tabs {
             for y in Set(samples.map(\.y)).sorted() where !isShortBottom(tab: tab.name, y: y, tabs: tabs) {
                 let hits = samples.filter { $0.y == y && $0.selected == tab.name && !$0.dead }.map(\.x)
                 let found = runs(hits)
                 XCTAssertEqual(found.count, 1, "\(tab.name) has \(found.count) hit regions at y=\(Int(y))")
-                let widest = found.map { $0.last - $0.first + Self.horizontalStep }.max() ?? 0
+                let widest = found.map { $0.last - $0.first }.max() ?? 0
                 XCTAssertGreaterThanOrEqual(
                     widest, Self.minimumTarget, "\(tab.name) hit region at y=\(Int(y)) is too narrow")
             }
@@ -188,13 +202,28 @@ final class TabBarHitMapUITests: XCTestCase {
             wrong.isEmpty, "Wrong-tab points: " + wrong.map { "(\(Int($0.x)),\(Int($0.y)))" }.joined(separator: " "))
     }
 
-    /// The only dead points allowed are the bottom row over Search and Library (the measured finding).
+    private func describe(_ list: [Sample]) -> String {
+        list.map { "(\(Int($0.x)),\(Int($0.y)))" }.joined(separator: " ")
+    }
+
+    /// Dead points are only allowed in the bottom row over Search and Library; and that row must stay unresponsive
+    /// for those tabs (measured bound, outside the expected failure) so a recovery is noticed as well.
     private func assertDeadPoints(_ samples: [Sample], tabs: [Tab]) {
         let dead = samples.filter(\.dead)
         let known = dead.filter { isShortBottom(tab: $0.owner.name, y: $0.y, tabs: tabs) }
-        let others = dead.filter { d in !known.contains { $0.x == d.x && $0.y == d.y } }
-        func describe(_ list: [Sample]) -> String { list.map { "(\(Int($0.x)),\(Int($0.y)))" }.joined(separator: " ") }
+        let others = dead.filter { sample in !known.contains { $0.x == sample.x && $0.y == sample.y } }
         XCTAssertTrue(others.isEmpty, "Unexpected dead points: " + describe(others))
+        // Measured: the bottom row is dead except one sample on the very edge of a button (Library, x 290, y 840).
+        for tab in tabs where Self.shortTabs.contains(tab.name) {
+            let responding = samples.filter {
+                $0.selected == tab.name && isShortBottom(tab: tab.name, y: $0.y, tabs: tabs)
+                    && $0.x > tab.frame.minX + Self.edgeInset && $0.x < tab.frame.maxX - Self.edgeInset
+            }
+            XCTAssertTrue(
+                responding.isEmpty,
+                "\(tab.name) responds inside its bottom row now (measured finding changed, update #12): "
+                    + describe(responding))
+        }
         XCTExpectFailure("#12: dead bottom row of Search and Library", strict: true) {
             XCTAssertTrue(known.isEmpty, "Dead bottom row: " + describe(known))
         }
@@ -207,18 +236,53 @@ final class TabBarHitMapUITests: XCTestCase {
         assertDeadPoints(samples, tabs: tabs)
     }
 
-    /// Height of the contiguous hit run through the top of the tab's button, swept down through its centre.
+    /// Height of the contiguous hit run through the centre of the tab's button, swept down in coarse steps and
+    /// then refined to 1 pt at the bottom end. The span runs from the top of the button (the first probe) to the last
+    /// confirmed hit, so it is a lower bound of the real height.
     private func verticalExtent(of tab: Tab, in tabs: [Tab]) -> (height: CGFloat, contiguous: Bool) {
         let base = baseline(for: tab.frame.midX, in: tabs)
-        var hits: [CGFloat] = []
-        for y in stride(from: tab.frame.minY, through: tab.frame.maxY + 2, by: Self.verticalStep) {
+        func hit(_ y: CGFloat) -> Bool {
             let selected = probe(x: tab.frame.midX, y: y, baseline: base.name)
-            sweepLog += "\(tab.name) y=\(Int(y)): \(selected ?? "none")\n"
-            if selected == tab.name { hits.append(y) }
+            sweepLog += "\(tab.name) y=\(y): \(selected ?? "none")\n"
+            return selected == tab.name
         }
-        guard let first = hits.first, let last = hits.last else { return (0, false) }
+        // Probes stay inside the button's own frame: above it is page content, below it the home indicator zone.
+        var hits: [CGFloat] = []
+        for y in stride(from: tab.frame.minY, through: tab.frame.maxY, by: Self.verticalStep) where hit(y) {
+            hits.append(y)
+        }
+        guard let first = hits.first, var last = hits.last else { return (0, false) }
         let contiguous = Int((last - first) / Self.verticalStep) + 1 == hits.count
-        return (last - first + Self.verticalStep, contiguous)
+        // Refine the bottom edge to 1 pt: the positions between the outermost coarse hit and its first coarse miss.
+        let outer = last
+        for offset in 1..<Int(Self.verticalStep) where outer + CGFloat(offset) <= tab.frame.maxY {
+            guard hit(outer + CGFloat(offset)) else { break }
+            last = outer + CGFloat(offset)
+        }
+        return (last - first, contiguous)
+    }
+
+    /// Per tab: contiguous, and at least 44 pt tall, except the measured short tabs, whose height is pinned both
+    /// ways outside the expected failure.
+    private func assertVertical(_ tabs: [Tab], label: String) {
+        for tab in tabs {
+            let (height, contiguous) = verticalExtent(of: tab, in: tabs)
+            attach(
+                "\(tab.name): height \(height) contiguous=\(contiguous)",
+                name: "hitregion-vertical-\(label)-\(tab.name)")
+            XCTAssertTrue(contiguous, "\(tab.name) vertical hit region is disconnected (\(label))")
+            if Self.shortTabs.contains(tab.name) {
+                XCTAssertTrue(
+                    Self.shortTabHeight.contains(height),
+                    "\(tab.name) vertical span \(height) left the measured band \(Self.shortTabHeight) (\(label))")
+                XCTExpectFailure("#12: \(tab.name) is shorter than 44 pt", strict: true) {
+                    XCTAssertGreaterThanOrEqual(height, Self.minimumTarget)
+                }
+            } else {
+                XCTAssertGreaterThanOrEqual(
+                    height, Self.minimumTarget, "\(tab.name) hit region is shorter than 44 pt (\(label))")
+            }
+        }
     }
 
     // MARK: Tests
@@ -237,20 +301,7 @@ final class TabBarHitMapUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
         let tabs = tabs()
         guard tabs.count == Self.expectedTabs.count else { return }
-        for tab in tabs {
-            let (height, contiguous) = verticalExtent(of: tab, in: tabs)
-            attach("\(tab.name): height \(height) contiguous=\(contiguous)", name: "hitregion-vertical-\(tab.name)")
-            XCTAssertTrue(contiguous, "\(tab.name) vertical hit region is disconnected")
-            if Self.shortTabs.contains(tab.name) {
-                XCTAssertGreaterThanOrEqual(
-                    height, Self.shortTabFloor, "\(tab.name) got worse than the measured shortfall")
-                XCTExpectFailure("#12: \(tab.name) is shorter than 44 pt", strict: true) {
-                    XCTAssertGreaterThanOrEqual(height, Self.minimumTarget)
-                }
-            } else {
-                XCTAssertGreaterThanOrEqual(height, Self.minimumTarget, "\(tab.name) hit region is shorter than 44 pt")
-            }
-        }
+        assertVertical(tabs, label: "no-miniplayer")
     }
 
     func testTabBarHitMapWithMiniPlayer() throws {
@@ -261,16 +312,21 @@ final class TabBarHitMapUITests: XCTestCase {
             try captureAndSkip("Native player did not open (network)", in: app)
         }
         back.tap()
-        guard app.otherElements["miniPlayer.bar"].firstMatch.waitForExistence(timeout: 10) else {
-            try captureAndSkip("Mini player did not appear", in: app)
+        let miniPlayer = app.otherElements["miniPlayer.bar"].firstMatch
+        guard miniPlayer.waitForExistence(timeout: 10) else {
+            XCTFail("Back from the player must show the mini player")
+            return
         }
         let tabs = tabs()
         guard tabs.count == Self.expectedTabs.count else { return }
-        let mini = app.otherElements["miniPlayer.bar"].firstMatch.frame
+        let mini = miniPlayer.frame
         let buttonsTop = tabs.map(\.frame.minY).min() ?? 0
         XCTAssertLessThanOrEqual(mini.maxY, buttonsTop + 1, "The mini player must sit above the tab buttons")
         attach("miniPlayer.bar frame=\(mini) tab buttons top=\(buttonsTop)", name: "hitregion-miniplayer")
+        expectMiniPlayer = true
         assertRegions(sampleGrid(tabs), tabs: tabs, label: "miniplayer")
+        assertVertical(tabs, label: "miniplayer")
+        XCTAssertFalse(miniPlayerLost, "The mini player must stay visible while probing")
     }
 }
 
