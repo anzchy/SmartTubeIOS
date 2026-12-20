@@ -13,6 +13,10 @@ Architecture map: docs/architecture.md · Glossary: CONTEXT.md · Decisions: doc
 - `just test-smoke` — hermetic UI smoke plan. `just test-ui` — live UI plan (needs signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline.
 
+## Scope: iOS only
+- Work targets iOS/iPadOS only. Skip all tvOS tasks: no tvOS builds (`just build-tvos`), no tvOS tests, no tvOS features or fixes, and no tvOS audit findings.
+- Do not change tvOS-only code paths (`#if os(tvOS)`, `*+tvOS.swift`, the tvOS app target). When shared code changes, guard iOS behaviour with `#if os(iOS)` so tvOS stays as it is.
+
 ## Rules that differ from defaults
 - Swift 6 strict concurrency everywhere. View models are `@MainActor @Observable`. No `ObservableObject`, `@Published`, Combine, `DispatchQueue`, completion handlers in new code.
 - `SmartTubeIOSCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit). Put platform code in `SmartTubeIOS`.
