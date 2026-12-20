@@ -36,6 +36,8 @@ extension TOSPlayerViewModel {
             guard let visible = json["controlsVisible"] as? Bool else { return }
             surfaceTapControlsVisible = visible
             surfaceTapRevision += 1
+            tosLog.notice(
+                "[surfaceTap] embed controlsVisible=\(visible, privacy: .public) revision=\(self.surfaceTapRevision)")
 
         case "ping":
             tosLog.notice("[ytCallback] JS<->Swift bridge ping received")

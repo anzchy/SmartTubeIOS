@@ -1,0 +1,85 @@
+import CoreGraphics
+import Testing
+
+@testable import SmartTubeIOSCore
+
+/// Variant D frame math for the YouTube embed player (#13): the video is a 16:9 rectangle and every
+/// app control sits outside it.
+@Suite("Embed player layout")
+struct EmbedPlayerLayoutTests {
+    private let aspect: CGFloat = 16.0 / 9.0
+
+    @Test("Portrait: the video is full width, 16:9, directly under the header")
+    func portraitVideo() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 393, height: 759), headerHeight: 64, controlBandWidth: 64)
+        #expect(!layout.isLandscape)
+        #expect(layout.video.minX == 0)
+        #expect(layout.video.minY == 64)
+        #expect(layout.video.width == 393)
+        #expect(abs(layout.video.height - 393 / aspect) < 0.001)
+    }
+
+    @Test("Portrait: header above, controls below, nothing overlaps the video")
+    func portraitRegionsDisjoint() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 393, height: 759), headerHeight: 64, controlBandWidth: 64)
+        #expect(layout.header == CGRect(x: 0, y: 0, width: 393, height: 64))
+        #expect(layout.controls.minY == layout.video.maxY)
+        #expect(layout.controls.maxY == 759)
+        #expect(!layout.controls.intersects(layout.video))
+        #expect(!layout.header.intersects(layout.video))
+    }
+
+    @Test("Landscape: the video is 16:9 against the leading edge with the band on the right")
+    func landscapeVideo() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 750, height: 353), headerHeight: 64, controlBandWidth: 64)
+        #expect(layout.isLandscape)
+        #expect(layout.video.minX == 0)
+        #expect(abs(layout.video.width / layout.video.height - aspect) < 0.001)
+        #expect(layout.controls.minX >= layout.video.maxX)
+        #expect(layout.controls.maxX == 750)
+        #expect(layout.controls.width >= 64)
+        #expect(!layout.controls.intersects(layout.video))
+        #expect(layout.header == .zero)
+    }
+
+    @Test("Landscape: a narrow container shrinks the video to leave room for the band")
+    func landscapeShrinksForBand() {
+        // Full height 353 would need 627 wide; 750 leaves 123 for the band.
+        let roomy = EmbedPlayerLayout(
+            container: CGSize(width: 750, height: 353), headerHeight: 0, controlBandWidth: 64)
+        #expect(roomy.video.height == 353)
+        // 640 wide cannot fit the full height plus a 64 pt band.
+        let tight = EmbedPlayerLayout(
+            container: CGSize(width: 640, height: 353), headerHeight: 0, controlBandWidth: 64)
+        #expect(tight.video.height < 353)
+        #expect(tight.controls.width >= 64)
+        // The shrunken video stays vertically centred.
+        #expect(abs(tight.video.midY - 353 / 2) < 0.001)
+    }
+
+    @Test("Landscape: the video never exceeds the container height")
+    func landscapeClamped() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 2000, height: 300), headerHeight: 0, controlBandWidth: 64)
+        #expect(layout.video.height == 300)
+        #expect(layout.video.maxX <= 2000 - 64)
+    }
+
+    @Test("A square container is treated as portrait")
+    func squareIsPortrait() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 500, height: 500), headerHeight: 64, controlBandWidth: 64)
+        #expect(!layout.isLandscape)
+    }
+
+    @Test("Degenerate containers produce empty frames instead of negative sizes")
+    func degenerate() {
+        let layout = EmbedPlayerLayout(
+            container: CGSize(width: 0, height: 0), headerHeight: 64, controlBandWidth: 64)
+        #expect(layout.video.width >= 0 && layout.video.height >= 0)
+        #expect(layout.controls.width >= 0 && layout.controls.height >= 0)
+    }
+}

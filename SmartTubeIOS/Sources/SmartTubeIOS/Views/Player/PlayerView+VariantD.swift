@@ -201,20 +201,22 @@ struct PlayerDActions {
 
 /// The only control while the touch lock is on.
 struct PlayerDUnlockButton: View {
+    var identifier = "player.touchUnlockButton"
+    var diameter = PlayerDMetrics.unlockDiameter
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: AppSymbol.touchUnlock)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.system(size: diameter * 0.39, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: PlayerDMetrics.unlockDiameter, height: PlayerDMetrics.unlockDiameter)
+                .frame(width: diameter, height: diameter)
                 .background(Color.black.opacity(0.55), in: Circle())
                 .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: AppMetrics.borderWidth))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Unlock controls", bundle: .module))
-        .accessibilityIdentifier("player.touchUnlockButton")
+        .accessibilityIdentifier(identifier)
     }
 }
 
