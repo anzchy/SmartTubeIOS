@@ -197,15 +197,20 @@ struct PlayerScrubVoiceOver: ViewModifier {
     let vm: PlaybackViewModel
     let seek: Step?
 
-    /// The position after a step, kept inside 0...duration.
+    /// True when the video has a finite, positive length: the only case with a seekable range to adjust within.
+    static func hasSeekableRange(duration: TimeInterval) -> Bool {
+        duration.isFinite && duration > 0
+    }
+
+    /// The position after a step, kept inside 0...duration. Without a seekable range the position is unchanged.
     static func target(from time: TimeInterval, delta: TimeInterval, duration: TimeInterval) -> TimeInterval {
-        let upper = duration > 0 ? duration : .greatestFiniteMagnitude
-        return min(max(time + delta, 0), upper)
+        guard hasSeekableRange(duration: duration), time.isFinite else { return time }
+        return min(max(time + delta, 0), duration)
     }
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let seek {
+        if let seek, Self.hasSeekableRange(duration: vm.duration) {
             content
                 // One element for VoiceOver: the drag surface and its markers have no useful children.
                 .accessibilityElement(children: .ignore)
@@ -225,9 +230,9 @@ struct PlayerScrubVoiceOver: ViewModifier {
                         break
                     }
                 }
-                .accessibilityIdentifier("player.progressBar")
         } else {
-            content.accessibilityIdentifier("player.progressBar")
+            // Unknown duration (or inert): no value and no adjustable action until a seekable range exists.
+            content
         }
     }
 }
