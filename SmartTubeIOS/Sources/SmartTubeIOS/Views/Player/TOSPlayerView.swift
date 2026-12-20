@@ -46,8 +46,8 @@ public struct TOSPlayerView: View {
     public var onFallback: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(SettingsStore.self) private var store
-    @Environment(AuthService.self) private var authService
+    @Environment(SettingsStore.self) var store
+    @Environment(AuthService.self) var authService
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(BrowseViewModel.self) private var browseVM
@@ -61,18 +61,18 @@ public struct TOSPlayerView: View {
     /// may still be mounted during a dismiss animation. `body` guards on it
     /// below and passes the unwrapped vm to all helper view-builders, so
     /// there is no force-unwrap anywhere in this file.
-    @Environment(TOSPlayerStateStore.self) private var tosState
+    @Environment(TOSPlayerStateStore.self) var tosState
     #endif
 
     /// Drives `commentsOverlay` (see moreButton's Comments row). Plain view state —
     /// mirrors PlayerView.showCommentsSheet, but doesn't need to survive
     /// minimize-to-mini-player like the vm-owned properties above.
-    @State private var showCommentsSheet = false
+    @State var showCommentsSheet = false
     /// Drives `chaptersOverlay` (see moreButton's Chapters row) — same rationale as
     /// showCommentsSheet above (#10).
-    @State private var showChaptersSheet = false
+    @State var showChaptersSheet = false
     /// Feedback alert for "Report Incorrect Segment" (#67) on either SponsorBlock toast.
-    @State private var reportSegmentAlert: DownloadAlertItem?
+    @State var reportSegmentAlert: DownloadAlertItem?
 
     #if os(iOS)
     // MARK: - Brightness/volume drag gesture state (#19)
@@ -83,10 +83,10 @@ public struct TOSPlayerView: View {
     /// Same idea for volume (right half) — captured from AVAudioSession.outputVolume.
     @State private var volumeDragStart: Float?
     /// One-shot request consumed by SystemVolumeControl's hidden MPVolumeView slider.
-    @State private var pendingVolume: Float?
+    @State var pendingVolume: Float?
     /// Drives GestureAdjustmentHUD — nil hides it. Cleared shortly after the drag ends
     /// rather than immediately, so the final value is visible for a moment.
-    @State private var gestureHUD: GestureAdjustmentInfo?
+    @State var gestureHUD: GestureAdjustmentInfo?
     @State private var hudDismissTask: Task<Void, Never>?
     #endif
 
@@ -94,14 +94,39 @@ public struct TOSPlayerView: View {
     /// Controls (back button, speed, more) are hidden on initial load and auto-hide
     /// after `controlsHideDelay` seconds when shown. Video-surface taps toggle
     /// them together with the embedded player controls without changing playback.
-    @State private var controlsVisible = false
+    @State var controlsVisible = false
     @State private var controlsHideTask: Task<Void, Never>? = nil
     private let controlsHideDelay: Double = 4
     /// User-forced landscape, independent of the device's physical rotation lock.
     /// See `tosPlayer.landscapeLockButton`'s doc comment.
-    @State private var isLandscapeLocked = false
+    @State var isLandscapeLocked = false
+
+    // MARK: Variant D state (iPhone, #13) — see TOSPlayerView+VariantD.swift
+    /// Controls, clean viewing or touch lock for the landscape band.
+    @State var chrome = PlayerChrome()
+    /// Bumped by every control tap so the inactivity timer restarts.
+    @State var chromeActivity = 0
+    /// True once the player's layout is landscape (width greater than height).
+    @State var layoutIsLandscape = false
+    /// A Portrait-button request, cleared by the next physical rotation.
+    @State var portraitRequested = false
+    /// The more sheet (speed, sleep timer, panels). Its presentation state holds the band on screen.
+    @State var moreSheet: TOSDSheet?
+    /// Height of the portrait more sheet: the area below the embed, so the sheet never covers it.
+    @State var variantDSheetHeight: CGFloat = 320
+    /// A player control has keyboard focus, which holds the band on screen.
+    @State var chromeControlFocused = false
+    @FocusState var focusedControl: String?
+    @Environment(\.accessibilityVoiceOverEnabled) var voiceOverEnabled
+    @Environment(\.dynamicTypeSize) var typeSize
+    /// Portrait header height; grows with the text size so accessibility sizes reflow.
+    @ScaledMetric(relativeTo: .headline) var variantDHeaderHeight = PlayerDMetrics.headerHeight
 
     private func showControls() {
+        guard !usesVariantD else {
+            revealChrome()
+            return
+        }
         controlsHideTask?.cancel()
         withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
         controlsHideTask = Task { @MainActor in
@@ -120,7 +145,7 @@ public struct TOSPlayerView: View {
     // gesture (brightnessDragStart/volumeDragStart) so a drag adjusts from
     // wherever the value currently is, rather than snapping to an absolute
     // position derived from touch coordinates.
-    private func handleVerticalDrag(isLeftHalf: Bool, translationY: CGFloat, viewHeight: CGFloat) {
+    func handleVerticalDrag(isLeftHalf: Bool, translationY: CGFloat, viewHeight: CGFloat) {
         if isLeftHalf {
             let start = brightnessDragStart ?? Float(UIScreen.main.brightness)
             if brightnessDragStart == nil { brightnessDragStart = start }
@@ -139,7 +164,7 @@ public struct TOSPlayerView: View {
         hudDismissTask?.cancel()
     }
 
-    private func endVerticalDrag() {
+    func endVerticalDrag() {
         brightnessDragStart = nil
         volumeDragStart = nil
         hudDismissTask?.cancel()
@@ -246,12 +271,28 @@ public struct TOSPlayerView: View {
                             vm?.startIfNeededWhenWindowReady()
                         }
                     )
+                    #if os(iOS)
+                    // The same web view serves every layout, so rotation resizes it instead
+                    // of rebuilding it. iPhone confines it to the 16:9 rectangle; iPad keeps
+                    // the full-bleed legacy layout.
+                    .frame(
+                        width: usesVariantD ? variantDLayout(geo).video.width : nil,
+                        height: usesVariantD ? variantDLayout(geo).video.height : nil
+                    )
+                    .offset(
+                        x: usesVariantD ? variantDLayout(geo).video.minX : 0,
+                        y: usesVariantD ? variantDLayout(geo).video.minY : 0
+                    )
+                    .ignoresSafeArea(edges: usesVariantD ? [] : .all)
+                    #else
                     .ignoresSafeArea()
+                    #endif
 
                     #if os(iOS)
-                    // Keep WebKit visible for YouTube's player checks, but cover its
-                    // white startup paints with a video-appropriate background.
-                    if !vm.isReady {
+                    // No cover over the embed while it starts: the black ZStack background and the web
+                    // view's own black (opaque, scroll view and under-page colours) avoid the white flash,
+                    // and YouTube's own frames and error UI stay visible (#13). iPad keeps its legacy cover.
+                    if !usesVariantD && !vm.isReady {
                         Color.black
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
@@ -289,13 +330,17 @@ public struct TOSPlayerView: View {
                             // matches the mini-player's ✕ (tosState.stop()), fully
                             // ending playback rather than continuing it in the background.
                             tosState.stop()
-                        }
+                        },
+                        // iPhone: only a drag that starts outside the embed acts (variant D).
+                        isEnabled: !variantDHoldsPanels,
+                        activeFrames: usesVariantD ? variantDSwipeFrames(geo) : nil
                     )
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
 
                     // MARK: Brightness/volume adjustment HUD (#19)
-                    if let gestureHUD {
+                    // iPhone draws it outside the video (see variantDChromeLayer).
+                    if let gestureHUD, !usesVariantD {
                         GestureAdjustmentHUD(info: gestureHUD)
                             .transition(.opacity)
                     }
@@ -313,35 +358,29 @@ public struct TOSPlayerView: View {
                     // Esc fully dismisses). A small fixed padding is enough to clear the
                     // status bar — see backButton's doc comment for why `topInset` must
                     // NOT be added here too.
-                    backButton(vm: vm)
-                        .opacity(controlsVisible ? 1 : 0)
-                        .allowsHitTesting(controlsVisible)
+                    if usesVariantD {
+                        // iPhone variant D (#13): everything the app draws sits outside the
+                        // video rectangle. See TOSPlayerView+VariantD.swift.
+                        variantDChromeLayer(vm: vm, geo: geo)
+                    } else {
+                        backButton(vm: vm)
+                            .opacity(controlsVisible ? 1 : 0)
+                            .allowsHitTesting(controlsVisible)
+                    }
                     #endif
 
-                    // MARK: SponsorBlock skip toast (bottom-centre)
-                    if let seg = vm.currentToastSegment {
-                        sponsorToast(for: seg, vm: vm)
-                    }
-
-                    // MARK: SponsorBlock undo-auto-skip toast (#20)
-                    if let seg = vm.recentAutoSkip {
-                        undoAutoSkipToast(for: seg, vm: vm)
-                    }
-
-                    // MARK: Comments overlay (triggered from moreButton)
-                    if showCommentsSheet {
-                        commentsOverlay(vm: vm)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                            .animation(.easeOut(duration: 0.2), value: showCommentsSheet)
-                    }
-
-                    // MARK: Chapters overlay (triggered from moreButton)
-                    if showChaptersSheet {
-                        chaptersOverlay(vm: vm)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                            .animation(.easeOut(duration: 0.2), value: showChaptersSheet)
-                    }
+                    #if os(iOS)
+                    if !usesVariantD { legacyOverlays(vm: vm) }
+                    #else
+                    legacyOverlays(vm: vm)
+                    #endif
                 }
+                #if os(iOS)
+                .onChange(of: geo.size, initial: true) { _, size in
+                    variantDSheetHeight = variantDLayout(geo).controls.height
+                    variantDLayoutChanged(isLandscape: size.width > size.height)
+                }
+                #endif
             }
             // Invisible AX label exposing player state for UI tests.
             // Mirrors player.titleLabel / player.probeStreamResult on PlayerView.
@@ -360,6 +399,8 @@ public struct TOSPlayerView: View {
                 .font(.caption2)
                 .allowsHitTesting(false)
                 .accessibilityIdentifier("tosPlayer.stateLabel")
+                // Whole seconds of playhead, so UI tests can tell that playback keeps advancing.
+                .accessibilityValue("\(Int(vm.currentTime))")
                 .accessibilityHidden(false)
             }
             .onAppear {
@@ -482,6 +523,10 @@ public struct TOSPlayerView: View {
             }
             #if os(iOS)
             .onChange(of: vm.surfaceTapRevision) { _, _ in
+                if usesVariantD {
+                    variantDSurfaceTap(userInitiated: vm.surfaceTapUserInitiated)
+                    return
+                }
                 if vm.surfaceTapControlsVisible {
                     showControls()
                 } else {
@@ -499,6 +544,8 @@ public struct TOSPlayerView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
                 let orientation = UIDevice.current.orientation
                 guard orientation.isValidInterfaceOrientation else { return }
+                // A real rotation replaces an earlier Portrait-button request.
+                portraitRequested = false
                 OrientationManager.shared.playerIsActive =
                     isLandscapeLocked || store.settings.landscapeAlwaysPlay || orientation.isLandscape
             }
@@ -512,11 +559,86 @@ public struct TOSPlayerView: View {
                 guard phase == .active else { return }
                 vm.handleForeground()
             }
+            // Variant D (#13): feed engine state into the chrome and run its inactivity timer.
+            .onChange(of: variantDIsPlaying(vm), initial: true) { _, playing in chrome.setPlaying(playing) }
+            .onChange(of: variantDHoldsControls, initial: true) { _, holding in chrome.setHoldingControls(holding) }
+            .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
+            #endif
+            #if os(iOS)
+            // Portrait: a sheet whose top stays below the embed. Landscape: an opaque full-screen cover (the
+            // web view stays mounted underneath, so playback continues). Neither can sit over the video.
+            .sheet(item: portraitMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
+            .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
+            .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
             #endif
             .alert(item: $reportSegmentAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
         )
+    }
+
+    /// SponsorBlock toasts and the comments and chapters panels drawn over the full-bleed embed
+    /// (macOS and iPad). iPhone variant D places them outside the video instead.
+    @ViewBuilder
+    private func legacyOverlays(vm: TOSPlayerViewModel) -> some View {
+        // MARK: SponsorBlock skip toast (bottom-centre)
+        if let seg = vm.currentToastSegment {
+            sponsorToast(for: seg, vm: vm)
+        }
+
+        // MARK: SponsorBlock undo-auto-skip toast (#20)
+        if let seg = vm.recentAutoSkip {
+            undoAutoSkipToast(for: seg, vm: vm)
+        }
+
+        // MARK: Comments overlay (triggered from moreButton)
+        if showCommentsSheet {
+            commentsOverlay(vm: vm)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .animation(.easeOut(duration: 0.2), value: showCommentsSheet)
+        }
+
+        // MARK: Chapters overlay (triggered from moreButton)
+        if showChaptersSheet {
+            chaptersOverlay(vm: vm)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .animation(.easeOut(duration: 0.2), value: showChaptersSheet)
+        }
+    }
+
+    #if os(iOS)
+    private var portraitMoreSheet: Binding<TOSDSheet?> {
+        Binding(get: { layoutIsLandscape ? nil : moreSheet }, set: { moreSheet = $0 })
+    }
+
+    private var landscapeMoreSheet: Binding<TOSDSheet?> {
+        Binding(get: { layoutIsLandscape ? moreSheet : nil }, set: { moreSheet = $0 })
+    }
+
+    private func moreSheetContent(vm: TOSPlayerViewModel, detentHeight: CGFloat?) -> some View {
+        TOSPlayerMoreSheet(
+            vm: vm, video: video, panelsEnabled: variantDPanelsEnabled, detentHeight: detentHeight,
+            speedLabel: { speedLabel(for: $0) },
+            onComments: {
+                moreSheet = nil
+                showCommentsSheet = true
+                panelOpened()
+                vm.loadComments()
+            },
+            onChapters: {
+                moreSheet = nil
+                showChaptersSheet = true
+                panelOpened()
+            },
+            onClose: { moreSheet = nil })
+    }
+    #endif
+
+    /// Comments and chapters open below the video, so landscape rotates to portrait first (#13).
+    private func panelOpened() {
+        #if os(iOS)
+        if usesVariantD { variantDRequestPortrait() }
+        #endif
     }
 
     #if os(iOS)
@@ -667,20 +789,9 @@ public struct TOSPlayerView: View {
     /// same JS-bridge call (`vm.setPlaybackRate`). The displayed speed is
     /// `store.settings.playbackSpeed` (the user's selection) — `stateDetectionJS` has
     /// no `ratechange` listener, so there is no live rate to read back from the player.
-    private func speedButton(vm: TOSPlayerViewModel) -> some View {
+    func speedButton(vm: TOSPlayerViewModel) -> some View {
         Menu {
-            ForEach(AppSettings.availableSpeeds, id: \.self) { speed in
-                Button {
-                    store.settings.playbackSpeed = speed
-                    vm.setPlaybackRate(speed)
-                } label: {
-                    if abs(store.settings.playbackSpeed - speed) < 0.01 {
-                        Label(speedLabel(for: speed), systemImage: "checkmark")
-                    } else {
-                        Text(speedLabel(for: speed))
-                    }
-                }
-            }
+            speedMenuItems(vm: vm)
         } label: {
             Text(speedLabel(for: store.settings.playbackSpeed))
                 .font(.system(size: 13, weight: .semibold))
@@ -695,7 +806,23 @@ public struct TOSPlayerView: View {
         .accessibilityLabel("Playback speed")
     }
 
-    private func speedLabel(for speed: Double) -> String {
+    @ViewBuilder
+    func speedMenuItems(vm: TOSPlayerViewModel) -> some View {
+        ForEach(AppSettings.availableSpeeds, id: \.self) { speed in
+            Button {
+                store.settings.playbackSpeed = speed
+                vm.setPlaybackRate(speed)
+            } label: {
+                if abs(store.settings.playbackSpeed - speed) < 0.01 {
+                    Label(speedLabel(for: speed), systemImage: "checkmark")
+                } else {
+                    Text(speedLabel(for: speed))
+                }
+            }
+        }
+    }
+
+    func speedLabel(for speed: Double) -> String {
         speed == 1.0 ? "Normal (1\u{d7})" : String(format: "%.2g\u{d7}", speed)
     }
 
@@ -712,90 +839,9 @@ public struct TOSPlayerView: View {
     //   • Comments      — PlayerView+Overlays.swift's commentsOverlay/loadComments:
     //                     pure InnerTubeAPI fetch, rendered via the shared
     //                     CommentRowView (PlayerView+AuxViews.swift).
-    private func moreButton(vm: TOSPlayerViewModel) -> some View {
+    func moreButton(vm: TOSPlayerViewModel) -> some View {
         Menu {
-            if authService.isSignedIn {
-                Button {
-                    vm.like()
-                } label: {
-                    Label(
-                        vm.likeStatus == .like ? "Liked" : "Like",
-                        systemImage: vm.likeStatus == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
-                }
-                .accessibilityIdentifier("tosPlayer.moreMenu.likeRow")
-
-                Button {
-                    vm.dislike()
-                } label: {
-                    Label(
-                        vm.likeStatus == .dislike ? "Disliked" : "Dislike",
-                        systemImage: vm.likeStatus == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                }
-                .accessibilityIdentifier("tosPlayer.moreMenu.dislikeRow")
-
-                Divider()
-            }
-
-            Menu {
-                Button {
-                    vm.setSleepTimer(minutes: nil)
-                } label: {
-                    if vm.sleepTimerMinutes == nil {
-                        Label("Off", systemImage: "checkmark")
-                    } else {
-                        Text("Off")
-                    }
-                }
-                ForEach(PlaybackViewModel.sleepTimerOptions, id: \.self) { mins in
-                    Button {
-                        vm.setSleepTimer(minutes: mins)
-                    } label: {
-                        if vm.sleepTimerMinutes == mins {
-                            Label("\(mins) minutes", systemImage: "checkmark")
-                        } else {
-                            Text("\(mins) minutes")
-                        }
-                    }
-                }
-            } label: {
-                Label(sleepTimerLabel(vm: vm), systemImage: "moon.zzz")
-            }
-            .accessibilityIdentifier("tosPlayer.moreMenu.sleepTimerRow")
-
-            if let url = video.shareURL {
-                ShareLink(item: url) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("tosPlayer.moreMenu.shareRow")
-            }
-
-            Button {
-                showCommentsSheet = true
-                vm.loadComments()
-            } label: {
-                Label("Comments", systemImage: "bubble.left.and.bubble.right")
-            }
-            .accessibilityIdentifier("tosPlayer.moreMenu.commentsRow")
-
-            if !vm.chapters.isEmpty {
-                Button {
-                    showChaptersSheet = true
-                } label: {
-                    Label("Chapters", systemImage: "list.bullet.rectangle")
-                }
-                .accessibilityIdentifier("tosPlayer.moreMenu.chaptersRow")
-            }
-
-            Button {
-                store.settings.loopEnabled.toggle()
-            } label: {
-                if store.settings.loopEnabled {
-                    Label("Loop", systemImage: "checkmark")
-                } else {
-                    Text("Loop")
-                }
-            }
-            .accessibilityIdentifier("tosPlayer.moreMenu.loopRow")
+            moreMenuItems(vm: vm)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 14, weight: .semibold))
@@ -809,7 +855,95 @@ public struct TOSPlayerView: View {
         .accessibilityLabel("More")
     }
 
-    private func sleepTimerLabel(vm: TOSPlayerViewModel) -> String {
+    @ViewBuilder
+    func moreMenuItems(vm: TOSPlayerViewModel) -> some View {
+        if authService.isSignedIn {
+            Button {
+                vm.like()
+            } label: {
+                Label(
+                    vm.likeStatus == .like ? "Liked" : "Like",
+                    systemImage: vm.likeStatus == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.likeRow")
+
+            Button {
+                vm.dislike()
+            } label: {
+                Label(
+                    vm.likeStatus == .dislike ? "Disliked" : "Dislike",
+                    systemImage: vm.likeStatus == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.dislikeRow")
+
+            Divider()
+        }
+
+        Menu {
+            Button {
+                vm.setSleepTimer(minutes: nil)
+            } label: {
+                if vm.sleepTimerMinutes == nil {
+                    Label("Off", systemImage: "checkmark")
+                } else {
+                    Text("Off")
+                }
+            }
+            ForEach(PlaybackViewModel.sleepTimerOptions, id: \.self) { mins in
+                Button {
+                    vm.setSleepTimer(minutes: mins)
+                } label: {
+                    if vm.sleepTimerMinutes == mins {
+                        Label("\(mins) minutes", systemImage: "checkmark")
+                    } else {
+                        Text("\(mins) minutes")
+                    }
+                }
+            }
+        } label: {
+            Label(sleepTimerLabel(vm: vm), systemImage: "moon.zzz")
+        }
+        .accessibilityIdentifier("tosPlayer.moreMenu.sleepTimerRow")
+
+        if let url = video.shareURL {
+            ShareLink(item: url) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.shareRow")
+        }
+
+        Button {
+            showCommentsSheet = true
+            panelOpened()
+            vm.loadComments()
+        } label: {
+            Label("Comments", systemImage: "bubble.left.and.bubble.right")
+        }
+        .accessibilityIdentifier("tosPlayer.moreMenu.commentsRow")
+
+        if !vm.chapters.isEmpty {
+            Button {
+                showChaptersSheet = true
+                panelOpened()
+            } label: {
+                Label("Chapters", systemImage: "list.bullet.rectangle")
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.chaptersRow")
+        }
+
+        Button {
+            store.settings.loopEnabled.toggle()
+        } label: {
+            if store.settings.loopEnabled {
+                Label("Loop", systemImage: "checkmark")
+            } else {
+                Text("Loop")
+            }
+        }
+        .accessibilityIdentifier("tosPlayer.moreMenu.loopRow")
+    }
+
+    func sleepTimerLabel(vm: TOSPlayerViewModel) -> String {
         guard let minutes = vm.sleepTimerMinutes else { return "Sleep Timer" }
         return "Sleep Timer (\(minutes)m)"
     }
@@ -819,7 +953,7 @@ public struct TOSPlayerView: View {
     // Transferred from PlayerView+Overlays.commentsOverlay — same dim-backdrop +
     // bottom-sheet layout and the same shared CommentRowView. tvOS-only bits
     // (focusScope/.onExitCommand) are dropped: TOSPlayerView is `!os(tvOS)`.
-    private func commentsOverlay(vm: TOSPlayerViewModel) -> some View {
+    func commentsOverlay(vm: TOSPlayerViewModel) -> some View {
         CommentsOverlayView(
             comments: vm.comments.comments,
             isLoading: vm.comments.isLoading,
@@ -835,7 +969,7 @@ public struct TOSPlayerView: View {
     // and can't add markers to — the embed's own scrub bar. This overlay is the
     // native equivalent: a tap-to-jump list, seeking via vm.seekTo (a plain
     // `video.currentTime = X` JS assignment, not a user-activation-gated API).
-    private func chaptersOverlay(vm: TOSPlayerViewModel) -> some View {
+    func chaptersOverlay(vm: TOSPlayerViewModel) -> some View {
         ChaptersOverlayView(
             chapters: vm.chapters,
             onSelect: { chapter in
@@ -849,7 +983,7 @@ public struct TOSPlayerView: View {
 
     // MARK: - SponsorBlock toast
 
-    private func sponsorToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
+    func sponsorToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
         VStack {
             Spacer()
             HStack(spacing: 8) {
@@ -879,7 +1013,7 @@ public struct TOSPlayerView: View {
     /// #20: shown briefly after an auto-skip (as opposed to `sponsorToast`, which is
     /// the manual tap-to-skip prompt for showToast-configured categories). Tapping
     /// seeks back into the segment via `vm.undoAutoSkip()`.
-    private func undoAutoSkipToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
+    func undoAutoSkipToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
         VStack {
             Spacer()
             HStack(spacing: 8) {
@@ -906,7 +1040,7 @@ public struct TOSPlayerView: View {
     }
 
     /// Small "flag" icon button shared by both SponsorBlock toasts (#67).
-    private func reportSegmentButton(_ segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
+    func reportSegmentButton(_ segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
         Button {
             reportSegment(segment, vm: vm)
         } label: {
@@ -939,7 +1073,7 @@ public struct TOSPlayerView: View {
         }
     }
 
-    private func skippedLabel(for category: SponsorSegment.Category) -> String {
+    func skippedLabel(for category: SponsorSegment.Category) -> String {
         switch category {
         case .sponsor: return "Skipped Sponsor"
         case .selfPromo: return "Skipped Self-Promo"
@@ -953,7 +1087,7 @@ public struct TOSPlayerView: View {
         }
     }
 
-    private func skipLabel(for category: SponsorSegment.Category) -> String {
+    func skipLabel(for category: SponsorSegment.Category) -> String {
         switch category {
         case .sponsor: return "Skip Sponsor"
         case .selfPromo: return "Skip Self-Promo"
@@ -1081,7 +1215,6 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
 
     private func attach(to container: UIView) {
         webView.scrollView.isScrollEnabled = false
-        webView.isUserInteractionEnabled = true
         webView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(webView)
         NSLayoutConstraint.activate([

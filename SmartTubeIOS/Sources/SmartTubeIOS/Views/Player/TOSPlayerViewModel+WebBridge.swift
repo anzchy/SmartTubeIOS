@@ -35,7 +35,19 @@ extension TOSPlayerViewModel {
         case "surfaceTap":
             guard let visible = json["controlsVisible"] as? Bool else { return }
             surfaceTapControlsVisible = visible
+            surfaceTapUserInitiated = (json["userInitiated"] as? Bool) ?? true
             surfaceTapRevision += 1
+            // UI tests wait on these to know which kind of report arrived (user tap or the iframe's timer).
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName(
+                    (surfaceTapUserInitiated
+                        ? "com.void.smarttube.tosplayer.surfacetap.user"
+                        : "com.void.smarttube.tosplayer.surfacetap.timer") as CFString),
+                nil, nil, true
+            )
+            tosLog.notice(
+                "[surfaceTap] embed controlsVisible=\(visible, privacy: .public) revision=\(self.surfaceTapRevision)")
 
         case "ping":
             tosLog.notice("[ytCallback] JS<->Swift bridge ping received")
@@ -82,9 +94,12 @@ extension TOSPlayerViewModel {
             // The JS pollVideo() already called video.play() at that point (see
             // stateDetectionJS), so calling it again from Swift would be a no-op or
             // could interrupt the stream seek in progress.
-            sponsorTask = Task { await self.fetchSponsorSegments() }
-            navigationTask = Task { await self.fetchRelatedVideos() }
-            beginWatchtimeTracking()
+            if !hasStartedAuxiliaryWork {
+                hasStartedAuxiliaryWork = true
+                sponsorTask = Task { await self.fetchSponsorSegments() }
+                navigationTask = Task { await self.fetchRelatedVideos() }
+                beginWatchtimeTracking()
+            }
             // Apply the user's saved playback-speed preference — parity with
             // PlaybackViewModel+Loading's `player.rate = Float(settings.playbackSpeed)`
             // at load time. setPlaybackRate's JS bridge already existed (used by the
@@ -110,6 +125,11 @@ extension TOSPlayerViewModel {
             #if os(iOS)
             updateNowPlayingPlayback()
             #endif
+            if playerState == .playing, resumePausedAfterRecovery {
+                // A reload after a WebContent crash restores a paused player.
+                resumePausedAfterRecovery = false
+                pause()
+            }
             if playerState == .playing {
                 CFNotificationCenterPostNotification(
                     CFNotificationCenterGetDarwinNotifyCenter(),

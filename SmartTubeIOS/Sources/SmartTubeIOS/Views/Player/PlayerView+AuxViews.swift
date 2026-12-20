@@ -261,8 +261,27 @@ import AVKit
 
 /// Wraps `AVRoutePickerView` (the iOS AirPlay button) in a SwiftUI-compatible view.
 struct AirPlayRoutePickerView: UIViewRepresentable {
+    /// Reports when the route list appears and disappears (variant D holds its controls meanwhile).
+    var onPresentationChange: ((Bool) -> Void)?
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, AVRoutePickerViewDelegate {
+        var parent: AirPlayRoutePickerView
+        init(_ parent: AirPlayRoutePickerView) { self.parent = parent }
+
+        func routePickerViewWillBeginPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+            parent.onPresentationChange?(true)
+        }
+
+        func routePickerViewDidEndPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+            parent.onPresentationChange?(false)
+        }
+    }
+
     func makeUIView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
+        picker.delegate = context.coordinator
         picker.tintColor = .white
         picker.activeTintColor = UIColor.systemBlue
         // Set the identifier directly on the UIKit view so XCUITest can find it.
@@ -273,6 +292,6 @@ struct AirPlayRoutePickerView: UIViewRepresentable {
         picker.accessibilityTraits = [.button]
         return picker
     }
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) { context.coordinator.parent = self }
 }
 #endif

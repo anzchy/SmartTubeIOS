@@ -409,6 +409,10 @@ extension PlayerView {
     private var shouldShowAudioTrackInMoreMenu: Bool {
         #if os(tvOS)
         vm.availableAudioTracks.count > 1
+        #elseif os(iOS)
+        // Variant D keeps the row: the menu is the app's playback settings and its pills come and go
+        // with the landscape chrome. The legacy overlay (iPad) hides it behind the pill.
+        vm.availableAudioTracks.count > 1 && (usesVariantD || !vm.controlsVisible)
         #else
         vm.availableAudioTracks.count > 1 && !vm.controlsVisible
         #endif

@@ -4,14 +4,14 @@ import XCTest
 //
 // UI tests for the zone-based double-tap gesture on PlayerView (iOS only).
 //
-// The player surface is divided into three horizontal zones:
+// The player video box is divided into three horizontal zones:
 //   Left  1/3 — double-tap seeks backward  (seekBackSeconds)
 //   Middle 1/3 — double-tap toggles Fit / Fill video gravity
 //   Right 1/3 — double-tap seeks forward   (seekForwardSeconds)
 //
 // Each test opens a fixed video via deep-link (bypassing the Home feed), waits
-// for the controls overlay to auto-hide, performs a double-tap in the target
-// zone, and asserts that the self-dismissing toast appears in the accessibility tree.
+// for the video surface, performs a double-tap in the target zone of that surface (its frame, not a screen
+// fraction), and asserts that the self-dismissing toast appears in the accessibility tree.
 //
 // Requirements:
 //   • Network access (YouTube must serve dQw4w9WgXcQ).
@@ -54,7 +54,7 @@ final class PlayerDoubleTapUITests: XCTestCase {
         // Instant check: if the error banner is already present right after the
         // title appeared the stream URL was rejected immediately (CDN/network issue).
         // No wait here — if the error appears later it will be caught by
-        // waitForControlsToHide after the settle window.
+        // prepareVideoSurface.
         let errorBanner = app.staticTexts["player.errorBanner"].firstMatch
         if errorBanner.exists {
             XCTFail(
@@ -63,51 +63,52 @@ final class PlayerDoubleTapUITests: XCTestCase {
         }
     }
 
-    /// Waits for the controls overlay to auto-hide after the player opens.
-    /// Brings controls up first (known starting state), then waits predicate-based
-    /// for them to disappear — avoids fixed-sleep races on cold app launches.
-    ///
-    /// The bring-up tap uses dy:0.1 (top edge of the player) so it lands outside
-    /// all three horizontal gesture zones (left/centre/right thirds) and does NOT
-    /// trigger a seek or scale action.
-    private func waitForControlsToHide(timeout: TimeInterval = 12) {
-        // Tap the top edge — outside all gesture zones — to bring controls into a
-        // known visible state without triggering seek or scale.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        let playPause = app.buttons["player.playPauseButton"].firstMatch
-        XCTAssertTrue(
-            playPause.waitForExistence(timeout: 4),
-            "Controls never appeared — cannot wait for them to hide")
-        // Wait for controls to disappear (auto-hide fires after ~4 s of inactivity).
-        let hiddenPredicate = NSPredicate(format: "exists == false")
-        let exp = XCTNSPredicateExpectation(predicate: hiddenPredicate, object: playPause)
-        XCTWaiter().wait(for: [exp], timeout: timeout)
-        // Extra settle: give any in-flight auto-show timer (driven by isLoading) time
-        // to fire and resolve before we fire the gesture. Without this, the controls
-        // can re-appear within ~100 ms of the predicate firing (disabling the overlay).
-        // NOTE: XCTWaiter.wait(for:[], ...) with an empty array returns immediately;
-        // Thread.sleep is required here to actually pause execution.
-        Thread.sleep(forTimeInterval: 1.5)
-        // Re-verify controls are still hidden. If isLoading drove a re-show, the
-        // double-tap would arrive with the gesture overlay disabled and be swallowed.
-        if playPause.exists {
-            XCTFail(
-                "Controls reappeared during the settle window — isLoading may still be true, disabling the gesture overlay. Wait longer or ensure the video is buffered before tapping."
-            )
+    #if os(iOS)
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    #else
+    private var isPhone: Bool { false }
+    #endif
+
+    /// The video surface: its frame is the target for gestures (no guessed screen fractions).
+    private var videoSurface: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
+    }
+
+    /// iPhone (variant D, #13): portrait controls sit below the 16:9 video and never hide, so gestures only
+    /// need the video surface. iPad keeps the legacy overlay: bring its controls up, wait for them to
+    /// auto-hide, and confirm they stay hidden, so the gesture overlay is active.
+    private func prepareVideoSurface() {
+        if isPhone {
+            XCTAssertTrue(videoSurface.waitForExistence(timeout: 10), "player.videoSurface must exist")
+        } else {
+            // Tap the top edge, outside all three gesture zones, to reach a known visible state.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            let playPause = app.buttons["player.playPauseButton"].firstMatch
+            XCTAssertTrue(playPause.waitForExistence(timeout: 4), "Controls never appeared")
+            let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: playPause)
+            XCTWaiter().wait(for: [hidden], timeout: 12)
+            // They must not come back (an isLoading re-show would disable the gesture overlay).
+            let reappeared = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "exists == true"), object: playPause)
+            reappeared.isInverted = true
+            if XCTWaiter().wait(for: [reappeared], timeout: 1.5) != .completed {
+                XCTFail("Controls reappeared after auto-hiding; the gesture overlay would be disabled")
+            }
         }
-        // Also verify no error banner is active — an errored player has no gesture overlay.
         let errorBanner = app.staticTexts["player.errorBanner"].firstMatch
         if errorBanner.exists {
-            XCTFail(
-                "Error banner is visible after controls hid — gesture overlay will be inactive. Error: '\(errorBanner.label)'"
-            )
+            XCTFail("Error banner is visible — gesture overlay will be inactive. Error: '\(errorBanner.label)'")
         }
     }
 
-    /// Performs a double-tap at the given normalised X position (mid-height).
+    /// Performs a double-tap at the given normalised X position, at mid-height of the video surface
+    /// (iPhone) or of the window (iPad's full-bleed legacy layout, which has no video surface element).
     private func doubleTap(normalizedX: CGFloat) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5))
-            .doubleTap()
+        if isPhone {
+            videoSurface.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
+        }
     }
 
     // MARK: - Tests
@@ -116,8 +117,8 @@ final class PlayerDoubleTapUITests: XCTestCase {
     func testDoubleTapLeftZoneShowsSeekBackToast() throws {
         print("▶ [step] openPlayer")
         openPlayer()
-        print("▶ [step] waitForControlsToHide")
-        waitForControlsToHide()
+        print("▶ [step] prepareVideoSurface")
+        prepareVideoSurface()
         print("▶ [step] doubleTap left (x≈0.17)")
         // Tap in the centre of the left third (normalised x ≈ 0.17).
         doubleTap(normalizedX: 1.0 / 6.0)
@@ -138,8 +139,8 @@ final class PlayerDoubleTapUITests: XCTestCase {
     func testDoubleTapRightZoneShowsSeekForwardToast() throws {
         print("▶ [step] openPlayer")
         openPlayer()
-        print("▶ [step] waitForControlsToHide")
-        waitForControlsToHide()
+        print("▶ [step] prepareVideoSurface")
+        prepareVideoSurface()
         print("▶ [step] doubleTap right (x≈0.83)")
         // Tap in the centre of the right third (normalised x ≈ 0.83).
         doubleTap(normalizedX: 5.0 / 6.0)
@@ -163,21 +164,10 @@ final class PlayerDoubleTapUITests: XCTestCase {
     func test_ZZDoubleTapCentreZoneTogglesFitFill() throws {
         print("▶ [step] openPlayer")
         openPlayer()
-        print("▶ [step] waitForControlsToHide")
-        waitForControlsToHide()
+        print("▶ [step] prepareVideoSurface")
+        prepareVideoSurface()
         print("▶ [step] doubleTap centre (x=0.4)")
         doubleTap(normalizedX: 0.4)
-
-        // Diagnostic: if controls became visible the single-tap handler fired instead of
-        // the double-tap handler (controls-toggle vs scale-toggle).
-        print("▶ [step] checking controls did not reappear")
-        let ppAfter = app.buttons["player.playPauseButton"].firstMatch
-        if ppAfter.waitForExistence(timeout: 1) {
-            XCTFail(
-                "Controls appeared after centre double-tap — onTap fired instead of onDoubleTap (isEnabled race?). controlsVisible=true means isEnabled=false, so gesture overlay was disabled when double-tap arrived."
-            )
-            return
-        }
 
         print("▶ [step] waiting for toast")
         // Try both the accessibility identifier AND the raw label text. The toast is
@@ -229,11 +219,14 @@ final class PlayerDoubleTapUITests: XCTestCase {
     /// Left → back (toast appears), left again → back (toast appears again).
     func testDoubleTapLeftZoneTwiceDoesNotCrash() throws {
         openPlayer()
-        waitForControlsToHide()
+        prepareVideoSurface()
 
         doubleTap(normalizedX: 1.0 / 6.0)
-        // Give the first toast time to appear and the gesture system time to reset.
-        Thread.sleep(forTimeInterval: 1)
+        // The first toast appears and then clears, which resets the gesture system.
+        let toast = app.staticTexts["player.toast"].firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "The first double-tap must show its toast")
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        XCTWaiter().wait(for: [cleared], timeout: 5)
         doubleTap(normalizedX: 1.0 / 6.0)
 
         XCTAssertEqual(

@@ -84,6 +84,8 @@ final class TOSPlayerViewModel: NSObject {
     /// even when YouTube's own chrome has auto-hidden between surface taps.
     var surfaceTapRevision = 0
     var surfaceTapControlsVisible = false
+    /// False for the iframe script's own hide timer; true for a tap or click the viewer made.
+    var surfaceTapUserInitiated = true
 
     // MARK: - SponsorBlock
 
@@ -227,6 +229,12 @@ final class TOSPlayerViewModel: NSObject {
     var hasReceivedTimeAdvanced = false
     /// Prevents loadEmbed from firing in instances SwiftUI creates-then-discards during init.
     private var hasStartedLoading = false
+    /// Limits automatic reloads after the WebContent process dies (see `handleWebContentProcessTerminated`).
+    private var recoveryPolicy = WebContentRecoveryPolicy()
+    /// A reload after a crash restores a paused player: pause again once the embed starts playing.
+    var resumePausedAfterRecovery = false
+    /// Sponsor segments, related videos and watch tracking start once per view model, not per reload.
+    var hasStartedAuxiliaryWork = false
     /// Stored handle for the in-flight fetchSponsorSegments Task. Cancelled on full dismiss
     /// to prevent a late @Observable mutation after TOSPlayerView teardown.
     var sponsorTask: Task<Void, Never>?
@@ -381,6 +389,8 @@ final class TOSPlayerViewModel: NSObject {
         self.webView.overrideUserInterfaceStyle = .dark
         self.webView.backgroundColor = .black
         self.webView.scrollView.backgroundColor = .black
+        // The colour behind overscroll and before the page paints: black, so no cover over the embed is needed.
+        self.webView.underPageBackgroundColor = .black
         #endif
 
         super.init()
@@ -395,6 +405,7 @@ final class TOSPlayerViewModel: NSObject {
             tosLog.notice("[nav] embed requested sign-in (\(url.host ?? "?", privacy: .public)) — falling back")
             self.playerError = .signInRequired
         }
+        navDel.onContentProcessTerminated = { [weak self] in self?.handleWebContentProcessTerminated() }
         self.webView.navigationDelegate = navDel
         // #158: without a UI delegate, links the embed opens in a new window (its bot-check
         // "Sign in" button) were dropped silently.
@@ -458,6 +469,28 @@ final class TOSPlayerViewModel: NSObject {
                 tosLog.notice("[vm] loadEmbed returned")
             }
         }
+    }
+
+    /// The WebContent process died (a WebKit crash, or memory pressure): the web view is blank. Reload the
+    /// same video in the same web view from the last known position and play state, once per video per
+    /// `WebContentRecoveryPolicy.window`. A second crash inside the window raises the fatal load error, which
+    /// hands the video to the standard player.
+    func handleWebContentProcessTerminated() {
+        tosLog.error(
+            "[nav] web content process terminated — videoId=\(self.videoId, privacy: .public) currentTime=\(self.currentTime, format: .fixed(precision: 1))s state=\(String(describing: self.playerState), privacy: .public)"
+        )
+        guard hasStartedLoading, playerError == nil else { return }
+        guard recoveryPolicy.shouldReload(videoId: videoId, now: Date()) else {
+            tosLog.error("[nav] web content process terminated again inside the recovery window — giving up")
+            playerError = .webViewLoadFailed
+            return
+        }
+        resumePausedAfterRecovery = playerState == .paused
+        isReady = false
+        playerState = .unstarted
+        // The old iframe is gone; the next "ready" captures the new one.
+        embedFrameInfo = nil
+        loadEmbed(videoId: videoId, startTime: currentTime)
     }
 
     deinit {
@@ -1041,6 +1074,13 @@ private final class TOSNavigationDelegate: NSObject, WKNavigationDelegate, WKUID
 
     /// Called when the embed tries to open a Google / YouTube sign-in page (#158).
     var onSignInRequested: (@MainActor (URL) -> Void)?
+
+    /// Called when the web view's content process was terminated.
+    var onContentProcessTerminated: (@MainActor () -> Void)?
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        MainActor.assumeIsolated { onContentProcessTerminated?() }
+    }
 
     private func routeSignIn(_ url: URL) -> Bool {
         guard TOSPlayerViewModel.isSignInURL(url) else { return false }

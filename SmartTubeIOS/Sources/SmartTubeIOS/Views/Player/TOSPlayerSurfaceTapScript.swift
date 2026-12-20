@@ -15,9 +15,11 @@ enum TOSPlayerSurfaceTapScript {
                 return document.getElementById('player-control-overlay');
             }
 
-            function reportVisibility(visible) {
+            // userInitiated is false for the hide timer below, so the app never mistakes it for a tap.
+            function reportVisibility(visible, userInitiated) {
                 var callback = window.__nativeYTCallback;
-                if (callback) callback.postMessage(JSON.stringify({type: 'surfaceTap', controlsVisible: visible}));
+                if (callback) callback.postMessage(JSON.stringify({
+                    type: 'surfaceTap', controlsVisible: visible, userInitiated: userInitiated}));
             }
 
             // Return the player for a supported surface, or null otherwise.
@@ -59,14 +61,14 @@ enum TOSPlayerSurfaceTapScript {
                     clearTimeout(mobileHideTimer);
                     if (visible) mobileHideTimer = setTimeout(function() {
                         mobile.classList.remove('fadein');
-                        reportVisibility(false);
+                        reportVisibility(false, false);
                     }, 4000);
                 } else {
                     visible = player.classList.contains('ytp-autohide');
                     if (visible) player.showControls();
                     else player.hideControls();
                 }
-                reportVisibility(visible);
+                reportVisibility(visible, true);
             }
 
             // Do not cancel touchstart/move: UIKit must still receive swipe

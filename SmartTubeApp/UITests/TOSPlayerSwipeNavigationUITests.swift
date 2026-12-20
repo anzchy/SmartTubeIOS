@@ -117,19 +117,39 @@ final class TOSPlayerSwipeNavigationUITests: XCTestCase {
 
     // MARK: - Swipe helpers
     //
-    // Performed in the TOP-third of the screen (dy: 0.2) — TOSSwipeNavigationOverlay
-    // only accepts touches above verticalActivationFraction (0.75 of screen height),
-    // leaving YouTube's bottom scrubber/control-bar free.
+    // The embed keeps every touch inside its frame (YouTube's embedded-player requirements), so app swipes
+    // act only OUTSIDE it: in portrait, in the blank strip just below the video, before the first row.
+    // A drag that starts inside the embed, such as one on its scrubber, never switches videos.
+
+    private var webView: XCUIElement { app.webViews.firstMatch }
+
+    /// iPhone confines the embed to a 16:9 box; iPad keeps the legacy full-bleed layout.
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private func appSwipeStart(offsetX: CGFloat) -> XCUICoordinate {
+        // iPad: the embed fills the window, so the legacy top-portion swipe zone applies.
+        let y = isPhone ? (webView.frame.maxY + 6) / app.frame.height : 0.2
+        return app.coordinate(withNormalizedOffset: CGVector(dx: offsetX, dy: y))
+    }
 
     private func swipeLeft() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.2))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.2))
+        let start = appSwipeStart(offsetX: 0.75)
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: start.screenPoint.y / app.frame.height))
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     private func swipeRight() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.2))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.2))
+        let start = appSwipeStart(offsetX: 0.25)
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: start.screenPoint.y / app.frame.height))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// A horizontal drag along the bottom of the embed, where YouTube's own scrubber sits.
+    private func dragOnEmbedScrubber() {
+        let frame = webView.frame
+        let y = (frame.maxY - 14) / app.frame.height
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: y))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: y))
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
@@ -198,6 +218,62 @@ final class TOSPlayerSwipeNavigationUITests: XCTestCase {
         XCTAssertTrue(isPlaying, "Player did not reach playing/buffering on the swiped-to video")
     }
 
+    /// A drag on the embed's own scrubber must never switch videos: the app recognizer only starts
+    /// outside the embed's frame. A next video is established first, so a wrong switch could happen, and
+    /// a swipe outside the embed must then advance the same session.
+    func testDragOnEmbedScrubberDoesNotSwitchVideo() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("The embed is confined to a rectangle on iPhone only")
+        }
+        launchApp()
+        guard let cards = waitForVideoCards() else {
+            throw XCTSkip("No video cards found — network unavailable or home feed empty")
+        }
+        guard let card = firstNonShortCard(from: cards) else {
+            throw XCTSkip("No non-short video card found in first 20 cards")
+        }
+        let firstReady = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.ready")
+        guard openTOSPlayer(from: card) != nil else {
+            throw XCTSkip("tosPlayer.stateLabel did not appear — TOS player was not opened")
+        }
+        guard XCTWaiter().wait(for: [firstReady], timeout: 30) == .completed else {
+            throw XCTSkip("onPlayerReady never fired — IFrame embed failed to load (network/YouTube availability)")
+        }
+
+        // Establish that a next video is available: the More sheet's Next row is enabled once related
+        // videos have loaded.
+        let more = app.buttons["tosPlayer.moreButton"].firstMatch
+        guard more.waitForExistence(timeout: 10) else { throw XCTSkip("The More control did not appear") }
+        more.tap()
+        let next = app.buttons["tosPlayer.nextButton"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "The More sheet must list Next video")
+        let nextEnabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: next)
+        guard XCTWaiter().wait(for: [nextEnabled], timeout: 30) == .completed else {
+            throw XCTSkip("Related videos did not populate: no next video to switch to (network-dependent)")
+        }
+        app.buttons["tosPlayer.moreSheet.doneButton"].firstMatch.tap()
+        let sheetGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: next)
+        XCTAssertEqual(XCTWaiter().wait(for: [sheetGone], timeout: 5), .completed, "The More sheet must close")
+
+        let title = app.staticTexts["tosPlayer.titleLabel"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let titleBefore = title.label
+        let loadStarted = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.loadstarted")
+        loadStarted.isInverted = true
+        dragOnEmbedScrubber()
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [loadStarted], timeout: 5), .completed,
+            "A drag that starts inside the embed must not start loading another video")
+        XCTAssertEqual(title.label, titleBefore, "A drag inside the embed must not change the video")
+
+        // The same session does advance for a swipe that starts outside the embed.
+        let advanced = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.loadstarted")
+        swipeLeft()
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [advanced], timeout: 20), .completed,
+            "A swipe outside the embed must advance to the next video")
+    }
+
     /// Swipe-right with no navigation history (first video in the session) must
     /// not crash and must not load a different video — there's nothing to go back to.
     func testSwipeRightOnFirstVideoDoesNotCrash() throws {
@@ -218,8 +294,10 @@ final class TOSPlayerSwipeNavigationUITests: XCTestCase {
             throw XCTSkip("onPlayerReady never fired — IFrame embed failed to load (network/YouTube availability)")
         }
 
+        let spuriousReady = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.ready")
+        spuriousReady.isInverted = true
         swipeRight()
-        Thread.sleep(forTimeInterval: 1.0)
+        _ = XCTWaiter().wait(for: [spuriousReady], timeout: 2)
 
         XCTAssertTrue(app.windows.firstMatch.exists, "App should not crash after swipe right with no history")
         XCTAssertTrue(
