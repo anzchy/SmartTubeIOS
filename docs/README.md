@@ -31,6 +31,8 @@ undiscoverable until it is. Keep this under 100 lines; anything that doesn't fit
 | [research/yt-dlp.md](research/yt-dlp.md) | yt-dlp knowledge reference | research reference | 2026-09-11 |
 | [research/freetube-analysis.md](research/freetube-analysis.md) | FreeTube reference analysis | research reference | 2026-09-11 |
 | [research/android-repos.md](research/android-repos.md) | Original Android repo references | research reference | 2026-09-11 |
+| [research/spike-12-tab-bar-hit-area.md](research/spike-12-tab-bar-hit-area.md) | Spike #12: tab-bar hit area, glass vs opaque (simulator done, device open) | current | 2026-12-19 |
+| [research/spike-13-watch-page-scope.md](research/spike-13-watch-page-scope.md) | Spike #13: watch page per player engine, feasibility and scope decision | current | 2026-12-19 |
 | [research/AetherEngine.md](research/AetherEngine.md) | AetherEngine proposal — considered, not adopted | research reference | 2026-09-11 |
 | `docs/modernization/README.md` (private repo, not linkable from here) | Architecture audit + modernization plan | current | 2026-09-10 — still in the private repo, deliberately deferred (see WS2-T2.6 Outcome) |
 
