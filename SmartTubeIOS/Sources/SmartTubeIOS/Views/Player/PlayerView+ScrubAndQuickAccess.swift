@@ -5,10 +5,12 @@ import SwiftUI
 /// each with a 24x44 pt transparent tap area that seeks to the chapter.
 struct PlayerChapterMarkers: View {
     let vm: PlaybackViewModel
+    /// Distance from each edge to the track; tvOS passes 40.
+    var horizontalPadding: CGFloat = 20
 
     var body: some View {
         GeometryReader { geo in
-            let hPad: CGFloat = 20
+            let hPad = horizontalPadding
             let trackW = geo.size.width - hPad * 2
             ForEach(vm.chapters) { chapter in
                 let x = hPad + trackW * CGFloat(chapter.startTime / max(vm.duration, 1))
@@ -35,10 +37,12 @@ struct PlayerChapterMarkers: View {
 /// SponsorBlock segment markers on the progress bar.
 struct PlayerSponsorMarkers: View {
     let vm: PlaybackViewModel
+    /// Distance from each edge to the track; tvOS passes 40.
+    var horizontalPadding: CGFloat = 20
 
     var body: some View {
         GeometryReader { geo in
-            let hPad: CGFloat = 20
+            let hPad = horizontalPadding
             let trackW = geo.size.width - hPad * 2
             ForEach(vm.sponsorSegments) { seg in
                 let x = hPad + trackW * CGFloat(seg.start / max(vm.duration, 1))
@@ -155,6 +159,8 @@ struct PlayerScrubBar: View {
             #endif
         }
         .frame(height: 60)
+        // Rotation can remove the bar mid-drag, which would never deliver `onEnded`: drop the drag, no seek.
+        .onDisappear { vm.cancelScrub() }
         .accessibilityIdentifier("player.progressBar")
     }
 }
@@ -171,18 +177,20 @@ struct PlayerQuickAccessRow: View {
     @Binding var showAudioTrackPicker: Bool
     @Binding var showSleepTimerPicker: Bool
     var horizontalPadding: CGFloat = 20
+    /// Minimum pill height; variant D passes the 44 pt touch target, the legacy overlay keeps its own.
+    var minHeight: CGFloat = 0
 
     @ViewBuilder var body: some View {
         HStack(spacing: 8) {
             quickAccessButton(
-                systemImage: "speedometer",
+                systemImage: AppSymbol.speed,
                 label: speedLabel,
                 accessibilityId: "player.quickAccess.speed"
             ) { showSpeedPicker = true }
 
             if !vm.isAudioOnlyMode {
                 quickAccessButton(
-                    systemImage: "film.stack",
+                    systemImage: AppSymbol.quality,
                     label: qualityLabel,
                     accessibilityId: "player.quickAccess.quality"
                 ) { showQualityPicker = true }
@@ -192,14 +200,14 @@ struct PlayerQuickAccessRow: View {
 
             if vm.availableAudioTracks.count > 1 {
                 quickAccessButton(
-                    systemImage: "waveform",
+                    systemImage: AppSymbol.audioTrack,
                     label: audioTrackLabel,
                     accessibilityId: "player.quickAccess.audioTrack"
                 ) { showAudioTrackPicker = true }
             }
 
             quickAccessButton(
-                systemImage: "moon.zzz",
+                systemImage: AppSymbol.sleepTimer,
                 label: sleepTimerLabel,
                 accessibilityId: "player.quickAccess.sleepTimer"
             ) { showSleepTimerPicker = true }
@@ -249,6 +257,8 @@ struct PlayerQuickAccessRow: View {
                 .padding(.vertical, 6)
                 .background(.white.opacity(0.18))
                 .clipShape(Capsule())
+                .frame(minHeight: minHeight)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(accessibilityId)

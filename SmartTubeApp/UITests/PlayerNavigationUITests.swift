@@ -82,22 +82,27 @@ final class PlayerLiveSwipeUITests: XCTestCase {
         app.staticTexts["player.titleLabel"].firstMatch
     }
 
-    /// Normalised Y of the middle of the 16:9 video box in the portrait variant D layout (#13).
-    /// Swipes must start on the video; below it are the transport rows.
-    private let videoBoxCentreY: CGFloat = 0.27
+    /// The video surface (iPhone variant D, #13). Swipes aim at its frame instead of a guessed screen
+    /// fraction; the iPad legacy layout has none, so it falls back to the middle of the window.
+    private var videoSurface: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
+    }
+
+    private func surfacePoint(_ x: CGFloat) -> XCUICoordinate {
+        if videoSurface.waitForExistence(timeout: 2) {
+            return videoSurface.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+        }
+        return app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+    }
 
     /// Swipe left (advance to next video).
     private func swipeLeft() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: videoBoxCentreY))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: videoBoxCentreY))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        surfacePoint(0.75).press(forDuration: 0.05, thenDragTo: surfacePoint(0.25))
     }
 
     /// Swipe right (go back to previous video).
     private func swipeRight() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: videoBoxCentreY))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: videoBoxCentreY))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        surfacePoint(0.25).press(forDuration: 0.05, thenDragTo: surfacePoint(0.75))
     }
 
     // MARK: - Tests
@@ -183,7 +188,6 @@ final class PlayerLiveSwipeUITests: XCTestCase {
             "Player should open and show a title")
 
         swipeLeft()
-        sleep(1)
 
         // The app window must still be alive — no crash.
         XCTAssertTrue(
@@ -214,13 +218,15 @@ final class PlayerLiveSwipeUITests: XCTestCase {
 
         // Swipe right: no history → should stay on the same video.
         swipeRight()
-        sleep(1)
 
         XCTAssertTrue(app.windows.firstMatch.exists, "App should not crash")
-        // Title should be unchanged (no previous video to navigate to).
+        // Title should be unchanged (no previous video to navigate to): it must not change within the window.
         if !initialTitle.isEmpty {
+            let changed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label != %@", initialTitle), object: titleLabel)
+            changed.isInverted = true
             XCTAssertEqual(
-                titleLabel.label, initialTitle,
+                XCTWaiter().wait(for: [changed], timeout: 2), .completed,
                 "Swipe right when there is no history should not change the video")
         }
     }
@@ -235,14 +241,11 @@ final class PlayerLiveSwipeUITests: XCTestCase {
     /// Returns true once `player.nextBtn` exists AND is enabled (hasNext = true),
     /// Portrait variant D controls never auto-hide, so there is nothing to re-tap.
     private func waitForControlsWithNextEnabled(timeout: TimeInterval = 20) -> Bool {
+        // The button exists in portrait before related videos load, still disabled: wait on both.
         let nextBtn = app.buttons["player.nextBtn"]
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if nextBtn.waitForExistence(timeout: 3.5), nextBtn.isEnabled {
-                return true
-            }
-        }
-        return false
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND isEnabled == true"), object: nextBtn)
+        return XCTWaiter().wait(for: [ready], timeout: timeout) == .completed
     }
 
     /// Swipe left advances to the next video even when the controls overlay is shown.

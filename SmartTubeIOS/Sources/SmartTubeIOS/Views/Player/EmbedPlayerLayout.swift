@@ -19,6 +19,11 @@ public struct EmbedPlayerLayout: Equatable, Sendable {
     /// Portrait: everything below the video. Landscape: the band to its right.
     public let controls: CGRect
 
+    /// Every region the app owns, i.e. where app gestures may start (portrait: header and controls).
+    public var appRegions: [CGRect] {
+        isLandscape ? [controls] : [header, controls].filter { !$0.isEmpty }
+    }
+
     /// - Parameters:
     ///   - container: size of the area available to the player (the safe area).
     ///   - headerHeight: portrait title block height.
@@ -40,6 +45,30 @@ public struct EmbedPlayerLayout: Equatable, Sendable {
             video = CGRect(x: 0, y: headerHeight, width: width, height: videoHeight)
             controls = CGRect(
                 x: 0, y: headerHeight + videoHeight, width: width, height: height - headerHeight - videoHeight)
+        }
+    }
+}
+
+/// The four columns the portrait transport row and action row share (variant D, #13), so each seek
+/// button sits over the control below it: seek back over CC and seek forward over Landscape.
+///
+/// The inner columns are wider than the outer ones so the seek buttons keep clear of the centred
+/// play button on a 375 pt phone, where four equal columns would put them within 2 pt of it.
+enum PlayerControlColumns {
+    /// Back, CC, Landscape, More.
+    static let weights: [CGFloat] = [0.8, 1.2, 1.2, 0.8]
+
+    static func widths(total: CGFloat) -> [CGFloat] {
+        let sum = weights.reduce(0, +)
+        return weights.map { total * $0 / sum }
+    }
+
+    /// Centre x of each column, measured from the row's leading edge.
+    static func centres(total: CGFloat) -> [CGFloat] {
+        var x: CGFloat = 0
+        return widths(total: total).map { width in
+            defer { x += width }
+            return x + width / 2
         }
     }
 }

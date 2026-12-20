@@ -43,7 +43,8 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         // Wait for the portrait layout so a test never starts mid-rotation.
         if app.staticTexts["player.titleLabel"].firstMatch.exists {
-            _ = app.buttons["player.captionsButton"].firstMatch.waitForExistence(timeout: 10)
+            // The portrait-only Back button proves the portrait layout is up.
+            _ = app.buttons["player.backButton"].firstMatch.waitForExistence(timeout: 10)
         }
         #endif
         // Dismiss any lingering alert (e.g. permission or error dialog).
@@ -95,7 +96,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         for _ in 0..<5 {
             if audioOnlyBtn.exists { return }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            Thread.sleep(forTimeInterval: 1.5)
+            if audioOnlyBtn.waitForExistence(timeout: 1.5) { return }
         }
     }
 
@@ -121,7 +122,6 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         }
         audioOnlyBtn.tap()
         // Verify the app didn't crash — no player.view identifier exists; use app.state.
-        Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(
             app.state, .runningForeground,
             "App must remain running after tapping Audio-Only")
@@ -160,9 +160,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         guard overlay.waitForExistence(timeout: 15) else {
             try captureAndSkip("Overlay did not appear after enabling audio-only — skipping hide test", in: app)
         }
-        // The audio-only stream load may briefly reset controlsVisible; allow it to settle.
-        Thread.sleep(forTimeInterval: 5)
-        // Show controls again then turn OFF.
+        // Show controls again (waits until the audio-only button is back) then turn OFF.
         showControls()
         guard audioOnlyBtn.waitForExistence(timeout: 5) else {
             try captureAndSkip("player.audioOnlyButton not visible after overlay appeared — skipping", in: app)
@@ -209,23 +207,33 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         XCTAssertTrue(orientation.isHittable, "The Landscape button must be tappable")
     }
 
-    /// Tapping Landscape and then Portrait must not crash or dismiss the player.
+    /// Tapping Landscape and then Portrait rotates the player and returns. Each step asserts what only that
+    /// orientation shows (the Portrait or Landscape label, Return to list, the portrait-only Back button)
+    /// and the window geometry, never a control present in both.
     func testOrientationButtonRotatesAndReturns() throws {
         try waitForPlayer()
+        let window = app.windows.firstMatch
+        XCTAssertGreaterThan(window.frame.height, window.frame.width, "The player starts in portrait")
         let orientation = app.buttons["player.orientationButton"].firstMatch
         XCTAssertTrue(orientation.waitForExistence(timeout: 5), "Landscape button must be present before tapping")
+        XCTAssertEqual(orientation.label, "Landscape", "Portrait shows the Landscape button")
         orientation.tap()
-        // The landscape layout replaces the portrait action row.
-        XCTAssertTrue(
-            app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 10),
-            "Landscape controls must appear after tapping the Landscape button")
+
+        // Landscape-only: Return to list and a Portrait button; the portrait-only Back button is gone.
+        let returnToList = app.buttons["player.returnToListButton"].firstMatch
+        XCTAssertTrue(returnToList.waitForExistence(timeout: 10), "Return to list is landscape-only")
+        XCTAssertGreaterThan(window.frame.width, window.frame.height, "Landscape swaps the window geometry")
+        XCTAssertTrue(waitUntilGone(app.buttons["player.backButton"].firstMatch), "Back is portrait-only")
+        XCTAssertEqual(app.buttons["player.orientationButton"].firstMatch.label, "Portrait")
         XCTAssertEqual(app.state, .runningForeground, "App must remain running after rotating")
-        let portrait = app.buttons["player.orientationButton"].firstMatch
-        XCTAssertTrue(portrait.waitForExistence(timeout: 5), "Portrait button must be present in landscape")
-        portrait.tap()
+
+        app.buttons["player.orientationButton"].firstMatch.tap()
         XCTAssertTrue(
-            app.buttons["player.captionsButton"].firstMatch.waitForExistence(timeout: 10),
-            "Portrait controls must return after tapping the Portrait button")
+            app.buttons["player.backButton"].firstMatch.waitForExistence(timeout: 10),
+            "The portrait-only Back button must return after tapping Portrait")
+        XCTAssertTrue(waitUntilGone(returnToList), "Return to list is gone in portrait")
+        XCTAssertGreaterThan(window.frame.height, window.frame.width, "Portrait restores the window geometry")
+        XCTAssertEqual(app.buttons["player.orientationButton"].firstMatch.label, "Landscape")
         XCTAssertEqual(app.state, .runningForeground, "App must remain running after returning to portrait")
     }
 
@@ -242,6 +250,17 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         guard app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 10) else {
             try captureAndSkip("Landscape controls did not appear after rotating", in: app)
         }
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, window.height, "Landscape controls need a landscape window")
+    }
+
+    /// The video surface: a frame to aim gestures at, instead of guessing screen fractions.
+    private var videoSurface: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
+    }
+
+    private func centre(of element: XCUIElement) -> XCUICoordinate {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
     private func attach(_ name: String) {
@@ -277,9 +296,11 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
             seekBack.frame.midX - play.frame.midX, play.frame.midX - seekForward.frame.midX, accuracy: 2,
             "Seek back and forward must be symmetric about the centre")
         XCTAssertEqual(
-            seekBack.frame.midX, captions.frame.midX, accuracy: 4, "Seek back must align with CC")
+            seekBack.frame.midX, captions.frame.midX, accuracy: 2, "Seek back must align with CC")
         XCTAssertEqual(
-            seekForward.frame.midX, orientation.frame.midX, accuracy: 4, "Seek forward must align with Landscape")
+            seekForward.frame.midX, orientation.frame.midX, accuracy: 2, "Seek forward must align with Landscape")
+        XCTAssertLessThanOrEqual(seekBack.frame.maxX, play.frame.minX, "Seek back must not overlap play")
+        XCTAssertGreaterThanOrEqual(seekForward.frame.minX, play.frame.maxX, "Seek forward must not overlap play")
         XCTAssertLessThan(play.frame.midY, back.frame.midY, "The transport row must sit above the action row")
         XCTAssertLessThan(
             orientation.frame.height, 60, "The orientation label must stay on one line")
@@ -310,7 +331,8 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     func testLandscapeTapTogglesCleanViewing() throws {
         try enterLandscape()
         let returnToList = app.buttons["player.returnToListButton"].firstMatch
-        let video = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        XCTAssertTrue(videoSurface.waitForExistence(timeout: 5), "player.videoSurface must exist")
+        let video = centre(of: videoSurface)
         video.tap()
         XCTAssertTrue(waitUntilGone(returnToList), "A tap on the video must hide the controls")
         XCTAssertFalse(app.buttons["player.playPauseButton"].firstMatch.exists, "Rail must be hidden when clean")
@@ -320,9 +342,24 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         XCTAssertTrue(returnToList.waitForExistence(timeout: 5), "A second tap must bring the controls back")
     }
 
-    /// Touch lock: only the open-lock button remains; other touches do nothing; unlocking restores controls.
+    /// Reads the play or pause label from the rail: the control names what a tap would do.
+    private func isPlaying() -> Bool {
+        app.buttons["player.playPauseButton"].firstMatch.label == "Pause"
+    }
+
+    /// Touch lock: only the open-lock button remains. Taps, double taps and swipes on the locked surface
+    /// change nothing: play state, position and video identity are the same after unlocking.
     func testLandscapeTouchLockOnlyUnlockResponds() throws {
         try enterLandscape()
+        let playPause = app.buttons["player.playPauseButton"].firstMatch
+        XCTAssertTrue(playPause.waitForExistence(timeout: 5))
+        // Pause first so the position is stable and comparable.
+        if isPlaying() { playPause.tap() }
+        let paused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Play'"), object: playPause)
+        XCTAssertEqual(XCTWaiter().wait(for: [paused], timeout: 10), .completed, "The player must be paused")
+        let timeBefore = app.staticTexts["player.currentTimeLabel"].firstMatch.label
+        let titleBefore = app.staticTexts["player.titleLabel"].firstMatch.label
+
         let lock = app.buttons["player.touchLockButton"].firstMatch
         XCTAssertTrue(lock.waitForExistence(timeout: 5), "Lock button must be on the rail")
         lock.tap()
@@ -331,21 +368,114 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         XCTAssertTrue(unlock.isHittable, "Unlock button must be hittable")
         XCTAssertEqual(unlock.label, "Unlock controls", "Unlock button needs an accessible name")
         XCTAssertTrue(waitUntilGone(app.buttons["player.returnToListButton"].firstMatch), "Controls must be gone")
-        XCTAssertFalse(app.buttons["player.playPauseButton"].firstMatch.exists, "Rail must be gone when locked")
+        XCTAssertFalse(playPause.exists, "Rail must be gone when locked")
+        XCTAssertFalse(app.staticTexts["player.titleLabel"].firstMatch.exists, "Nothing but Unlock stays reachable")
         attach("variantD-landscape-locked")
-        // Taps and double taps away from the lock reveal nothing.
-        let away = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-        away.tap()
-        away.doubleTap()
-        away.press(forDuration: 0.8)
+
+        // Taps, double taps (seek and gravity zones), a press and swipes on the locked surface.
+        XCTAssertTrue(videoSurface.exists, "player.videoSurface is hidden from accessibility while locked")
+        let frame = app.windows.firstMatch.frame
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x / frame.width, dy: y / frame.height))
+        }
+        for x in [frame.width * 0.15, frame.width * 0.5, frame.width * 0.85] {
+            point(x, frame.height * 0.2).tap()
+            point(x, frame.height * 0.2).doubleTap()
+        }
+        point(frame.width * 0.3, frame.height * 0.2).press(forDuration: 0.8)
+        point(frame.width * 0.7, frame.height * 0.2).press(
+            forDuration: 0.05, thenDragTo: point(frame.width * 0.3, frame.height * 0.2))
+        point(frame.width * 0.3, frame.height * 0.2).press(
+            forDuration: 0.05, thenDragTo: point(frame.width * 0.7, frame.height * 0.2))
         XCTAssertFalse(
             app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 1.5),
             "Touches must not reveal controls while locked")
         XCTAssertTrue(unlock.exists, "Unlock button must stay while locked")
+
         unlock.tap()
         XCTAssertTrue(
             app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 5),
             "Unlocking must restore the controls")
         XCTAssertFalse(app.buttons["player.touchUnlockButton"].firstMatch.exists, "Unlock button must be gone")
+        XCTAssertFalse(isPlaying(), "Locked touches must not start playback")
+        XCTAssertEqual(
+            app.staticTexts["player.currentTimeLabel"].firstMatch.label, timeBefore, "Locked touches must not seek")
+        XCTAssertEqual(
+            app.staticTexts["player.titleLabel"].firstMatch.label, titleBefore, "Locked touches must not switch video")
+    }
+
+    /// The lock survives rotation: rotating back to portrait shows only Unlock, and unlocking restores the
+    /// portrait controls.
+    func testTouchLockSurvivesRotationToPortrait() throws {
+        try enterLandscape()
+        app.buttons["player.touchLockButton"].firstMatch.tap()
+        let unlock = app.buttons["player.touchUnlockButton"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.orientation = .portrait
+        let window = app.windows.firstMatch
+        // `frame` is a struct, which NSPredicate key paths cannot read: poll with a block predicate.
+        let portrait = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in window.frame.height > window.frame.width }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [portrait], timeout: 10), .completed, "The window must rotate to portrait")
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The unlock button must show in portrait too")
+        XCTAssertTrue(unlock.isHittable)
+        XCTAssertFalse(app.buttons["player.backButton"].firstMatch.exists, "Portrait controls stay hidden while locked")
+        XCTAssertFalse(app.buttons["player.playPauseButton"].firstMatch.exists)
+        attach("variantD-portrait-locked")
+
+        unlock.tap()
+        XCTAssertTrue(
+            app.buttons["player.backButton"].firstMatch.waitForExistence(timeout: 5),
+            "Unlocking restores the portrait controls")
+    }
+}
+
+// MARK: - Auto-hide (timer enabled)
+
+/// The shared suite above disables the inactivity timer; this one keeps it on so auto-hide itself is covered.
+final class LandscapeAutoHideUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = [
+            "--uitesting",
+            "--uitesting-disable-tos-player-on-ios",
+            "--uitesting-deeplink-video=dQw4w9WgXcQ",
+        ]
+        app.launch()
+    }
+
+    override func tearDownWithError() throws {
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+        app = nil
+    }
+
+    /// While playing, the landscape controls hide on their own; a tap on the video surface brings them back.
+    func testLandscapeControlsAutoHideWhilePlaying() throws {
+        let title = app.staticTexts["player.titleLabel"].firstMatch
+        guard title.waitForExistence(timeout: 30) else { throw XCTSkip("The player did not open") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let returnToList = app.buttons["player.returnToListButton"].firstMatch
+        guard returnToList.waitForExistence(timeout: 10) else { throw XCTSkip("Landscape did not appear") }
+        let playPause = app.buttons["player.playPauseButton"].firstMatch
+        if playPause.exists, playPause.label == "Play" {
+            // Paused controls never auto-hide; start playback, or skip if the environment cannot play.
+            playPause.tap()
+            let playing = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label == 'Pause'"), object: playPause)
+            guard XCTWaiter().wait(for: [playing], timeout: 15) == .completed else {
+                throw XCTSkip("The video did not start playing")
+            }
+        }
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: returnToList)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 25), .completed, "Controls must auto-hide while playing")
+        let surface = app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(returnToList.waitForExistence(timeout: 5), "A tap must bring the controls back")
     }
 }

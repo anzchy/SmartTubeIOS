@@ -84,6 +84,8 @@ final class TOSPlayerViewModel: NSObject {
     /// even when YouTube's own chrome has auto-hidden between surface taps.
     var surfaceTapRevision = 0
     var surfaceTapControlsVisible = false
+    /// False for the iframe script's own hide timer; true for a tap or click the viewer made.
+    var surfaceTapUserInitiated = true
 
     // MARK: - SponsorBlock
 
@@ -381,6 +383,8 @@ final class TOSPlayerViewModel: NSObject {
         self.webView.overrideUserInterfaceStyle = .dark
         self.webView.backgroundColor = .black
         self.webView.scrollView.backgroundColor = .black
+        // The colour behind overscroll and before the page paints: black, so no cover over the embed is needed.
+        self.webView.underPageBackgroundColor = .black
         #endif
 
         super.init()

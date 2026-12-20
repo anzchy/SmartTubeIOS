@@ -60,6 +60,13 @@ public struct PlayerView: View {
     @State var portraitRequested = false
     /// Last caption language turned off with CC, so the next CC tap restores it.
     @State var lastCaptionLanguage: String?
+    /// True once the player's container is wider than tall; picks the D layout (not `vm.isLandscape`).
+    @State var variantDLandscape = false
+    /// A player control has keyboard focus, which holds the controls on screen.
+    @State var chromeControlFocused = false
+    @Environment(\.accessibilityVoiceOverEnabled) var voiceOverEnabled
+    /// Portrait header height; grows with the text size so accessibility sizes reflow.
+    @ScaledMetric(relativeTo: .headline) var variantDHeaderHeight = PlayerDMetrics.headerHeight
     var playerLayer: AVPlayerLayer { playerState.playerHostView.playerLayer }
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass

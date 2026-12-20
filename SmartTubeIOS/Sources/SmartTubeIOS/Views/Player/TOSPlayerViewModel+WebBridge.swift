@@ -35,6 +35,7 @@ extension TOSPlayerViewModel {
         case "surfaceTap":
             guard let visible = json["controlsVisible"] as? Bool else { return }
             surfaceTapControlsVisible = visible
+            surfaceTapUserInitiated = (json["userInitiated"] as? Bool) ?? true
             surfaceTapRevision += 1
             tosLog.notice(
                 "[surfaceTap] embed controlsVisible=\(visible, privacy: .public) revision=\(self.surfaceTapRevision)")

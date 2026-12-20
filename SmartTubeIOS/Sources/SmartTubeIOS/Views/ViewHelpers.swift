@@ -197,17 +197,33 @@ enum AppSymbol {
     static let chevronUpDown = "chevron.up.chevron.down"
 
     // MARK: - Player controls (variant D, #13)
-    static let play = "play.fill"
+    static let play = playFill
     static let pause = "pause.fill"
     static let captions = "captions.bubble"
     static let captionsOn = "captions.bubble.fill"
     /// Closed lock: enables the player touch lock.
-    static let touchLock = "lock.fill"
+    static let touchLock = sectionLocked
     /// Open lock: the centred unlock while the player is locked.
     static let touchUnlock = "lock.open.fill"
     static let toLandscape = "rectangle.landscape.rotate"
     static let toPortrait = "rectangle.portrait.rotate"
-    static let returnToList = "chevron.down"
+    static let returnToList = chevronDown
+    static let replay = "arrow.counterclockwise"
+    static let pipEnter = "pip.enter"
+    static let pipExit = "pip.exit"
+    /// Audio-only is on: the button switches back to video.
+    static let videoMode = "video"
+    static let speed = "speedometer"
+    static let quality = "film.stack"
+    static let audioTrack = "waveform"
+    static let sleepTimer = "moon.zzz"
+    static let skipSegment = "forward.fill"
+    static let undoSkip = "arrow.uturn.backward"
+    static let reportSegment = "flag"
+    static let thumbsUpFilled = "hand.thumbsup.fill"
+    static let thumbsDownFilled = "hand.thumbsdown.fill"
+    static let comments = "bubble.left.and.bubble.right"
+    static let chapters = "list.bullet.rectangle"
 
     /// SF Symbols ships numbered seek glyphs only for these intervals.
     private static let numberedSeekIntervals: Set<Int> = [5, 10, 15, 30, 45, 60, 75, 90]

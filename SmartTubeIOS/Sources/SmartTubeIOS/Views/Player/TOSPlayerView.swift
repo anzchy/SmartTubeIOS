@@ -110,9 +110,15 @@ public struct TOSPlayerView: View {
     @State var layoutIsLandscape = false
     /// A Portrait-button request, cleared by the next physical rotation.
     @State var portraitRequested = false
-    /// The more or speed menu was opened and not yet dismissed by an action.
-    @State var menuHeld = false
+    /// The more sheet (speed, sleep timer, panels). Its presentation state holds the band on screen.
+    @State var moreSheet: TOSDSheet?
+    /// A player control has keyboard focus, which holds the band on screen.
+    @State var chromeControlFocused = false
+    @FocusState var focusedControl: String?
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverEnabled
+    @Environment(\.dynamicTypeSize) var typeSize
+    /// Portrait header height; grows with the text size so accessibility sizes reflow.
+    @ScaledMetric(relativeTo: .headline) var variantDHeaderHeight = PlayerDMetrics.headerHeight
 
     private func showControls() {
         guard !usesVariantD else {
@@ -261,10 +267,7 @@ public struct TOSPlayerView: View {
                             // window-ready callback ensures the IFrame loads
                             // against a visible page.
                             vm?.startIfNeededWhenWindowReady()
-                        },
-                        // Touch lock: the web view stops taking touches, so YouTube's own
-                        // controls cannot be reached while the lock is on (#13).
-                        isInteractive: isWebViewInteractive
+                        }
                     )
                     #if os(iOS)
                     // The same web view serves every layout, so rotation resizes it instead
@@ -284,24 +287,9 @@ public struct TOSPlayerView: View {
                     #endif
 
                     #if os(iOS)
-                    // Keep WebKit visible for YouTube's player checks, but cover its
-                    // white startup paints with a video-appropriate background.
-                    if !vm.isReady {
-                        if usesVariantD {
-                            Color.black
-                                .frame(
-                                    width: variantDLayout(geo).video.width, height: variantDLayout(geo).video.height
-                                )
-                                .offset(x: variantDLayout(geo).video.minX, y: variantDLayout(geo).video.minY)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        } else {
-                            Color.black
-                                .ignoresSafeArea()
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                    // No cover over the embed while it starts: the black ZStack background and the web
+                    // view's own black (opaque, scroll view and under-page colours) avoid the white flash,
+                    // and YouTube's own frames and error UI stay visible (#13).
                     #endif
 
                     #if os(macOS)
@@ -335,10 +323,8 @@ public struct TOSPlayerView: View {
                             // ending playback rather than continuing it in the background.
                             tosState.stop()
                         },
-                        // Touch lock: swipes, edge exit and brightness/volume drags go inert.
-                        isEnabled: chrome.acceptsPlayerActions,
-                        // iPhone: only a drag that starts on the video acts (variant D).
-                        activeFrame: usesVariantD ? variantDSwipeFrame(geo) : nil
+                        // iPhone: only a drag that starts outside the embed acts (variant D).
+                        activeFrames: usesVariantD ? variantDSwipeFrames(geo) : nil
                     )
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
@@ -526,7 +512,7 @@ public struct TOSPlayerView: View {
             #if os(iOS)
             .onChange(of: vm.surfaceTapRevision) { _, _ in
                 if usesVariantD {
-                    variantDSurfaceTap()
+                    variantDSurfaceTap(userInitiated: vm.surfaceTapUserInitiated)
                     return
                 }
                 if vm.surfaceTapControlsVisible {
@@ -565,6 +551,26 @@ public struct TOSPlayerView: View {
             .onChange(of: variantDIsPlaying(vm), initial: true) { _, playing in chrome.setPlaying(playing) }
             .onChange(of: variantDHoldsControls, initial: true) { _, holding in chrome.setHoldingControls(holding) }
             .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
+            #endif
+            #if os(iOS)
+            .sheet(item: $moreSheet) { _ in
+                TOSPlayerMoreSheet(
+                    vm: vm, video: video, panelsEnabled: variantDPanelsEnabled,
+                    speedLabel: { speedLabel(for: $0) },
+                    onComments: {
+                        moreSheet = nil
+                        showCommentsSheet = true
+                        panelOpened()
+                        vm.loadComments()
+                    },
+                    onChapters: {
+                        moreSheet = nil
+                        showChaptersSheet = true
+                        panelOpened()
+                    },
+                    onClose: { moreSheet = nil })
+            }
+            .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
             #endif
             .alert(item: $reportSegmentAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -605,15 +611,6 @@ public struct TOSPlayerView: View {
     private func panelOpened() {
         #if os(iOS)
         if usesVariantD { variantDRequestPortrait() }
-        #endif
-    }
-
-    /// Whether the web view takes touches. The touch lock turns this off (#13).
-    private var isWebViewInteractive: Bool {
-        #if os(iOS)
-        chrome.acceptsPlayerActions
-        #else
-        true
         #endif
     }
 
@@ -788,9 +785,6 @@ public struct TOSPlayerView: View {
             Button {
                 store.settings.playbackSpeed = speed
                 vm.setPlaybackRate(speed)
-                #if os(iOS)
-                menuHeld = false
-                #endif
             } label: {
                 if abs(store.settings.playbackSpeed - speed) < 0.01 {
                     Label(speedLabel(for: speed), systemImage: "checkmark")
@@ -1089,7 +1083,6 @@ public struct TOSPlayerView: View {
 #if os(macOS)
 private struct YouTubeWebPlayerView: NSViewRepresentable {
     let webView: WKWebView
-    var isInteractive = true
 
     func makeNSView(context: Context) -> WKWebView {
         webView.autoresizingMask = [.width, .height]
@@ -1118,8 +1111,6 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
     /// 153 every time). Waiting for window-ready ensures the IFrame loads
     /// against a visible page.
     let onWindowReady: (() -> Void)?
-    /// False while the touch lock is on (#13): the web view takes no touches at all.
-    let isInteractive: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(onWindowReady: onWindowReady) }
 
@@ -1189,7 +1180,6 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
         if webView.superview !== uiView {
             attach(to: uiView)
         }
-        webView.isUserInteractionEnabled = isInteractive
         // No fire-from-here — the makeUIView async already schedules the
         // load, and updateUIView can fire before the view is actually visible
         // (the view is in a window but the cover-present animation is still
@@ -1198,7 +1188,6 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
 
     private func attach(to container: UIView) {
         webView.scrollView.isScrollEnabled = false
-        webView.isUserInteractionEnabled = isInteractive
         webView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(webView)
         NSLayoutConstraint.activate([

@@ -245,8 +245,8 @@ extension PlayerControlsOverlay {
                         .shadow(color: .black.opacity(0.4), radius: 4)
                         .position(x: thumbX, y: geo.size.height / 2)
                 }
-                .overlay(PlayerSponsorMarkers(vm: vm))
-                .overlay(PlayerChapterMarkers(vm: vm))
+                .overlay(PlayerSponsorMarkers(vm: vm, horizontalPadding: 40))
+                .overlay(PlayerChapterMarkers(vm: vm, horizontalPadding: 40))
             }
             .frame(height: 36)
 

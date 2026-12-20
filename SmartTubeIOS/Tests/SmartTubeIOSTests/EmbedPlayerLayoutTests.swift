@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import SmartTubeIOSCore
+@testable import SmartTubeIOS
 
 /// Variant D frame math for the YouTube embed player (#13): the video is a 16:9 rectangle and every
 /// app control sits outside it.
@@ -81,5 +81,34 @@ struct EmbedPlayerLayoutTests {
             container: CGSize(width: 0, height: 0), headerHeight: 64, controlBandWidth: 64)
         #expect(layout.video.width >= 0 && layout.video.height >= 0)
         #expect(layout.controls.width >= 0 && layout.controls.height >= 0)
+    }
+
+    @Test("Portrait columns: seek buttons clear the play button on a 375 pt phone")
+    func seekButtonsClearPlayButton() {
+        let total: CGFloat = 375 - 16
+        let centres = PlayerControlColumns.centres(total: total)
+        let middle = total / 2
+        let playRadius: CGFloat = 24
+        let seekRadius: CGFloat = 23
+        #expect(centres.count == 4)
+        #expect(abs(centres[1] + centres[2] - total) < 0.001)
+        #expect(middle - centres[1] - playRadius - seekRadius >= 4)
+        #expect(centres[2] - middle - playRadius - seekRadius >= 4)
+    }
+
+    @Test("Portrait columns add up to the row width")
+    func columnsFillTheRow() {
+        let widths = PlayerControlColumns.widths(total: 393)
+        #expect(abs(widths.reduce(0, +) - 393) < 0.001)
+    }
+
+    @Test("Swipe regions never intersect the embedded video")
+    func swipeRegionsAvoidVideo() {
+        let sizes = [CGSize(width: 393, height: 759), CGSize(width: 852, height: 393), CGSize(width: 375, height: 603)]
+        for size in sizes {
+            let layout = EmbedPlayerLayout(container: size, headerHeight: 72, controlBandWidth: 60)
+            #expect(!layout.appRegions.isEmpty)
+            for region in layout.appRegions { #expect(!region.intersects(layout.video)) }
+        }
     }
 }

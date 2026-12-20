@@ -13,12 +13,18 @@ import UIKit
 //
 //  - Portrait: title and channel above the 16:9 video; transport and action rows below it.
 //  - Landscape: the video at full height against the leading edge; a control band on the right
-//    holds return to list, portrait, the rail and More. `PlayerChrome` drives controls, clean
-//    viewing and the touch lock, as in the native player.
+//    holds return to list, portrait, the rail and More. `PlayerChrome` drives controls and clean
+//    viewing, as in the native player.
 //
-// Limits against the spec: no app title over the landscape video (YouTube draws its own), the
-// unlock is centred in the band rather than over the video, YouTube's own controls inside the
-// embed cannot be suppressed, and CC is disabled (the embed exposes no captions command).
+// Limits against the spec:
+//  - No touch lock: the embed must stay fully interactive, so the lock exists on the native player only.
+//  - No app title over the landscape video (YouTube draws its own).
+//  - YouTube's own controls inside the embed cannot be suppressed, and CC is disabled (the embed
+//    exposes no captions command).
+//  - The band reacts only to real user input: a tap on the black band, or a genuine tap on the embed
+//    surface (reported with `userInitiated`). The iframe script's own 4 s hide timer never moves it.
+//  - There is no cover over the embed while it starts; the web view's own black background avoids the flash.
+//  - "…" opens a sheet, never a popover that could extend over the video.
 //
 // iPad, macOS and tvOS keep the legacy layout.
 
@@ -27,9 +33,8 @@ enum TOSDMetrics {
     static let bandWidth: CGFloat = PlayerDMetrics.target + 2 * AppMetrics.Spacing.small
     /// Visible diameter of a band button; the hit area stays 44 pt.
     static let bandIconDiameter: CGFloat = 38
-    /// How long an opened more or speed menu holds the band on screen. SwiftUI's `Menu` reports
-    /// no open or close, so the hold lapses on its own; any later tap ends it earlier.
-    static let menuHoldSeconds = 8.0
+    static let railSpacing: CGFloat = 4
+    static let tightRailSpacing: CGFloat = 2
 }
 
 extension TOSPlayerView {
@@ -39,19 +44,14 @@ extension TOSPlayerView {
 
     func variantDLayout(_ geo: GeometryProxy) -> EmbedPlayerLayout {
         EmbedPlayerLayout(
-            container: geo.size, headerHeight: PlayerDMetrics.headerHeight, controlBandWidth: TOSDMetrics.bandWidth)
+            container: geo.size, headerHeight: variantDHeaderHeight, controlBandWidth: TOSDMetrics.bandWidth)
     }
 
-    /// Window-space rectangle where swipes act: the video, plus the left edge strip in landscape
-    /// so the edge swipe that stops playback keeps working.
-    func variantDSwipeFrame(_ geo: GeometryProxy) -> CGRect {
-        let layout = variantDLayout(geo)
+    /// Window-space rectangles where app swipes may start: everything except the embed. The embed
+    /// keeps every touch inside its frame, so a drag on its scrubber can never switch videos.
+    func variantDSwipeFrames(_ geo: GeometryProxy) -> [CGRect] {
         let origin = geo.frame(in: .global).origin
-        var frame = layout.video.offsetBy(dx: origin.x, dy: origin.y)
-        if layout.isLandscape {
-            frame = CGRect(x: 0, y: frame.minY, width: frame.maxX, height: frame.height)
-        }
-        return frame
+        return variantDLayout(geo).appRegions.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
     }
 
     // MARK: State into the chrome
@@ -60,9 +60,9 @@ extension TOSPlayerView {
         vm.playerState == .playing || vm.playerState == .buffering
     }
 
-    /// A menu, sheet or VoiceOver holds the landscape controls on screen.
+    /// A sheet, panel or VoiceOver holds the landscape controls on screen.
     var variantDHoldsControls: Bool {
-        menuHeld || voiceOverEnabled || showCommentsSheet || showChaptersSheet
+        moreSheetPresented || voiceOverEnabled || showCommentsSheet || showChaptersSheet || chromeControlFocused
     }
 
     var variantDTimerKey: PlayerDTimerKey {
@@ -85,10 +85,10 @@ extension TOSPlayerView {
     func variantDLayoutChanged(isLandscape: Bool) {
         guard usesVariantD else { return }
         layoutIsLandscape = isLandscape
+        // Leaving landscape returns clean viewing to controls; portrait controls are always shown.
         guard !isLandscape else { return }
-        // Leaving landscape ends the lock and clean viewing; portrait controls are always shown.
-        chrome.unlock()
-        revealChrome()
+        chrome.resetToControls()
+        chromeActivity += 1
     }
 
     /// Brings the band back from clean viewing and restarts the timer.
@@ -97,17 +97,30 @@ extension TOSPlayerView {
         chromeActivity += 1
     }
 
-    /// The embed reports a tap on its surface (it also toggles YouTube's own controls). Landscape only:
-    /// portrait rows are always on screen. Each tap toggles controls and clean viewing, whatever
-    /// YouTube's own controls did, so the band never depends on the embed's private hide timer.
-    /// A tap that would hide the band while a menu or sheet holds it is ignored.
-    func variantDSurfaceTap() {
-        guard layoutIsLandscape, chrome.acceptsPlayerActions else { return }
-        menuHeld = false
+    /// A tap on the black band: reveals the controls from clean viewing, hides them again while playing.
+    func variantDBandTap() {
+        guard layoutIsLandscape else { return }
         chromeActivity += 1
-        if chrome.showsControls, chrome.isHoldingControls { return }
         chrome.tapVideo()
     }
+
+    /// The embed reports a tap on its surface. Only a real tap counts (`userInitiated`): the iframe script
+    /// also reports its own 4 s hide timer, which must never move the band. Landscape only.
+    func variantDSurfaceTap(userInitiated: Bool) {
+        guard userInitiated, layoutIsLandscape else { return }
+        chromeActivity += 1
+        chrome.tapVideo()
+    }
+
+    /// Back and Return to list: minimize to the mini player, or stop when it is disabled (as the native player).
+    func variantDBack() {
+        if store.settings.miniPlayerEnabled { tosState.minimize() } else { tosState.stop() }
+    }
+
+    /// Comments and Chapters need the portrait layout, which "Landscape Always Play" rules out.
+    var variantDPanelsEnabled: Bool { !(store.settings.landscapeAlwaysPlay && layoutIsLandscape) }
+
+    var moreSheetPresented: Bool { moreSheet != nil }
 
     // MARK: Orientation
 
@@ -142,21 +155,18 @@ extension TOSPlayerView {
         }
         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         .animation(.easeInOut(duration: 0.25), value: chrome.mode)
-        .task(id: menuHeld) {
-            guard menuHeld else { return }
-            try? await Task.sleep(for: .seconds(TOSDMetrics.menuHoldSeconds))
-            if !Task.isCancelled { menuHeld = false }
-        }
     }
 
     // MARK: Portrait
 
     private func portraitHeader(vm: TOSPlayerViewModel, region: CGRect) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(vm.videoTitle)
+        // A deep link can arrive with the video ID as its title; show nothing rather than the ID.
+        let title = vm.videoTitle == vm.videoId ? "" : vm.videoTitle
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .accessibilityIdentifier("tosPlayer.titleLabel")
             Text(vm.channelTitle)
                 .font(.subheadline)
@@ -164,7 +174,6 @@ extension TOSPlayerView {
                 .lineLimit(1)
                 .accessibilityIdentifier("tosPlayer.channelLabel")
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, AppMetrics.Spacing.large)
         .frame(width: region.width, height: region.height, alignment: .leading)
         .offset(x: region.minX, y: region.minY)
@@ -172,13 +181,10 @@ extension TOSPlayerView {
 
     private func portraitControls(vm: TOSPlayerViewModel, region: CGRect) -> some View {
         ZStack(alignment: .top) {
-            VStack(spacing: AppMetrics.Spacing.medium) {
-                portraitToasts(vm: vm)
-                portraitTransportRow(vm: vm)
-                portraitActionRow(vm: vm)
-                Spacer(minLength: 0)
+            ViewThatFits(in: .vertical) {
+                portraitRows(vm: vm)
+                ScrollView(showsIndicators: false) { portraitRows(vm: vm) }
             }
-            .padding(.top, AppMetrics.Spacing.medium)
 
             if let gestureHUD {
                 GestureAdjustmentHUD(info: gestureHUD)
@@ -197,44 +203,55 @@ extension TOSPlayerView {
         .offset(x: region.minX, y: region.minY)
     }
 
-    /// Row 1: back N seconds, play or pause, forward N seconds.
-    private func portraitTransportRow(vm: TOSPlayerViewModel) -> some View {
-        HStack(spacing: AppMetrics.Spacing.xLarge) {
-            seekButton(vm: vm, forward: false)
-            playPauseButton(vm: vm, diameter: 56)
-            seekButton(vm: vm, forward: true)
+    private func portraitRows(vm: TOSPlayerViewModel) -> some View {
+        VStack(spacing: AppMetrics.Spacing.medium) {
+            promptRow(vm: vm)
+            portraitTransportRow(vm: vm)
+            portraitActionRow(vm: vm)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.top, AppMetrics.Spacing.medium)
+    }
+
+    /// Row 1: back N seconds, play or pause, forward N seconds. Seek back sits over CC and seek forward
+    /// over Landscape: both rows share `PlayerGridRow`'s four columns.
+    private func portraitTransportRow(vm: TOSPlayerViewModel) -> some View {
+        ZStack {
+            PlayerGridRow {
+                Color.clear.frame(width: 1, height: 1)
+                seekButton(vm: vm, forward: false)
+                seekButton(vm: vm, forward: true)
+                Color.clear.frame(width: 1, height: 1)
+            }
+            playPauseButton(vm: vm, diameter: PlayerDMetrics.transportDiameter)
+        }
+        .padding(.horizontal, AppMetrics.Spacing.small)
     }
 
     /// Row 2: Back, CC, Landscape, More.
     private func portraitActionRow(vm: TOSPlayerViewModel) -> some View {
-        HStack(spacing: 0) {
+        PlayerGridRow {
             labelledButton(
                 symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
                 id: "tosPlayer.backButton"
-            ) { tosState.minimize() }
-            .frame(maxWidth: .infinity)
+            ) { variantDBack() }
             captionsButton(showsTitle: true)
-                .frame(maxWidth: .infinity)
             if store.settings.landscapeAlwaysPlay {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                Color.clear.frame(width: 1, height: 1)
             } else {
                 labelledButton(
                     symbol: AppSymbol.toLandscape, title: String(localized: "Landscape", bundle: .module),
                     id: "tosPlayer.orientationButton"
                 ) { variantDRequestLandscape() }
-                .frame(maxWidth: .infinity)
             }
-            variantDMoreMenu(vm: vm, diameter: PlayerDMetrics.target)
-                .frame(maxWidth: .infinity)
+            variantDMoreButton(diameter: PlayerDMetrics.target)
         }
         .padding(.horizontal, AppMetrics.Spacing.small)
     }
 
-    /// SponsorBlock prompts below the video (portrait).
+    /// The one SponsorBlock prompt slot (portrait): the skip prompt, else the undo prompt, never both.
     @ViewBuilder
-    private func portraitToasts(vm: TOSPlayerViewModel) -> some View {
+    private func promptRow(vm: TOSPlayerViewModel) -> some View {
         if let seg = vm.currentToastSegment {
             HStack(spacing: AppMetrics.Spacing.small) {
                 Spacer()
@@ -243,7 +260,7 @@ extension TOSPlayerView {
                     vm.seekTo(seg.end)
                     vm.currentToastSegment = nil
                 } label: {
-                    Label(skipLabel(for: seg.category), systemImage: "forward.fill")
+                    Label(skipLabel(for: seg.category), systemImage: AppSymbol.skipSegment)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -254,15 +271,14 @@ extension TOSPlayerView {
             }
             .padding(.horizontal, AppMetrics.Spacing.large)
             .accessibilityIdentifier("tosPlayer.skipToast")
-        }
-        if let seg = vm.recentAutoSkip {
+        } else if let seg = vm.recentAutoSkip {
             HStack(spacing: AppMetrics.Spacing.small) {
                 Spacer()
                 reportSegmentButton(seg, vm: vm)
                 Button {
                     vm.undoAutoSkip()
                 } label: {
-                    Label("\(skippedLabel(for: seg.category)) — Undo", systemImage: "arrow.uturn.backward")
+                    Label("\(skippedLabel(for: seg.category)) — Undo", systemImage: AppSymbol.undoSkip)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -278,84 +294,92 @@ extension TOSPlayerView {
 
     // MARK: Landscape
 
-    /// The band right of the video. Clean viewing leaves it black; the lock leaves only the unlock.
+    /// The band right of the video. Clean viewing leaves it black; a tap on it brings the controls back.
     private func landscapeBand(vm: TOSPlayerViewModel, region: CGRect) -> some View {
         ZStack {
-            switch chrome.mode {
-            case .controls:
+            // Real user input only: the black band itself reveals the controls.
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { variantDBandTap() }
+                .accessibilityElement()
+                .accessibilityLabel(Text("Show controls", bundle: .module))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { variantDBandTap() }
+                .accessibilityIdentifier("tosPlayer.revealControlsButton")
+                .accessibilityHidden(chrome.mode == .controls)
+            if chrome.mode == .controls {
                 bandRail(vm: vm)
-            case .clean:
-                bandToasts(vm: vm)
-            case .locked:
-                PlayerDUnlockButton(
-                    identifier: "tosPlayer.touchUnlockButton", diameter: PlayerDMetrics.target + 8
-                ) {
-                    chrome.unlock()
-                    chromeActivity += 1
-                }
-                .transition(.opacity)
             }
-            if let gestureHUD, chrome.mode != .locked {
+            if let gestureHUD {
                 GestureAdjustmentHUD(info: gestureHUD)
                     .transition(.opacity)
             }
         }
         .frame(width: region.width, height: region.height)
+        .clipped()
         .offset(x: region.minX, y: region.minY)
     }
 
+    /// The rail fits the shortest safe height by tightening its spacing, then by scrolling.
     private func bandRail(vm: TOSPlayerViewModel) -> some View {
-        let toastActive = vm.currentToastSegment != nil || vm.recentAutoSkip != nil
-        return VStack(spacing: 0) {
+        ViewThatFits(in: .vertical) {
+            bandRailContent(vm: vm, spacing: TOSDMetrics.railSpacing, flexible: true)
+            bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: true)
+            ScrollView(showsIndicators: false) {
+                bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: false)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func bandRailContent(vm: TOSPlayerViewModel, spacing: CGFloat, flexible: Bool) -> some View {
+        VStack(spacing: spacing) {
             bandButton(
                 symbol: AppSymbol.returnToList, label: String(localized: "Return to list", bundle: .module),
                 id: "tosPlayer.returnToListButton", filled: false
-            ) { tosState.minimize() }
+            ) { variantDBack() }
             if !store.settings.landscapeAlwaysPlay {
                 bandButton(
                     symbol: AppSymbol.toPortrait, label: String(localized: "Portrait", bundle: .module),
                     id: "tosPlayer.orientationButton", filled: true
                 ) { variantDRequestPortrait() }
             }
-            Spacer(minLength: 0)
+            if flexible { Spacer(minLength: 0) }
             railSeekButton(vm: vm, forward: false)
             playPauseButton(vm: vm, diameter: PlayerDMetrics.target)
             railSeekButton(vm: vm, forward: true)
-            if toastActive {
-                bandToasts(vm: vm)
+            // One prompt slot: a SponsorBlock prompt takes the place of CC while it is on offer.
+            if bandPrompt(vm: vm) {
+                bandPromptView(vm: vm)
             } else {
                 captionsButton(showsTitle: false)
             }
-            bandButton(
-                symbol: AppSymbol.touchLock, label: String(localized: "Lock controls", bundle: .module),
-                id: "tosPlayer.touchLockButton", filled: true
-            ) {
-                chrome.lock()
-                menuHeld = false
-            }
-            Spacer(minLength: 0)
-            variantDMoreMenu(vm: vm, diameter: PlayerDMetrics.target)
+            if flexible { Spacer(minLength: 0) }
+            variantDMoreButton(diameter: PlayerDMetrics.target)
         }
-        .transition(.opacity)
     }
 
-    /// SponsorBlock prompts as icon buttons in the band (landscape): the band is too narrow for text.
+    /// Draws the active SponsorBlock prompt as an icon button; false when there is none.
     @ViewBuilder
-    private func bandToasts(vm: TOSPlayerViewModel) -> some View {
+    private func bandPromptView(vm: TOSPlayerViewModel) -> some View {
         if let seg = vm.currentToastSegment {
             bandButton(
-                symbol: "forward.fill", label: skipLabel(for: seg.category), id: "tosPlayer.skipToast", filled: true
+                symbol: AppSymbol.skipSegment, label: skipLabel(for: seg.category), id: "tosPlayer.skipToast",
+                filled: true
             ) {
                 vm.seekTo(seg.end)
                 vm.currentToastSegment = nil
             }
-        }
-        if let seg = vm.recentAutoSkip {
+        } else if let seg = vm.recentAutoSkip {
             bandButton(
-                symbol: "arrow.uturn.backward", label: "\(skippedLabel(for: seg.category)) — Undo",
+                symbol: AppSymbol.undoSkip, label: "\(skippedLabel(for: seg.category)) — Undo",
                 id: "tosPlayer.undoAutoSkipToast", filled: true
             ) { vm.undoAutoSkip() }
         }
+    }
+
+    private func bandPrompt(vm: TOSPlayerViewModel) -> Bool {
+        vm.currentToastSegment != nil || vm.recentAutoSkip != nil
     }
 
     // MARK: Shared pieces
@@ -373,7 +397,7 @@ extension TOSPlayerView {
             .overlay(
                 Circle().stroke(.white.opacity(filled ? 0 : 0.8), lineWidth: AppMetrics.borderWidth)
             )
-            .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+            .frame(width: max(diameter, PlayerDMetrics.target), height: max(diameter, PlayerDMetrics.target))
             .contentShape(Rectangle())
     }
 
@@ -388,6 +412,7 @@ extension TOSPlayerView {
             iconCircle(symbol, diameter: TOSDMetrics.bandIconDiameter, filled: filled)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: id)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }
@@ -400,16 +425,20 @@ extension TOSPlayerView {
         } label: {
             HStack(spacing: AppMetrics.Spacing.xSmall) {
                 Image(systemName: symbol)
-                Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                if !typeSize.isAccessibilitySize {
+                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
-            .frame(minHeight: PlayerDMetrics.target)
+            .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
             .background(PlayerDMetrics.neutralFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: id)
+        .accessibilityLabel(title)
         .accessibilityIdentifier(id)
     }
 
@@ -426,9 +455,9 @@ extension TOSPlayerView {
                 diameter: max(diameter - (diameter > PlayerDMetrics.target ? 0 : 6), TOSDMetrics.bandIconDiameter),
                 font: diameter > PlayerDMetrics.target ? 24 : 17
             )
-            .frame(width: diameter, height: diameter)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: "tosPlayer.playPauseButton")
         .accessibilityLabel(label)
         .accessibilityIdentifier("tosPlayer.playPauseButton")
     }
@@ -452,9 +481,11 @@ extension TOSPlayerView {
             vm.seekRelative(forward ? Double(seconds) : -Double(seconds))
         } label: {
             iconCircle(
-                forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds), diameter: 48, font: 24)
+                forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds),
+                diameter: PlayerDMetrics.seekDiameter, font: 24)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
         .accessibilityLabel(seekLabel(forward: forward))
         .accessibilityIdentifier(forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
     }
@@ -476,6 +507,7 @@ extension TOSPlayerView {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
         .accessibilityLabel(seekLabel(forward: forward))
         .accessibilityIdentifier(forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
     }
@@ -489,12 +521,12 @@ extension TOSPlayerView {
             if showsTitle {
                 HStack(spacing: AppMetrics.Spacing.xSmall) {
                     Image(systemName: AppSymbol.captions)
-                    Text("CC")
+                    if !typeSize.isAccessibilitySize { Text("CC", bundle: .module) }
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, AppMetrics.Spacing.medium)
-                .frame(minHeight: PlayerDMetrics.target)
+                .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
                 .background(PlayerDMetrics.neutralFill, in: Capsule())
                 .contentShape(Capsule())
             } else {
@@ -509,47 +541,27 @@ extension TOSPlayerView {
         .accessibilityIdentifier("tosPlayer.captionsButton")
     }
 
-    /// More: speed, previous and next video, then the existing more-menu rows.
-    private func variantDMoreMenu(vm: TOSPlayerViewModel, diameter: CGFloat) -> some View {
-        Menu {
-            Menu {
-                speedMenuItems(vm: vm)
-            } label: {
-                Label(speedLabel(for: store.settings.playbackSpeed), systemImage: "speedometer")
-            }
-            .accessibilityIdentifier("tosPlayer.speedButton")
-            Button {
-                vm.playPrevious()
-            } label: {
-                Label(String(localized: "Previous video", bundle: .module), systemImage: AppSymbol.previousTrack)
-            }
-            .disabled(!vm.hasPrevious)
-            .accessibilityIdentifier("tosPlayer.previousButton")
-            Button {
-                vm.playNext()
-            } label: {
-                Label(String(localized: "Next video", bundle: .module), systemImage: AppSymbol.nextTrack)
-            }
-            .disabled(!vm.hasNext)
-            .accessibilityIdentifier("tosPlayer.nextButton")
-            Divider()
-            moreMenuItems(vm: vm)
+    /// More opens a sheet (speed, previous and next video, then the more-menu rows). A sheet is modal, so
+    /// it never extends over the embed the way a menu popover can.
+    private func variantDMoreButton(diameter: CGFloat) -> some View {
+        Button {
+            chromeActivity += 1
+            moreSheet = .more
         } label: {
             iconCircle(
                 AppSymbol.more,
                 diameter: layoutIsLandscape ? TOSDMetrics.bandIconDiameter : diameter - 4)
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        // A Menu reports neither open nor close; a press holds the band for a while.
-        .simultaneousGesture(
-            TapGesture().onEnded {
-                menuHeld = true
-                chromeActivity += 1
-            }
-        )
+        .buttonStyle(.plain)
+        .focused($focusedControl, equals: "tosPlayer.moreButton")
         .accessibilityLabel(Text("More", bundle: .module))
         .accessibilityIdentifier("tosPlayer.moreButton")
     }
+}
+
+/// What the more control presents (a single sheet today).
+enum TOSDSheet: String, Identifiable {
+    case more
+    var id: String { rawValue }
 }
 #endif

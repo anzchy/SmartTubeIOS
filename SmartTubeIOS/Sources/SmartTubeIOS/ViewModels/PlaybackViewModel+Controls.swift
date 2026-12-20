@@ -82,6 +82,13 @@ extension PlaybackViewModel {
             "[scrub] commitScrub done — isScrubbing=\(self.isScrubbing) controlsVisible=\(self.controlsVisible)")
     }
 
+    /// Abandons an unfinished drag without seeking, e.g. when the bar leaves the screen mid-drag (rotation).
+    public func cancelScrub() {
+        guard isScrubbing else { return }
+        seekDebounceTask?.cancel()
+        isScrubbing = false
+    }
+
     /// Issues a seek to the given time. Does NOT show controls — callers that
     /// want the overlay to appear (user-initiated gestures) must call
     /// `showControls()` themselves after this.

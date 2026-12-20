@@ -10,7 +10,8 @@ import XCTest
 //   Right 1/3 — double-tap seeks forward   (seekForwardSeconds)
 //
 // Each test opens a fixed video via deep-link (bypassing the Home feed), waits
-// for the video surface, performs a double-tap in the target zone of the portrait video box, and asserts that the self-dismissing toast appears in the accessibility tree.
+// for the video surface, performs a double-tap in the target zone of that surface (its frame, not a screen
+// fraction), and asserts that the self-dismissing toast appears in the accessibility tree.
 //
 // Requirements:
 //   • Network access (YouTube must serve dQw4w9WgXcQ).
@@ -62,25 +63,42 @@ final class PlayerDoubleTapUITests: XCTestCase {
         }
     }
 
-    /// Variant D (#13): portrait controls sit below the 16:9 video and never hide, so gestures only need
-    /// the video surface to be live. Verifies no error banner is active (an errored player has no gesture
-    /// overlay).
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    /// The video surface: its frame is the target for gestures (no guessed screen fractions).
+    private var videoSurface: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "player.videoSurface").firstMatch
+    }
+
+    /// iPhone (variant D, #13): portrait controls sit below the 16:9 video and never hide, so gestures only
+    /// need the video surface. iPad keeps the legacy overlay: bring its controls up, wait for them to
+    /// auto-hide, and confirm they stay hidden, so the gesture overlay is active.
     private func prepareVideoSurface() {
+        XCTAssertTrue(videoSurface.waitForExistence(timeout: 10), "player.videoSurface must exist")
+        if !isPhone {
+            // Tap the top edge, outside all three gesture zones, to reach a known visible state.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            let playPause = app.buttons["player.playPauseButton"].firstMatch
+            XCTAssertTrue(playPause.waitForExistence(timeout: 4), "Controls never appeared")
+            let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: playPause)
+            XCTWaiter().wait(for: [hidden], timeout: 12)
+            // They must not come back (an isLoading re-show would disable the gesture overlay).
+            let reappeared = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "exists == true"), object: playPause)
+            reappeared.isInverted = true
+            if XCTWaiter().wait(for: [reappeared], timeout: 1.5) != .completed {
+                XCTFail("Controls reappeared after auto-hiding; the gesture overlay would be disabled")
+            }
+        }
         let errorBanner = app.staticTexts["player.errorBanner"].firstMatch
-        if errorBanner.waitForExistence(timeout: 1.5) {
-            XCTFail(
-                "Error banner is visible — gesture overlay will be inactive. Error: '\(errorBanner.label)'"
-            )
+        if errorBanner.exists {
+            XCTFail("Error banner is visible — gesture overlay will be inactive. Error: '\(errorBanner.label)'")
         }
     }
 
-    /// Normalised Y of the middle of the portrait 16:9 video box (below the title block).
-    private let videoBoxCentreY: CGFloat = 0.27
-
-    /// Performs a double-tap at the given normalised X position, in the middle of the video box.
+    /// Performs a double-tap at the given normalised X position, in the middle of the video surface.
     private func doubleTap(normalizedX: CGFloat) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: videoBoxCentreY))
-            .doubleTap()
+        videoSurface.coordinate(withNormalizedOffset: CGVector(dx: normalizedX, dy: 0.5)).doubleTap()
     }
 
     // MARK: - Tests
@@ -194,8 +212,11 @@ final class PlayerDoubleTapUITests: XCTestCase {
         prepareVideoSurface()
 
         doubleTap(normalizedX: 1.0 / 6.0)
-        // Give the first toast time to appear and the gesture system time to reset.
-        Thread.sleep(forTimeInterval: 1)
+        // The first toast appears and then clears, which resets the gesture system.
+        let toast = app.staticTexts["player.toast"].firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "The first double-tap must show its toast")
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        XCTWaiter().wait(for: [cleared], timeout: 5)
         doubleTap(normalizedX: 1.0 / 6.0)
 
         XCTAssertEqual(

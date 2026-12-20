@@ -1,0 +1,218 @@
+#if os(iOS)
+import SmartTubeIOSCore
+import SwiftUI
+
+// MARK: - TOS more sheet (variant D, #13)
+//
+// The "…" control on the iPhone embed player opens this sheet instead of a SwiftUI `Menu`.
+// A menu's popover can extend over the embedded player, which YouTube's embedded-player
+// requirements forbid; a sheet is a modal presentation, so on iPhone landscape it covers the
+// screen rather than sitting on a visible player. Its presentation state also tells the player
+// chrome exactly when to hold the controls, so no timer guesses at a menu being open.
+//
+// Speed and the sleep timer are pages of the same sheet (no NavigationStack).
+
+struct TOSPlayerMoreSheet: View {
+    enum Page { case root, speed, sleep }
+
+    let vm: TOSPlayerViewModel
+    let video: Video
+    /// False while "Landscape Always Play" pins landscape: Comments and Chapters would need portrait.
+    let panelsEnabled: Bool
+    let speedLabel: (Double) -> String
+    let onComments: () -> Void
+    let onChapters: () -> Void
+    let onClose: () -> Void
+
+    @Environment(SettingsStore.self) private var store
+    @Environment(AuthService.self) private var authService
+    @State private var page = Page.root
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            List {
+                switch page {
+                case .root: rootRows
+                case .speed: speedRows
+                case .sleep: sleepRows
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack {
+            if page != .root {
+                Button {
+                    page = .root
+                } label: {
+                    Image(systemName: AppSymbol.chevronLeft)
+                        .frame(width: AppMetrics.minTouchTarget, height: AppMetrics.minTouchTarget)
+                }
+                .accessibilityLabel(Text("Back", bundle: .module))
+                .accessibilityIdentifier("tosPlayer.moreSheet.backButton")
+            }
+            Spacer()
+            Button {
+                onClose()
+            } label: {
+                Text("Done", bundle: .module)
+                    .frame(minWidth: AppMetrics.minTouchTarget, minHeight: AppMetrics.minTouchTarget)
+            }
+            .accessibilityIdentifier("tosPlayer.moreSheet.doneButton")
+        }
+        .padding(.horizontal, AppMetrics.Spacing.medium)
+        .padding(.top, AppMetrics.Spacing.large)
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder
+    private var rootRows: some View {
+        Section {
+            Button {
+                page = .speed
+            } label: {
+                Label(speedLabel(store.settings.playbackSpeed), systemImage: AppSymbol.speed)
+            }
+            .accessibilityIdentifier("tosPlayer.speedButton")
+            Button {
+                onClose()
+                vm.playPrevious()
+            } label: {
+                Label(String(localized: "Previous video", bundle: .module), systemImage: AppSymbol.previousTrack)
+            }
+            .disabled(!vm.hasPrevious)
+            .accessibilityIdentifier("tosPlayer.previousButton")
+            Button {
+                onClose()
+                vm.playNext()
+            } label: {
+                Label(String(localized: "Next video", bundle: .module), systemImage: AppSymbol.nextTrack)
+            }
+            .disabled(!vm.hasNext)
+            .accessibilityIdentifier("tosPlayer.nextButton")
+        }
+        if authService.isSignedIn {
+            Section {
+                Button {
+                    vm.like()
+                } label: {
+                    Label(
+                        vm.likeStatus == .like ? "Liked" : "Like",
+                        systemImage: vm.likeStatus == .like ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp)
+                }
+                .accessibilityIdentifier("tosPlayer.moreMenu.likeRow")
+                Button {
+                    vm.dislike()
+                } label: {
+                    Label(
+                        vm.likeStatus == .dislike ? "Disliked" : "Dislike",
+                        systemImage: vm.likeStatus == .dislike ? AppSymbol.thumbsDownFilled : AppSymbol.thumbsDown)
+                }
+                .accessibilityIdentifier("tosPlayer.moreMenu.dislikeRow")
+            }
+        }
+        Section {
+            Button {
+                page = .sleep
+            } label: {
+                Label(sleepTimerLabel, systemImage: AppSymbol.sleepTimer)
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.sleepTimerRow")
+            if let url = video.shareURL {
+                ShareLink(item: url) {
+                    Label("Share", systemImage: AppSymbol.share)
+                }
+                .accessibilityIdentifier("tosPlayer.moreMenu.shareRow")
+            }
+            Button {
+                onComments()
+            } label: {
+                Label("Comments", systemImage: AppSymbol.comments)
+            }
+            .disabled(!panelsEnabled)
+            .accessibilityHint(
+                panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
+            )
+            .accessibilityIdentifier("tosPlayer.moreMenu.commentsRow")
+            if !vm.chapters.isEmpty {
+                Button {
+                    onChapters()
+                } label: {
+                    Label("Chapters", systemImage: AppSymbol.chapters)
+                }
+                .disabled(!panelsEnabled)
+                .accessibilityHint(
+                    panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
+                )
+                .accessibilityIdentifier("tosPlayer.moreMenu.chaptersRow")
+            }
+            Button {
+                store.settings.loopEnabled.toggle()
+            } label: {
+                if store.settings.loopEnabled {
+                    Label("Loop", systemImage: AppSymbol.checkmark)
+                } else {
+                    Text("Loop")
+                }
+            }
+            .accessibilityIdentifier("tosPlayer.moreMenu.loopRow")
+        }
+    }
+
+    @ViewBuilder
+    private var speedRows: some View {
+        ForEach(AppSettings.availableSpeeds, id: \.self) { speed in
+            Button {
+                store.settings.playbackSpeed = speed
+                vm.setPlaybackRate(speed)
+                onClose()
+            } label: {
+                if abs(store.settings.playbackSpeed - speed) < 0.01 {
+                    Label(speedLabel(speed), systemImage: AppSymbol.checkmark)
+                } else {
+                    Text(speedLabel(speed))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var sleepRows: some View {
+        Button {
+            vm.setSleepTimer(minutes: nil)
+            onClose()
+        } label: {
+            if vm.sleepTimerMinutes == nil {
+                Label("Off", systemImage: AppSymbol.checkmark)
+            } else {
+                Text("Off")
+            }
+        }
+        ForEach(PlaybackViewModel.sleepTimerOptions, id: \.self) { mins in
+            Button {
+                vm.setSleepTimer(minutes: mins)
+                onClose()
+            } label: {
+                if vm.sleepTimerMinutes == mins {
+                    Label("\(mins) minutes", systemImage: AppSymbol.checkmark)
+                } else {
+                    Text("\(mins) minutes")
+                }
+            }
+        }
+    }
+
+    private var sleepTimerLabel: String {
+        guard let minutes = vm.sleepTimerMinutes else { return "Sleep Timer" }
+        return "Sleep Timer (\(minutes)m)"
+    }
+}
+#endif

@@ -30,10 +30,11 @@ public struct PlayerChrome: Equatable, Sendable {
     /// Whether the view should run the inactivity timer.
     public var autoHides: Bool { mode == .controls && isPlaying && !isHoldingControls }
 
-    /// A tap on the unobstructed video area.
+    /// A tap on the unobstructed video area. Controls give way to clean viewing only while playing and not
+    /// held: a paused player never emits a new transition that would bring them back.
     public mutating func tapVideo() {
         switch mode {
-        case .controls: mode = .clean
+        case .controls: if isPlaying && !isHoldingControls { mode = .clean }
         case .clean: mode = .controls
         case .locked: break
         }
@@ -52,6 +53,11 @@ public struct PlayerChrome: Equatable, Sendable {
     public mutating func setHoldingControls(_ holding: Bool) {
         isHoldingControls = holding
         if holding, mode == .clean { mode = .controls }
+    }
+
+    /// Leaving landscape: clean viewing returns to controls. A lock is kept (rotation never unlocks).
+    public mutating func resetToControls() {
+        if mode == .clean { mode = .controls }
     }
 
     public mutating func lock() { mode = .locked }

@@ -2702,6 +2702,16 @@
         }
       }
     },
+    "AirPlay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隔空播放"
+          }
+        }
+      }
+    },
     "All" : {
       "comment" : "Channel content filter — show all videos",
       "extractionState" : "manual",
@@ -3181,6 +3191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "应用"
+          }
+        }
+      }
+    },
+    "Audio only" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅音频"
           }
         }
       }
@@ -3945,6 +3965,26 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        }
+      }
+    },
+    "Back %lld seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快退 %lld 秒"
+          }
+        }
+      }
+    },
     "Background Playback" : {
       "comment" : "Settings toggle for audio playback when app is backgrounded",
       "extractionState" : "manual",
@@ -4233,6 +4273,26 @@
         }
       }
     },
+    "CC" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CC"
+          }
+        }
+      }
+    },
+    "Captions are in the YouTube player's settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕请在 YouTube 播放器的设置中选择"
+          }
+        }
+      }
+    },
     "Change PIN" : {
 
     },
@@ -4333,7 +4393,14 @@
       }
     },
     "Chapters" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章节"
+          }
+        }
+      }
     },
     "Chinese (Simplified)" : {
       "localizations" : {
@@ -9206,6 +9273,16 @@
         }
       }
     },
+    "Forward %lld seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快进 %lld 秒"
+          }
+        }
+      }
+    },
     "French" : {
       "localizations" : {
         "ar" : {
@@ -10922,6 +10999,16 @@
         }
       }
     },
+    "Landscape" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "横屏"
+          }
+        }
+      }
+    },
     "Landscape Always Play" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11779,8 +11866,25 @@
         }
       }
     },
+    "Lock controls" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定控制"
+          }
+        }
+      }
+    },
     "Loop" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "循环播放"
+          }
+        }
+      }
     },
     "Loop Video" : {
       "comment" : "Settings toggle to loop the current video",
@@ -12452,6 +12556,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音乐（无关内容）"
+          }
+        }
+      }
+    },
+    "No captions available for this video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此视频没有可用字幕"
+          }
+        }
+      }
+    },
+    "Next video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个视频"
+          }
+        }
+      }
+    },
+    "Next chapter" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一章"
           }
         }
       }
@@ -13798,6 +13932,16 @@
         }
       }
     },
+    "On" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启"
+          }
+        }
+      }
+    },
     "On any device, open the link below and enter the code." : {
       "comment" : "Sign-in activation screen subtitle (tvOS)",
       "extractionState" : "manual",
@@ -14851,6 +14995,16 @@
     "Parental Controls" : {
 
     },
+    "Pause" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停"
+          }
+        }
+      }
+    },
     "paused" : {
       "localizations" : {
         "ar" : {
@@ -15130,6 +15284,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "画中画"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放"
           }
         }
       }
@@ -15803,6 +15967,16 @@
         }
       }
     },
+    "Portrait" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖屏"
+          }
+        }
+      }
+    },
     "Portuguese (Brazil)" : {
       "localizations" : {
         "ar" : {
@@ -16177,6 +16351,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预告/钩子"
+          }
+        }
+      }
+    },
+    "Previous video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个视频"
+          }
+        }
+      }
+    },
+    "Previous chapter" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一章"
           }
         }
       }
@@ -17232,6 +17426,16 @@
         }
       }
     },
+    "Replay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重播"
+          }
+        }
+      }
+    },
     "Report Incorrect Segment" : {
 
     },
@@ -17621,6 +17825,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
+          }
+        }
+      }
+    },
+    "Return to list" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回列表"
           }
         }
       }
@@ -20110,6 +20324,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shorts"
+          }
+        }
+      }
+    },
+    "Show controls" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示控制"
           }
         }
       }
@@ -24322,6 +24546,16 @@
         }
       }
     },
+    "Unavailable while Landscape Always Play is on" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“横屏始终播放”开启时不可用"
+          }
+        }
+      }
+    },
     "Under 4 minutes" : {
       "comment" : "Duration search filter option",
       "extractionState" : "manual",
@@ -24700,6 +24934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未知频道"
+          }
+        }
+      }
+    },
+    "Unlock controls" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁控制"
           }
         }
       }

@@ -42,9 +42,10 @@ struct TOSSwipeNavigationOverlay: UIViewRepresentable {
     /// gesture instead of replacing it everywhere.
     var onEdgeSwipeExit: (() -> Void)? = nil
     var isEnabled: Bool = true
-    /// Window-space rectangle a touch must start in. iPhone variant D passes the video's
-    /// column so a drag on the app's own controls never navigates (#13). Nil accepts the window.
-    var activeFrame: CGRect? = nil
+    /// Window-space rectangles a touch must start in. iPhone variant D passes the regions around the embed,
+    /// so a drag that starts inside the embed (its scrubber, say) never navigates (#13). Nil accepts the
+    /// window, with the `verticalActivationFraction` rule.
+    var activeFrames: [CGRect]? = nil
     /// Touches below this fraction of the screen height are ignored, leaving
     /// YouTube's bottom scrubber/control-bar free to handle horizontal drags.
     var verticalActivationFraction: CGFloat = 0.75
@@ -105,7 +106,8 @@ struct TOSSwipeNavigationOverlay: UIViewRepresentable {
             let window = (gestureRecognizer.view as? UIWindow) ?? gestureRecognizer.view?.window
             guard let window else { return true }
             let location = touch.location(in: window)
-            if let activeFrame = parent.activeFrame, !activeFrame.contains(location) { return false }
+            // Explicit frames replace the vertical-fraction rule: they already exclude the embed.
+            if let frames = parent.activeFrames { return frames.contains { $0.contains(location) } }
             let y = location.y
             let fraction = parent.verticalActivationFraction
             let accept = y <= window.bounds.height * fraction

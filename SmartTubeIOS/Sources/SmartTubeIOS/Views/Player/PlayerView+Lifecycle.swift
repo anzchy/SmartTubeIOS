@@ -26,7 +26,8 @@ extension PlayerView {
             // (landscape), so the always-present invisible one is dropped: hidden controls must not
             // be hittable or in the accessibility tree.
             if !usesVariantD { invisibleBackButton }
-            if !variantDShowsTitle { hiddenTitleLabel }
+            // Locked: the unlock button is the only player element in the accessibility tree.
+            if !variantDShowsTitle, chrome.acceptsPlayerActions { hiddenTitleLabel }
             #else
             invisibleBackButton
             hiddenTitleLabel
@@ -166,13 +167,15 @@ extension PlayerView {
                 }
             },
             onTap: {
-                // Suppress toggle-controls when end cards are active — taps belong to the cards.
-                guard !vm.hasVisibleEndCards else { return }
+                // Variant D: end cards are their own buttons above this layer, so a tap that reaches
+                // here is on the bare video and still reveals the controls.
                 if usesVariantD {
                     variantDTapVideo()
-                } else {
-                    vm.toggleControls()
+                    return
                 }
+                // Suppress toggle-controls when end cards are active — taps belong to the cards.
+                guard !vm.hasVisibleEndCards else { return }
+                vm.toggleControls()
             },
             onDoubleTap: { normalizedX in
                 if normalizedX < 1.0 / 3.0 {
@@ -385,6 +388,12 @@ extension PlayerView {
                 overlayStack
             }
             .offset(x: slideOffset)
+            #if os(iOS)
+            // The D layout follows the container, not `vm.isLandscape`, so a portrait window never gets it.
+            .onChange(of: geo.size.width > geo.size.height, initial: true) { _, landscape in
+                variantDLandscape = landscape
+            }
+            #endif
         }
         .background(Color.black.ignoresSafeArea())
         #if os(iOS)
@@ -921,9 +930,9 @@ extension PlayerView {
         // Variant D (#13): feed engine state into the chrome and run its inactivity timer.
         .onChange(of: vm.isPlaying, initial: true) { _, playing in chrome.setPlaying(playing) }
         .onChange(of: variantDHoldsControls, initial: true) { _, holding in chrome.setHoldingControls(holding) }
-        .onChange(of: vm.isLandscape) { _, landscape in
-            // Leaving landscape ends the pocket lock so the portrait controls are never stranded.
-            if !landscape { chrome.unlock() }
+        .onChange(of: variantDLandscape) { _, landscape in
+            // Leaving landscape returns clean viewing to controls. A lock stays: rotation never unlocks.
+            if !landscape { chrome.resetToControls() }
         }
         .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
         #endif

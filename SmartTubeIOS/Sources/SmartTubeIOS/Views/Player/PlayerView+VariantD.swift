@@ -18,8 +18,9 @@ import UIKit
 
 enum PlayerDMetrics {
     /// Title and channel block above the portrait video.
-    static let headerHeight: CGFloat = 64
-    static let videoAspect: CGFloat = 16.0 / 9.0
+    /// Base height; callers scale it with the text size. Fits the title and a 44 pt channel target.
+    static let headerHeight: CGFloat = 72
+    static let videoAspect: CGFloat = EmbedPlayerLayout.aspectRatio
     static let transportDiameter: CGFloat = 48
     static let seekDiameter: CGFloat = 46
     static let unlockDiameter: CGFloat = 72
@@ -48,31 +49,32 @@ extension PlayerView {
 
     /// Whether the visible title block (not the hidden accessibility label) is on screen.
     var variantDShowsTitle: Bool {
-        usesVariantD && (!vm.isLandscape || chrome.mode == .controls)
+        usesVariantD && chrome.mode != .locked && (!variantDLandscape || chrome.mode == .controls)
     }
 
-    /// A picker, sheet or scrub holds the landscape controls on screen.
+    /// A picker, sheet, scrub, running VoiceOver or a focused control holds the controls on screen.
     var variantDHoldsControls: Bool {
         showMoreMenu || showSpeedPicker || showQualityPicker || showCaptionPicker || showAudioTrackPicker
             || showSleepTimerPicker || showDescriptionSheet || showCommentsSheet || vm.isScrubbing
+            || voiceOverEnabled || chromeControlFocused
     }
 
     var variantDTimerKey: PlayerDTimerKey {
         PlayerDTimerKey(
-            autoHides: usesVariantD && vm.isLandscape && chrome.autoHides,
+            autoHides: usesVariantD && variantDLandscape && chrome.autoHides,
             mode: chrome.mode,
             activity: chromeActivity)
     }
 
     var variantDCaptionBottomPadding: CGFloat {
-        if !vm.isLandscape { return PlayerDMetrics.portraitCaptionClearance }
+        if !variantDLandscape { return PlayerDMetrics.portraitCaptionClearance }
         return chrome.mode == .controls
             ? PlayerDMetrics.landscapeCaptionClearance : PlayerDMetrics.cleanCaptionClearance
     }
 
     /// Waits `controlsHideTimeout` seconds of inactivity, then returns to clean viewing.
     func runVariantDInactivityTimer() async {
-        guard usesVariantD, vm.isLandscape, chrome.autoHides else { return }
+        guard usesVariantD, variantDLandscape, chrome.autoHides else { return }
         // UI tests that need the controls to stay put pass this flag.
         guard !ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") else { return }
         try? await Task.sleep(for: .seconds(store.settings.controlsHideTimeout))
@@ -81,8 +83,9 @@ extension PlayerView {
     }
 
     /// A tap on the unobstructed video. Portrait controls are always visible, so only landscape reacts.
+    /// `PlayerChrome` keeps the controls while paused or held.
     func variantDTapVideo() {
-        guard vm.isLandscape else { return }
+        guard variantDLandscape else { return }
         chrome.tapVideo()
     }
 
@@ -122,8 +125,13 @@ extension PlayerView {
     /// landscape keeps them full-bleed. The same view tree serves both so rotation never rebuilds the surface.
     @ViewBuilder
     func variantDVideoRegion(geo: GeometryProxy) -> some View {
-        let portrait = !vm.isLandscape
+        let portrait = geo.size.width <= geo.size.height
         ZStack {
+            // Frame the UI tests aim gestures at; it takes no touches and draws nothing.
+            Color.clear
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("player.videoSurface")
             videoLayers(geo: geo)
             videoOverlays(geo: geo)
         }
@@ -133,27 +141,38 @@ extension PlayerView {
         )
         .mask(Rectangle().ignoresSafeArea(edges: portrait ? [] : .all))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, portrait ? PlayerDMetrics.headerHeight : 0)
-        // Locked: no tap, double tap, press, swipe or end-card reaches the player.
+        .padding(.top, portrait ? variantDHeaderHeight : 0)
+        // Locked: no tap, double tap, press, swipe, end card, skip toast or error button reaches the
+        // player, by touch or by VoiceOver.
         .allowsHitTesting(chrome.acceptsPlayerActions)
+        .accessibilityHidden(!chrome.acceptsPlayerActions)
     }
 
     @ViewBuilder
     func variantDChrome(geo: GeometryProxy) -> some View {
+        let landscape = geo.size.width > geo.size.height
         Group {
-            if !vm.isLandscape {
+            if chrome.mode == .locked {
+                // The lock survives rotation: only the unlock shows, in either orientation.
+                PlayerDUnlockButton {
+                    chrome.unlock()
+                }
+                .transition(.opacity)
+            } else if !landscape {
                 variantDControls(.portrait)
             } else {
                 switch chrome.mode {
                 case .controls:
                     variantDControls(.landscape).transition(.opacity)
-                case .clean:
-                    EmptyView()
-                case .locked:
-                    PlayerDUnlockButton {
-                        chrome.unlock()
-                    }
-                    .transition(.opacity)
+                case .clean, .locked:
+                    // Nothing to see, but VoiceOver can bring the controls back.
+                    Color.clear
+                        .accessibilityElement()
+                        .accessibilityLabel(Text("Show controls", bundle: .module))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("player.revealControlsButton")
+                        .accessibilityAction { chrome.tapVideo() }
+                        .allowsHitTesting(false)
                 }
             }
         }
@@ -173,13 +192,15 @@ extension PlayerView {
             showAudioTrackPicker: $showAudioTrackPicker,
             showSleepTimerPicker: $showSleepTimerPicker,
             hidesOrientationButton: store.settings.landscapeAlwaysPlay,
+            headerHeight: variantDHeaderHeight,
             actions: PlayerDActions(
                 back: { variantDBack() },
                 toLandscape: { variantDRequestLandscape() },
                 toPortrait: { variantDRequestPortrait() },
                 lockTouch: { chrome.lock() },
                 toggleCaptions: { variantDToggleCaptions() },
-                activity: { chromeActivity += 1 }
+                activity: { chromeActivity += 1 },
+                focusChanged: { chromeControlFocused = $0 }
             )
         )
     }
@@ -195,6 +216,8 @@ struct PlayerDActions {
     var toggleCaptions: () -> Void
     /// Any control tap; restarts the inactivity timer.
     var activity: () -> Void
+    /// A control gained or lost keyboard focus; focus holds the controls on screen.
+    var focusChanged: (Bool) -> Void
 }
 
 // MARK: - Unlock
@@ -204,6 +227,7 @@ struct PlayerDUnlockButton: View {
     var identifier = "player.touchUnlockButton"
     var diameter = PlayerDMetrics.unlockDiameter
     let action: () -> Void
+    @AccessibilityFocusState private var voiceOverFocused: Bool
 
     var body: some View {
         Button(action: action) {
@@ -217,6 +241,8 @@ struct PlayerDUnlockButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Unlock controls", bundle: .module))
         .accessibilityIdentifier(identifier)
+        .accessibilityFocused($voiceOverFocused)
+        .onAppear { voiceOverFocused = true }
     }
 }
 
@@ -237,90 +263,100 @@ struct PlayerDControls: View {
     @Binding var showSleepTimerPicker: Bool
     /// "Landscape always play" pins the player to landscape, so there is no Portrait button.
     let hidesOrientationButton: Bool
+    let headerHeight: CGFloat
     let actions: PlayerDActions
 
     @Environment(SettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var focusedControl: String?
 
     var body: some View {
-        switch layout {
-        case .portrait: portrait
-        case .landscape: landscape
+        Group {
+            switch layout {
+            case .portrait: portrait
+            case .landscape: landscape
+            }
         }
+        .onChange(of: focusedControl) { _, id in actions.focusChanged(id != nil) }
     }
 
     // MARK: Portrait
 
     private var portrait: some View {
         VStack(spacing: 0) {
-            titleBlock
+            titleBlock(capsTextSize: false)
                 .padding(.horizontal, AppMetrics.Spacing.large)
-                .frame(maxWidth: .infinity, minHeight: PlayerDMetrics.headerHeight, alignment: .leading)
-                .frame(height: PlayerDMetrics.headerHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: headerHeight)
             // The video sits here; PlayerView draws it under this slot.
             Color.clear
                 .aspectRatio(PlayerDMetrics.videoAspect, contentMode: .fit)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            VStack(spacing: AppMetrics.Spacing.small) {
-                chapterTitle
-                PlayerScrubBar(vm: vm)
-                timeRow
-                portraitTransportRow
-                portraitActionRow
-                secondaryStrip
-                PlayerQuickAccessRow(
-                    vm: vm,
-                    showQualityPicker: $showQualityPicker,
-                    showSpeedPicker: $showSpeedPicker,
-                    showAudioTrackPicker: $showAudioTrackPicker,
-                    showSleepTimerPicker: $showSleepTimerPicker
-                )
+            // Tall text sizes scroll the rows instead of pushing them off screen.
+            ViewThatFits(in: .vertical) {
+                portraitRows
+                ScrollView(showsIndicators: false) { portraitRows }
             }
-            .padding(.bottom, AppMetrics.Spacing.large)
             Spacer(minLength: 0)
         }
     }
 
+    private var portraitRows: some View {
+        VStack(spacing: AppMetrics.Spacing.small) {
+            chapterTitle
+            PlayerScrubBar(vm: vm)
+            timeRow
+            portraitTransportRow
+            portraitActionRow
+            secondaryStrip
+            PlayerQuickAccessRow(
+                vm: vm,
+                showQualityPicker: $showQualityPicker,
+                showSpeedPicker: $showSpeedPicker,
+                showAudioTrackPicker: $showAudioTrackPicker,
+                showSleepTimerPicker: $showSleepTimerPicker,
+                minHeight: PlayerDMetrics.target
+            )
+        }
+        .padding(.bottom, AppMetrics.Spacing.large)
+    }
+
     /// Row 1: seek back, play or pause, seek forward. Seek back sits over CC and seek forward over
-    /// Landscape (row 2 uses four equal columns), so the trio is symmetric about the centre.
+    /// Landscape: both rows share `PlayerGridRow`'s four columns.
     private var portraitTransportRow: some View {
         ZStack {
-            HStack(spacing: 0) {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            PlayerGridRow {
+                Color.clear.frame(width: 1, height: 1)
                 seekButton(forward: false, diameter: PlayerDMetrics.seekDiameter)
-                    .frame(maxWidth: .infinity)
                 seekButton(forward: true, diameter: PlayerDMetrics.seekDiameter)
-                    .frame(maxWidth: .infinity)
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                Color.clear.frame(width: 1, height: 1)
             }
             playPauseButton(diameter: PlayerDMetrics.transportDiameter)
         }
+        .padding(.horizontal, AppMetrics.Spacing.small)
         .disabled(vm.isLoading)
         .opacity(vm.isLoading ? AppMetrics.disabledOpacity : 1)
     }
 
     /// Row 2: Back, CC, Landscape, More.
     private var portraitActionRow: some View {
-        HStack(spacing: 0) {
+        PlayerGridRow {
             labelledButton(
                 symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
                 id: "player.backButton"
             ) { actions.back() }
-            .frame(maxWidth: .infinity)
             captionsButton(showsTitle: true)
-                .frame(maxWidth: .infinity)
             if hidesOrientationButton {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                Color.clear.frame(width: 1, height: 1)
             } else {
                 labelledButton(
                     symbol: AppSymbol.toLandscape, title: String(localized: "Landscape", bundle: .module),
                     id: "player.orientationButton"
                 ) { actions.toLandscape() }
-                .frame(maxWidth: .infinity)
             }
             moreButton
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, AppMetrics.Spacing.small)
     }
@@ -336,60 +372,24 @@ struct PlayerDControls: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
 
-            // Top left: title, channel and the secondary controls.
-            VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
-                titleBlock
-                secondaryStrip
-            }
-            .padding(.trailing, 230)
-            .padding(.horizontal, AppMetrics.Spacing.large)
-            .padding(.top, AppMetrics.Spacing.small)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            // Top right: return to the list (outlined) and portrait (filled).
-            HStack(spacing: AppMetrics.Spacing.small) {
-                Button {
-                    actions.back()
-                } label: {
-                    Label {
-                        Text("Return to list", bundle: .module)
-                    } icon: {
-                        Image(systemName: AppSymbol.returnToList)
+            // Top bar: title, channel and the secondary controls on the left; return to the list
+            // (outlined) and portrait (filled) on the right. One row, so a long title or a long
+            // localization shrinks the left column instead of overlapping the buttons.
+            HStack(alignment: .top, spacing: AppMetrics.Spacing.medium) {
+                VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
+                    titleBlock(capsTextSize: true)
+                    ViewThatFits(in: .horizontal) {
+                        secondaryStrip
+                        ScrollView(.horizontal, showsIndicators: false) { secondaryStrip }
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, AppMetrics.Spacing.medium)
-                    .frame(minHeight: PlayerDMetrics.target)
-                    .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: AppMetrics.borderWidth))
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("player.returnToListButton")
-                if !hidesOrientationButton {
-                    Button {
-                        actions.toPortrait()
-                    } label: {
-                        Label {
-                            Text("Portrait", bundle: .module)
-                        } icon: {
-                            Image(systemName: AppSymbol.toPortrait)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, AppMetrics.Spacing.medium)
-                        .frame(minHeight: PlayerDMetrics.target)
-                        .background(PlayerDMetrics.neutralFill, in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("player.orientationButton")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                topRightButtons
+                    .layoutPriority(1)
             }
             .padding(.horizontal, AppMetrics.Spacing.large)
             .padding(.top, AppMetrics.Spacing.small)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             // Right rail: seek values, play or pause, CC, touch lock.
             VStack(spacing: AppMetrics.Spacing.xSmall) {
@@ -403,6 +403,7 @@ struct PlayerDControls: View {
                     roundIcon(AppSymbol.touchLock, diameter: PlayerDMetrics.target)
                 }
                 .buttonStyle(.plain)
+                .focused($focusedControl, equals: "player.touchLockButton")
                 .accessibilityLabel(Text("Lock controls", bundle: .module))
                 .accessibilityIdentifier("player.touchLockButton")
             }
@@ -421,7 +422,8 @@ struct PlayerDControls: View {
                             showSpeedPicker: $showSpeedPicker,
                             showAudioTrackPicker: $showAudioTrackPicker,
                             showSleepTimerPicker: $showSleepTimerPicker,
-                            horizontalPadding: 20
+                            horizontalPadding: 20,
+                            minHeight: PlayerDMetrics.target
                         )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         ZStack(alignment: .top) {
@@ -429,9 +431,10 @@ struct PlayerDControls: View {
                             timeRow.allowsHitTesting(false)
                         }
                     }
+                    // The track sits 16 pt above the bar's bottom edge and More is 44 pt tall, so lifting
+                    // the bar 6 pt centres More on the track without pushing it past the safe area.
+                    .padding(.bottom, 6)
                     moreButton
-                        // The track sits 44 pt below the top of the 60 pt bar; centre More on it.
-                        .offset(y: 6)
                         .padding(.trailing, AppMetrics.Spacing.large)
                 }
             }
@@ -440,15 +443,17 @@ struct PlayerDControls: View {
 
     // MARK: Shared pieces
 
-    private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
+    /// Landscape keeps the text size capped: the top bar has almost no vertical room. Portrait does not,
+    /// so accessibility sizes reflow into two lines there.
+    private func titleBlock(capsTextSize: Bool) -> some View {
+        let channelId = vm.playerInfo?.video.channelId ?? video.channelId
+        let channelTitle = vm.playerInfo?.video.channelTitle ?? video.channelTitle
+        return VStack(alignment: .leading, spacing: 0) {
             Text(vm.playerInfo?.video.title ?? video.title)
                 .font(.headline)
                 .foregroundStyle(.white)
-                .lineLimit(1)
+                .lineLimit(!capsTextSize && typeSize.isAccessibilitySize ? 2 : 1)
                 .accessibilityIdentifier("player.titleLabel")
-            let channelId = vm.playerInfo?.video.channelId ?? video.channelId
-            let channelTitle = vm.playerInfo?.video.channelTitle ?? video.channelTitle
             Button {
                 guard let cid = channelId, !cid.isEmpty else { return }
                 // Presented without a NavigationStack: post the shared notification, then dismiss.
@@ -460,12 +465,60 @@ struct PlayerDControls: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
+                    .frame(minHeight: PlayerDMetrics.target, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("player.channelName")
             .disabled(channelId == nil || channelId?.isEmpty == true)
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .modifier(OptionalTextSizeCap(applies: capsTextSize))
+    }
+
+    /// Return to the list (outlined) and portrait (filled).
+    private var topRightButtons: some View {
+        HStack(spacing: AppMetrics.Spacing.small) {
+            Button {
+                actions.back()
+            } label: {
+                Label {
+                    Text("Return to list", bundle: .module)
+                } icon: {
+                    Image(systemName: AppSymbol.returnToList)
+                }
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .padding(.horizontal, AppMetrics.Spacing.medium)
+                .frame(minHeight: PlayerDMetrics.target)
+                .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: AppMetrics.borderWidth))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .focused($focusedControl, equals: "player.returnToListButton")
+            .accessibilityIdentifier("player.returnToListButton")
+            if !hidesOrientationButton {
+                Button {
+                    actions.toPortrait()
+                } label: {
+                    Label {
+                        Text("Portrait", bundle: .module)
+                    } icon: {
+                        Image(systemName: AppSymbol.toPortrait)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, AppMetrics.Spacing.medium)
+                    .frame(minHeight: PlayerDMetrics.target)
+                    .background(PlayerDMetrics.neutralFill, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .focused($focusedControl, equals: "player.orientationButton")
+                .accessibilityIdentifier("player.orientationButton")
+            }
+        }
     }
 
     @ViewBuilder
@@ -510,21 +563,26 @@ struct PlayerDControls: View {
         } label: {
             HStack(spacing: AppMetrics.Spacing.xSmall) {
                 Image(systemName: symbol)
-                Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                // Accessibility sizes keep the icon; the label still names the control.
+                if !typeSize.isAccessibilitySize {
+                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
-            .frame(minHeight: PlayerDMetrics.target)
+            .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
             .background(PlayerDMetrics.neutralFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: id)
+        .accessibilityLabel(title)
         .accessibilityIdentifier(id)
     }
 
     private func playPauseButton(diameter: CGFloat) -> some View {
-        let symbol = vm.videoEnded ? "arrow.counterclockwise" : (vm.isPlaying ? AppSymbol.pause : AppSymbol.play)
+        let symbol = vm.videoEnded ? AppSymbol.replay : (vm.isPlaying ? AppSymbol.pause : AppSymbol.play)
         let label =
             vm.videoEnded
             ? String(localized: "Replay", bundle: .module)
@@ -536,6 +594,7 @@ struct PlayerDControls: View {
             roundIcon(symbol, diameter: diameter, font: diameter > PlayerDMetrics.target ? 26 : 20)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: "player.playPauseButton")
         .accessibilityLabel(label)
         .accessibilityIdentifier("player.playPauseButton")
     }
@@ -563,6 +622,7 @@ struct PlayerDControls: View {
                 diameter: diameter, font: 24)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: forward ? "player.seekForwardButton" : "player.seekBackButton")
         .accessibilityLabel(seekLabel(forward: forward))
         .accessibilityIdentifier(forward ? "player.seekForwardButton" : "player.seekBackButton")
     }
@@ -583,6 +643,7 @@ struct PlayerDControls: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: forward ? "player.seekForwardButton" : "player.seekBackButton")
         .accessibilityLabel(seekLabel(forward: forward))
         .accessibilityIdentifier(forward ? "player.seekForwardButton" : "player.seekBackButton")
     }
@@ -598,12 +659,12 @@ struct PlayerDControls: View {
             if showsTitle {
                 HStack(spacing: AppMetrics.Spacing.xSmall) {
                     Image(systemName: on ? AppSymbol.captionsOn : AppSymbol.captions)
-                    Text("CC")
+                    if !typeSize.isAccessibilitySize { Text("CC", bundle: .module) }
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, AppMetrics.Spacing.medium)
-                .frame(minHeight: PlayerDMetrics.target)
+                .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
                 .background(PlayerDMetrics.neutralFill, in: Capsule())
                 .contentShape(Capsule())
             } else {
@@ -612,6 +673,7 @@ struct PlayerDControls: View {
         }
         .buttonStyle(.plain)
         .disabled(!available)
+        .focused($focusedControl, equals: "player.captionsButton")
         .opacity(available ? 1 : AppMetrics.disabledOpacity)
         .accessibilityLabel(Text("Captions", bundle: .module))
         .accessibilityValue(
@@ -629,6 +691,7 @@ struct PlayerDControls: View {
             roundIcon(AppSymbol.more, diameter: PlayerDMetrics.target)
         }
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: "player.moreButton")
         .accessibilityLabel(Text("More", bundle: .module))
         .accessibilityIdentifier("player.moreButton")
     }
@@ -659,7 +722,7 @@ struct PlayerDControls: View {
             ) { vm.playNext() }
             if store.settings.pipEnabled, let pip = pipController {
                 stripButton(
-                    symbol: isPiPActive ? "pip.exit" : "pip.enter",
+                    symbol: isPiPActive ? AppSymbol.pipExit : AppSymbol.pipEnter,
                     label: String(localized: "Picture in Picture", bundle: .module),
                     id: "player.pipButton", enabled: true
                 ) {
@@ -675,13 +738,14 @@ struct PlayerDControls: View {
                 vm.toggleAudioOnlyLive()
                 store.settings.audioOnlyMode = vm.isAudioOnlyMode
             } label: {
-                Image(systemName: store.settings.audioOnlyMode ? "video" : AppSymbol.audioOnly)
+                Image(systemName: store.settings.audioOnlyMode ? AppSymbol.videoMode : AppSymbol.audioOnly)
                     .font(.system(size: 18))
                     .foregroundStyle(store.settings.audioOnlyMode ? Color.accentColor : .white)
                     .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focused($focusedControl, equals: "player.audioOnlyButton")
             .accessibilityLabel(Text("Audio only", bundle: .module))
             .accessibilityIdentifier("player.audioOnlyButton")
         }
@@ -702,8 +766,45 @@ struct PlayerDControls: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .focused($focusedControl, equals: id)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - Layout helpers
+
+/// Places up to four views in the shared portrait columns (`PlayerControlColumns`), each centred in its column.
+struct PlayerGridRow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        let widths = PlayerControlColumns.widths(total: width)
+        let height = zip(subviews, widths).map { $0.sizeThatFits(.init(width: $1, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = PlayerControlColumns.widths(total: bounds.width)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(
+                at: CGPoint(x: x + width / 2, y: bounds.midY), anchor: .center,
+                proposal: .init(width: width, height: nil))
+            x += width
+        }
+    }
+}
+
+/// Caps Dynamic Type for the landscape top bar only.
+struct OptionalTextSizeCap: ViewModifier {
+    let applies: Bool
+
+    func body(content: Content) -> some View {
+        if applies {
+            content.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        } else {
+            content
+        }
     }
 }
 #endif

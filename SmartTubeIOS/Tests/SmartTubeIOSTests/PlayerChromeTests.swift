@@ -104,4 +104,40 @@ struct PlayerChromeTests {
         chrome.lock()
         #expect(!chrome.showsControls)
     }
+
+    @Test("A tap while paused keeps the controls, since no new pause would bring them back")
+    func tapWhilePausedKeepsControls() {
+        var chrome = PlayerChrome()
+        chrome.setPlaying(false)
+        chrome.tapVideo()
+        #expect(chrome.mode == .controls)
+    }
+
+    @Test("A tap while a sheet or focused control holds the controls keeps them")
+    func tapWhileHeldKeepsControls() {
+        var chrome = playing()
+        chrome.setHoldingControls(true)
+        chrome.tapVideo()
+        #expect(chrome.mode == .controls)
+        chrome.setHoldingControls(false)
+        chrome.tapVideo()
+        #expect(chrome.mode == .clean)
+    }
+
+    @Test("Leaving landscape resets clean viewing to controls")
+    func resetToControlsLeavesCleanViewing() {
+        var chrome = playing()
+        chrome.inactivityElapsed()
+        chrome.resetToControls()
+        #expect(chrome.mode == .controls)
+    }
+
+    @Test("Resetting to controls never unlocks")
+    func resetToControlsKeepsLock() {
+        var chrome = playing()
+        chrome.lock()
+        chrome.resetToControls()
+        #expect(chrome.mode == .locked)
+        #expect(!chrome.acceptsPlayerActions)
+    }
 }
