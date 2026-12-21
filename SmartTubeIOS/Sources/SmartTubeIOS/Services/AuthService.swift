@@ -152,7 +152,7 @@ public final class AuthService {
         authLog.notice("beginSignIn() — fetching credentials…")
 
         let creds = await credentialsFetcher.credentials()
-        guard attempt == signInAttempt else { return }
+        guard isCurrentSignIn(attempt) else { return }
         authLog.notice("Using clientId: \(creds.clientId)")
 
         do {
@@ -160,7 +160,7 @@ public final class AuthService {
                 try await requestDeviceCode(creds: creds)
             }
             // Cancelled or replaced while the code was being issued: don't show it or start polling.
-            guard attempt == signInAttempt else { return }
+            guard isCurrentSignIn(attempt) else { return }
             authLog.notice(
                 "✅ Got device code. expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
             )
@@ -185,7 +185,7 @@ public final class AuthService {
                     attempt: attempt)
             }
         } catch {
-            guard attempt == signInAttempt else { return }
+            guard isCurrentSignIn(attempt) else { return }
             authLog.error("❌ beginSignIn error: \(String(describing: error))")
             self.error = error
         }

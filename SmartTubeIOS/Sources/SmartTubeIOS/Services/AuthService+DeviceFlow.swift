@@ -101,6 +101,7 @@ extension AuthService {
                 authLog.notice("slow_down received — interval now \(Int(interval))s")
                 continue
             } catch let urlError as URLError {
+                guard isCurrentSignIn(attempt), urlError.code != .cancelled else { break }
                 if urlError.code == .timedOut { interval += 5 }
                 authLog.notice("Network error during poll (transient, retrying): code \(urlError.code.rawValue)")
                 continue
@@ -133,7 +134,7 @@ extension AuthService {
         authLog.notice("Poll loop cancelled")
     }
 
-    private func isCurrentSignIn(_ attempt: Int) -> Bool {
+    func isCurrentSignIn(_ attempt: Int) -> Bool {
         attempt == signInAttempt && !Task.isCancelled
     }
 
