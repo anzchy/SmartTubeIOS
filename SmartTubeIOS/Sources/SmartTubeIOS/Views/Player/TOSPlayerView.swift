@@ -271,8 +271,10 @@ public struct TOSPlayerView: View {
                             vm?.startIfNeededWhenWindowReady()
                         },
                         // Touch lock (iPhone): the embed stops taking touches; nothing is drawn over it.
-                        touchesEnabled: chrome.acceptsPlayerActions
+                        touchesEnabled: embedTouchesEnabled
                     )
+                    // Locked: VoiceOver cannot reach YouTube's controls inside the embed either.
+                    .accessibilityHidden(!embedTouchesEnabled)
                     #if os(iOS)
                     // The same web view serves every layout, so rotation resizes it instead
                     // of rebuilding it. iPhone confines it to the 16:9 rectangle; iPad keeps
@@ -435,7 +437,14 @@ public struct TOSPlayerView: View {
                 // the embedded player's surface-tap message or on videoId change.
                 showControls()
                 UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-                let physicallyLandscape = UIDevice.current.orientation.isLandscape
+                // Face up, face down or not yet reported: fall back to the scene's interface orientation, as
+                // the native player does. Rotation is the only way into landscape, so this must not guess wrong.
+                let rawOrientation = UIDevice.current.orientation
+                let physicallyLandscape =
+                    rawOrientation.isLandscape || rawOrientation.isPortrait
+                    ? rawOrientation.isLandscape
+                    : (UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?
+                        .interfaceOrientation.isLandscape ?? false)
                 OrientationManager.shared.playerIsActive =
                     isLandscapeLocked || store.settings.landscapeAlwaysPlay || physicallyLandscape
                 #endif
@@ -565,6 +574,15 @@ public struct TOSPlayerView: View {
             .onChange(of: variantDIsPlaying(vm), initial: true) { _, playing in chrome.setPlaying(playing) }
             .onChange(of: variantDHoldsControls, initial: true) { _, holding in chrome.setHoldingControls(holding) }
             .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
+            // Comments and Chapters forced portrait; when they close, a sideways phone returns to landscape.
+            // Without an orientation button the viewer would otherwise be stuck in portrait.
+            .onChange(of: showCommentsSheet || showChaptersSheet) { _, open in
+                guard !open, portraitRequested else { return }
+                portraitRequested = false
+                OrientationManager.shared.playerIsActive =
+                    isLandscapeLocked || store.settings.landscapeAlwaysPlay
+                    || UIDevice.current.orientation.isLandscape
+            }
             #endif
             #if os(iOS)
             // Portrait: a sheet whose top stays below the embed. Landscape: an opaque full-screen cover (the
@@ -573,7 +591,7 @@ public struct TOSPlayerView: View {
             .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
             .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
             #endif
-            .alert(item: $reportSegmentAlert) { item in
+            .alert(item: presentableReportAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
         )
@@ -640,6 +658,27 @@ public struct TOSPlayerView: View {
     private func panelOpened() {
         #if os(iOS)
         if usesVariantD { variantDRequestPortrait() }
+        #endif
+    }
+
+    /// Whether the embed takes touches: false only while the iPhone touch lock is on.
+    private var embedTouchesEnabled: Bool {
+        #if os(iOS)
+        chrome.acceptsPlayerActions
+        #else
+        true
+        #endif
+    }
+
+    /// The SponsorBlock report alert, held back while the touch lock is on: a report that finishes after
+    /// locking shows its alert once the player is unlocked, never over the locked player.
+    private var presentableReportAlert: Binding<DownloadAlertItem?> {
+        #if os(iOS)
+        Binding(
+            get: { chrome.mode == .locked ? nil : reportSegmentAlert },
+            set: { reportSegmentAlert = $0 })
+        #else
+        $reportSegmentAlert
         #endif
     }
 
@@ -1217,6 +1256,8 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
         }
         uiView.isUserInteractionEnabled = touchesEnabled
         uiView.accessibilityElementsHidden = !touchesEnabled
+        // A hardware keyboard focused inside the embed must not keep acting on it while locked.
+        if !touchesEnabled { uiView.endEditing(true) }
         // No fire-from-here — the makeUIView async already schedules the
         // load, and updateUIView can fire before the view is actually visible
         // (the view is in a window but the cover-present animation is still
@@ -1224,6 +1265,9 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
     }
 
     private func attach(to container: UIView) {
+        // The mini player disables the shared web view itself; full screen hands interaction back to it
+        // (the touch lock acts on this container instead).
+        webView.isUserInteractionEnabled = true
         webView.scrollView.isScrollEnabled = false
         webView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(webView)

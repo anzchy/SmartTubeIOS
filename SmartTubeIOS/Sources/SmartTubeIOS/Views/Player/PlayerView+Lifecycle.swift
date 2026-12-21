@@ -923,8 +923,6 @@ extension PlayerView {
                 )
                 return
             }
-            // A real rotation replaces an earlier Portrait-button request.
-            portraitRequested = false
             let alwaysLandscape = store.settings.landscapeAlwaysPlay
             let physicalLandscape = orientation.isLandscape
             let newIsLandscape = isLandscapeLocked || alwaysLandscape || physicalLandscape
@@ -953,7 +951,7 @@ extension PlayerView {
         // Apply orientation immediately when the lock button is tapped.
         .onChange(of: isLandscapeLocked) { oldValue, isLocked in
             let rawOrientation = UIDevice.current.orientation
-            let physicallyLandscape = rawOrientation.isLandscape && !portraitRequested
+            let physicallyLandscape = rawOrientation.isLandscape
             let alwaysLandscape = store.settings.landscapeAlwaysPlay
             let newIsLandscape = isLocked || alwaysLandscape || physicallyLandscape
             let prevIsLandscape = vm.isLandscape

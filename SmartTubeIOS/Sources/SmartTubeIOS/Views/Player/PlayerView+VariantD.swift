@@ -9,7 +9,7 @@ import UIKit
 // iPhone control layout from docs/design/player-controls-spec.md.
 //
 //  - Portrait: title and channel above a 16:9 video; scrubber, transport rows and a
-//    Back / CC / Landscape / More row below it. Always visible.
+//    Back / CC / More row below it. Always visible. No orientation button: the system rotates.
 //  - Landscape: the `PlayerChrome` state machine (controls, clean viewing, touch lock).
 //    Controls show a right rail; clean viewing shows only the video; the lock shows only a
 //    centred unlock button.

@@ -42,6 +42,8 @@ enum TOSDMetrics {
     static let bandIconDiameter: CGFloat = 38
     static let railSpacing: CGFloat = 4
     static let tightRailSpacing: CGFloat = 2
+    /// The portrait lock's label width cap: keeps it between Back and More.
+    static let portraitLockMaxWidth: CGFloat = 150
 }
 
 extension TOSPlayerView {
@@ -236,7 +238,11 @@ extension TOSPlayerView {
 
     private func portraitRows(vm: TOSPlayerViewModel) -> some View {
         VStack(spacing: AppMetrics.Spacing.medium) {
-            promptRow(vm: vm).hiddenWhileLocked(variantDLocked)
+            // The prompt slot keeps its height when empty, so a prompt coming or going never moves the rows
+            // below it (Unlock stays put while locked).
+            promptRow(vm: vm)
+                .frame(minHeight: PlayerDMetrics.target)
+                .hiddenWhileLocked(variantDLocked)
             portraitTransportRow(vm: vm).hiddenWhileLocked(variantDLocked)
             portraitActionRow(vm: vm)
             Spacer(minLength: 0)
@@ -293,6 +299,8 @@ extension TOSPlayerView {
                     Text(title).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
+            // Capped so the centred lock never reaches Back or More at large text sizes.
+            .frame(maxWidth: TOSDMetrics.portraitLockMaxWidth)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, AppMetrics.Spacing.medium)
@@ -409,9 +417,13 @@ extension TOSPlayerView {
             }
             .hiddenWhileLocked(variantDLocked)
             railLockButton
-            // One prompt slot, under the lock: a SponsorBlock prompt while it is on offer.
-            if bandPrompt(vm: vm) {
-                bandPromptView(vm: vm).hiddenWhileLocked(variantDLocked)
+            // One prompt slot, under the lock: a SponsorBlock prompt while it is on offer. The slot is always
+            // reserved so a prompt coming or going never moves the lock (or Unlock while locked).
+            ZStack {
+                Color.clear.frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                if bandPrompt(vm: vm) {
+                    bandPromptView(vm: vm).hiddenWhileLocked(variantDLocked)
+                }
             }
             if flexible { Spacer(minLength: 0) }
             variantDMoreButton(diameter: PlayerDMetrics.target)
@@ -621,7 +633,7 @@ extension View {
         if locked {
             // `hidden()` keeps the layout slot but takes the view out of rendering, hit testing and the
             // accessibility tree (opacity 0 alone leaves the element queryable).
-            hidden().accessibilityHidden(true)
+            hidden().disabled(true).accessibilityHidden(true)
         } else {
             self
         }
