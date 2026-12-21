@@ -35,9 +35,9 @@ extension AuthService {
         guard (200..<300).contains(statusCode),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
+            let oauthError = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
             authLog.error(
-                "refreshAccessToken: HTTP \(statusCode) body: \(String(decoding: data.prefix(300), as: UTF8.self))"
-            )
+                "refreshAccessToken: HTTP \(statusCode) error=\(Self.loggableOAuthError(oauthError))")
             throw AuthError.tokenExchangeFailed
         }
 

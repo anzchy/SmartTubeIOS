@@ -45,58 +45,116 @@ extension AuthService {
 
     // MARK: - Polling
 
+    /// Tokens returned by a successful device-code exchange, not yet applied to the session.
+    struct DeviceTokenGrant {
+        let accessToken: String
+        let refreshToken: String?
+        let expiresIn: TimeInterval?
+    }
+
+    /// OAuth error codes that are safe to log. Anything else is logged as "other", so server-supplied text
+    /// never reaches os.Logger or Crashlytics.
+    static let loggableOAuthErrors: Set<String> = [
+        "authorization_pending", "slow_down", "access_denied", "expired_token", "invalid_grant",
+        "invalid_client", "unauthorized_client", "invalid_request", "unsupported_grant_type",
+    ]
+
+    static func loggableOAuthError(_ code: String?) -> String {
+        guard let code else { return "none" }
+        return loggableOAuthErrors.contains(code) ? code : "other"
+    }
+
+    /// Polls until the user approves, the code expires, or the sign-in is cancelled or replaced.
+    ///
+    /// A device code can be exchanged only once, so the exchange is awaited directly inside this (owned) task and
+    /// its result is applied only while `attempt` is still the current sign-in. Polling never restarts with the
+    /// same code. The loop survives the app being suspended while the user approves in Safari.
     func pollForToken(
         deviceCode: String,
-        interval: TimeInterval,
+        interval initialInterval: TimeInterval,
         creds: YouTubeClientCredentials,
-        pollImmediately: Bool = false
+        expiresAt: Date,
+        attempt: Int
     ) async {
-        authLog.notice("Starting poll loop (interval \(Int(interval))s, immediate=\(pollImmediately))")
-        var skipInitialSleep = pollImmediately
-        while !Task.isCancelled {
-            if skipInitialSleep {
-                skipInitialSleep = false
-            } else {
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-            }
-            guard !Task.isCancelled else { return }
+        authLog.notice("Starting poll loop (interval \(Int(initialInterval))s)")
+        var interval = initialInterval
 
-            do {
-                // A device code can be exchanged only once. Run the request in its own task so cancelling the
-                // poll loop cannot drop a response Google already issued tokens for.
-                try await Task { try await self.exchangeDeviceCode(deviceCode: deviceCode, creds: creds) }.value
-                authLog.notice("✅ Token exchanged — fetching user info")
-                try await fetchUserInfo()
-                authLog.notice("✅ Signed in as \(self.accountName ?? "unknown")")
-                // Fetch YouTube.com SAPISID cookie for WEB_CREATOR SAPISIDHASH auth.
-                // Best-effort: runs in background, failure doesn't block sign-in.
-                Task { await self.fetchYouTubeWebCookies() }
-                pendingActivation = nil
-                pollTask = nil
+        while isCurrentSignIn(attempt) {
+            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            guard isCurrentSignIn(attempt) else { break }
+            guard Date() < expiresAt else {
+                finishSignIn(attempt: attempt, error: AuthError.deviceCodeExpired)
                 return
+            }
+
+            let grant: DeviceTokenGrant
+            do {
+                grant = try await requestDeviceTokens(deviceCode: deviceCode, creds: creds)
             } catch AuthError.authorizationPending {
                 authLog.debug("Polling… (authorization_pending)")
                 continue
             } catch AuthError.slowDown {
-                authLog.notice("slow_down received — waiting extra 5s")
-                try? await Task.sleep(nanoseconds: UInt64(5 * 1_000_000_000))
+                // RFC 8628 §3.5: every slow_down adds 5 s for the rest of this attempt.
+                interval += 5
+                authLog.notice("slow_down received — interval now \(Int(interval))s")
                 continue
             } catch let urlError as URLError {
-                authLog.notice("Network error during poll (transient, retrying): \(urlError.localizedDescription)")
+                if urlError.code == .timedOut { interval += 5 }
+                authLog.notice("Network error during poll (transient, retrying): code \(urlError.code.rawValue)")
                 continue
             } catch {
+                guard isCurrentSignIn(attempt) else { break }
                 authLog.error("❌ Poll error: \(String(describing: error))")
-                if isSignedIn { return }
-                self.error = error
-                pendingActivation = nil
-                pollTask = nil
+                finishSignIn(attempt: attempt, error: error)
                 return
             }
+
+            // Cancelled or replaced while the exchange was in flight: drop the tokens.
+            guard isCurrentSignIn(attempt) else { break }
+            applyTokenGrant(grant)
+            finishSignIn(attempt: attempt, error: nil)
+            authLog.notice("✅ Token exchanged — fetching user info")
+            // The code is redeemed now; a profile failure must not retry the exchange.
+            do {
+                try await fetchUserInfo()
+                authLog.notice("✅ Signed in as \(self.accountName ?? "unknown")")
+            } catch {
+                authLog.error("Signed in, but fetching user info failed: \(String(describing: error))")
+            }
+            // Fetch YouTube.com SAPISID cookie for WEB_CREATOR SAPISIDHASH auth.
+            // Best-effort: runs in background, failure doesn't block sign-in.
+            Task { await self.fetchYouTubeWebCookies() }
+            return
         }
         authLog.notice("Poll loop cancelled")
     }
 
-    func exchangeDeviceCode(deviceCode: String, creds: YouTubeClientCredentials) async throws {
+    private func isCurrentSignIn(_ attempt: Int) -> Bool {
+        attempt == signInAttempt && !Task.isCancelled
+    }
+
+    /// Ends the device-code sign-in for `attempt`. Does nothing if a newer attempt, a cancel or a sign-out
+    /// replaced it, so a stale poll can't clear a newer attempt's state.
+    private func finishSignIn(attempt: Int, error: Error?) {
+        guard attempt == signInAttempt else { return }
+        if let error { self.error = error }
+        pendingActivation = nil
+        pollTask = nil
+    }
+
+    private func applyTokenGrant(_ grant: DeviceTokenGrant) {
+        accessToken = grant.accessToken
+        if let r = grant.refreshToken { refreshToken = r }
+        if let exp = grant.expiresIn {
+            tokenExpiry = Date().addingTimeInterval(exp - 60)
+        }
+        isSignedIn = true
+        saveToKeychain()
+        scheduleProactiveRefresh()
+    }
+
+    /// Performs one device-code token request. Mutates no state; the caller decides whether to apply the grant.
+    func requestDeviceTokens(deviceCode: String, creds: YouTubeClientCredentials) async throws -> DeviceTokenGrant {
         var req = URLRequest(url: Self.tokenURL)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -111,40 +169,33 @@ extension AuthService {
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            authLog.error(
-                "❌ Token exchange: non-JSON response, HTTP \(statusCode), body: \(String(decoding: data.prefix(300), as: UTF8.self))"
-            )
+            authLog.error("❌ Token exchange: non-JSON response, HTTP \(statusCode)")
             throw AuthError.tokenExchangeFailed
         }
 
         // RFC 8628 §3.5 error codes
         if let oauthError = json["error"] as? String {
             if oauthError != "authorization_pending" && oauthError != "slow_down" {
-                let detail = json["error_description"] as? String ?? "-"
-                authLog.error(
-                    "❌ Token exchange error: HTTP \(statusCode) error=\(oauthError) description=\(detail) clientId=\(creds.clientId)"
-                )
+                authLog.error("❌ Token exchange error: HTTP \(statusCode) error=\(Self.loggableOAuthError(oauthError))")
             }
             switch oauthError {
             case "authorization_pending": throw AuthError.authorizationPending
             case "slow_down": throw AuthError.slowDown
             case "access_denied": throw AuthError.cancelled
-            // invalid_grant: the code was already exchanged (e.g. a response lost to the network) — it can't be
-            // reused, so ask for a fresh sign-in rather than reporting a generic failure.
-            case "expired_token", "invalid_grant": throw AuthError.deviceCodeExpired
+            case "expired_token": throw AuthError.deviceCodeExpired
+            // invalid_grant: already exchanged, revoked or issued to another client. Not retryable.
+            case "invalid_grant": throw AuthError.deviceCodeRejected
             default: throw AuthError.tokenExchangeFailed
             }
         }
 
-        guard (200..<300).contains(statusCode) else { throw AuthError.tokenExchangeFailed }
-
-        accessToken = json["access_token"] as? String
-        if let r = json["refresh_token"] as? String { refreshToken = r }
-        if let exp = json["expires_in"] as? TimeInterval {
-            tokenExpiry = Date().addingTimeInterval(exp - 60)
+        guard (200..<300).contains(statusCode), let accessToken = json["access_token"] as? String else {
+            authLog.error("❌ Token exchange: HTTP \(statusCode) without an access token")
+            throw AuthError.tokenExchangeFailed
         }
-        isSignedIn = accessToken != nil
-        saveToKeychain()
-        scheduleProactiveRefresh()
+        return DeviceTokenGrant(
+            accessToken: accessToken,
+            refreshToken: json["refresh_token"] as? String,
+            expiresIn: json["expires_in"] as? TimeInterval)
     }
 }
