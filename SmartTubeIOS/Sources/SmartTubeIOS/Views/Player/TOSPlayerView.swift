@@ -555,7 +555,8 @@ public struct TOSPlayerView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
                 let orientation = UIDevice.current.orientation
                 guard orientation.isValidInterfaceOrientation else { return }
-                // A real rotation replaces an earlier Portrait-button request.
+                // Comments and Chapters hold portrait while open; closing them restores the orientation.
+                if portraitRequested && (showCommentsSheet || showChaptersSheet) { return }
                 portraitRequested = false
                 OrientationManager.shared.playerIsActive =
                     isLandscapeLocked || store.settings.landscapeAlwaysPlay || orientation.isLandscape
@@ -1254,10 +1255,11 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
         if webView.superview !== uiView {
             attach(to: uiView)
         }
+        // A hardware keyboard focused inside the embed must not keep acting on it once locked. Only on the
+        // transition: this runs on every body update, including the 4 Hz playhead tick.
+        if !touchesEnabled && uiView.isUserInteractionEnabled { uiView.endEditing(true) }
         uiView.isUserInteractionEnabled = touchesEnabled
         uiView.accessibilityElementsHidden = !touchesEnabled
-        // A hardware keyboard focused inside the embed must not keep acting on it while locked.
-        if !touchesEnabled { uiView.endEditing(true) }
         // No fire-from-here — the makeUIView async already schedules the
         // load, and updateUIView can fire before the view is actually visible
         // (the view is in a window but the cover-present animation is still

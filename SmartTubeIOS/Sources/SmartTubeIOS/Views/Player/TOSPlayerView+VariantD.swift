@@ -44,6 +44,8 @@ enum TOSDMetrics {
     static let tightRailSpacing: CGFloat = 2
     /// The portrait lock's label width cap: keeps it between Back and More.
     static let portraitLockMaxWidth: CGFloat = 150
+    /// Scroll anchor on the lock, so a scrolling control column can keep Unlock in view.
+    static let lockScrollAnchor = "tosPlayer.lockScrollAnchor"
 }
 
 extension TOSPlayerView {
@@ -216,7 +218,7 @@ extension TOSPlayerView {
         ZStack(alignment: .top) {
             ViewThatFits(in: .vertical) {
                 portraitRows(vm: vm)
-                ScrollView(showsIndicators: false) { portraitRows(vm: vm) }
+                lockSafeScroll { portraitRows(vm: vm) }
             }
 
             if let gestureHUD {
@@ -299,8 +301,6 @@ extension TOSPlayerView {
                     Text(title).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
-            // Capped so the centred lock never reaches Back or More at large text sizes.
-            .frame(maxWidth: TOSDMetrics.portraitLockMaxWidth)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, AppMetrics.Spacing.medium)
@@ -309,6 +309,9 @@ extension TOSPlayerView {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // Capped so the centred lock never reaches Back or More at large text sizes; the capsule hugs its label.
+        .frame(maxWidth: TOSDMetrics.portraitLockMaxWidth)
+        .id(TOSDMetrics.lockScrollAnchor)
         .focused($focusedControl, equals: id)
         .accessibilityLabel(title)
         .accessibilityIdentifier(id)
@@ -395,11 +398,26 @@ extension TOSPlayerView {
         ViewThatFits(in: .vertical) {
             bandRailContent(vm: vm, spacing: TOSDMetrics.railSpacing, flexible: true)
             bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: true)
-            ScrollView(showsIndicators: false) {
+            lockSafeScroll {
                 bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: false)
             }
         }
         .transition(.opacity)
+    }
+
+    /// The scroll fallback for controls that don't fit. While locked a swipe must not move Unlock, so the
+    /// scroll view stops scrolling and brings Unlock into view (also after a rotation rebuilds it).
+    private func lockSafeScroll(@ViewBuilder content: () -> some View) -> some View {
+        let locked = variantDLocked
+        let rows = content()
+        return ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) { rows }
+                .scrollDisabled(locked)
+                .onAppear { if locked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) } }
+                .onChange(of: locked) { _, nowLocked in
+                    if nowLocked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) }
+                }
+        }
     }
 
     private func bandRailContent(vm: TOSPlayerViewModel, spacing: CGFloat, flexible: Bool) -> some View {
@@ -447,6 +465,7 @@ extension TOSPlayerView {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .id(TOSDMetrics.lockScrollAnchor)
         .focused($focusedControl, equals: id)
         .accessibilityLabel(
             locked ? Text("Unlock controls", bundle: .module) : Text("Lock controls", bundle: .module)

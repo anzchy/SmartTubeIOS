@@ -756,12 +756,10 @@ extension PlayerView {
             swipeLog.notice(
                 "[orientation] onAppear — rawOrientation=\(rawOrientation.rawValue) physicallyLandscape=\(physicallyLandscape) landscapeAlwaysPlay=\(alwaysPlayOnAppear) → isLandscape=\(isLandscapeOnAppear)"
             )
-            if alwaysPlayOnAppear {
-                swipeLog.notice("[orientation] onAppear — landscapeAlwaysPlay=true, setting playerIsActive=true")
-                OrientationManager.shared.playerIsActive = true
-            } else {
-                swipeLog.notice("[orientation] onAppear — landscapeAlwaysPlay=false, playerIsActive remains false")
-            }
+            // Opened with the phone already sideways: advertise landscape now. There is no orientation button,
+            // so waiting for the next rotation event would leave the player stuck in portrait.
+            swipeLog.notice("[orientation] onAppear — setting playerIsActive=\(isLandscapeOnAppear)")
+            OrientationManager.shared.playerIsActive = isLandscapeOnAppear
             #endif
             #if os(iOS)
             // On iOS, PlayerStateStore.play(video:) already called vm.load() before

@@ -242,9 +242,12 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     private func enterLandscape() throws {
         #if os(iOS)
         try waitForPlayer()
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
+        // The player is open, so rotation is now the only route to landscape: a miss is a defect, not a skip.
         guard app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 10) else {
-            try captureAndSkip("Landscape controls did not appear after rotating", in: app)
+            XCTFail("Landscape controls did not appear after rotating the open player")
+            throw XCTSkip("Rotation failed; see the failure above")
         }
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(window.width, window.height, "Landscape controls need a landscape window")
@@ -468,7 +471,11 @@ final class LandscapeAutoHideUITests: XCTestCase {
         guard title.waitForExistence(timeout: 30) else { throw XCTSkip("The player did not open") }
         XCUIDevice.shared.orientation = .landscapeLeft
         let returnToList = app.buttons["player.returnToListButton"].firstMatch
-        guard returnToList.waitForExistence(timeout: 10) else { throw XCTSkip("Landscape did not appear") }
+        guard returnToList.waitForExistence(timeout: 10) else {
+            // Rotation is the only route to landscape now, so a miss is a defect, not a skip.
+            XCTFail("Landscape controls did not appear after rotating the open player")
+            throw XCTSkip("Rotation failed; see the failure above")
+        }
         let playPause = app.buttons["player.playPauseButton"].firstMatch
         if playPause.exists, playPause.label == "Play" {
             // Paused controls never auto-hide; start playback, or skip if the environment cannot play.

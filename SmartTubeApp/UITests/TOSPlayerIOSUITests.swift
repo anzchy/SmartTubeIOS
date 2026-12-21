@@ -633,9 +633,13 @@ final class TOSPlayerIOSUITests: XCTestCase {
             XCTAssertGreaterThan(pair.1.minY, pair.0.maxY - 0.5, "Rail targets must not overlap")
         }
         // The lock sits directly under +30; there is no CC and no orientation button.
+        let railLock = button("tosPlayer.touchLockButton").frame
+        let plus = button("tosPlayer.seekForwardButton").frame
+        XCTAssertGreaterThan(railLock.minY, plus.maxY - 0.5, "Lock sits under +30")
+        XCTAssertEqual(railLock.midX, plus.midX, accuracy: 2, "Lock is in the +30 column")
+        XCTAssertLessThan(railLock.minY - plus.maxY, 24, "Lock is directly under +30, not further down")
         XCTAssertGreaterThan(
-            button("tosPlayer.touchLockButton").frame.minY, button("tosPlayer.seekForwardButton").frame.maxY - 0.5,
-            "Lock sits under +30")
+            button("tosPlayer.moreButton").frame.minY, railLock.maxY - 0.5, "More stays below the lock")
         XCTAssertFalse(button("tosPlayer.captionsButton").exists, "No app CC on the embed player")
         XCTAssertFalse(button("tosPlayer.orientationButton").exists, "No orientation button")
         attachScreenshot("tosD-landscape-controls")
@@ -759,7 +763,10 @@ final class TOSPlayerIOSUITests: XCTestCase {
         }
         func restoreControls() {
             let reveal = button("tosPlayer.revealControlsButton")
-            if !button("tosPlayer.touchLockButton").exists, reveal.exists { reveal.tap() }
+            // The tap that hid the controls may still be settling: wait for one of the two outcomes.
+            if !button("tosPlayer.touchLockButton").waitForExistence(timeout: 1), reveal.waitForExistence(timeout: 3) {
+                reveal.tap()
+            }
         }
 
         // Positive control: unlocked, a tap on the video reaches the embed.
