@@ -13,14 +13,20 @@ import UIKit
 //
 //  - Portrait: title and channel above the 16:9 video; transport and action rows below it.
 //  - Landscape: the video at full height against the leading edge; a control band on the right
-//    holds return to list, portrait, the rail and More. `PlayerChrome` drives controls and clean
-//    viewing, as in the native player.
+//    holds return to list, seek, play or pause, the touch lock and More. `PlayerChrome` drives
+//    controls, clean viewing and the lock, as in the native player.
+//  - No orientation button: the system rotates the player. No app CC: captions live in the embed's
+//    own controls (the IFrame API has no captions command).
+//
+// Touch lock: the lock control sits outside the video (portrait action row, landscape rail under +30).
+// While locked the embed's container stops taking touches (`YouTubeWebPlayerView.touchesEnabled`) and
+// every other app control and swipe is off; nothing is drawn over the video. This disables YouTube's
+// own controls for as long as the user keeps the lock on, a deliberate, user-initiated exception
+// recorded in docs/design/player-controls-spec.md.
 //
 // Limits against the spec:
-//  - No touch lock: the embed must stay fully interactive, so the lock exists on the native player only.
 //  - No app title over the landscape video (YouTube draws its own).
-//  - YouTube's own controls inside the embed cannot be suppressed, and CC is disabled (the embed
-//    exposes no captions command).
+//  - YouTube's own controls inside the embed cannot be suppressed.
 //  - The band reacts only to real user input: a tap on the black band, or a genuine tap on the embed
 //    surface (reported with `userInitiated`). The iframe script's own 4 s hide timer never moves it.
 //  - There is no cover over the embed while it starts; the web view's own black background avoids the flash.
@@ -134,16 +140,29 @@ extension TOSPlayerView {
 
     var moreSheetPresented: Bool { moreSheet != nil }
 
-    // MARK: Orientation
+    // MARK: Touch lock
 
-    /// 横屏: reuses the landscape lock, which asks `OrientationManager` to rotate.
-    func variantDRequestLandscape() {
-        portraitRequested = false
-        isLandscapeLocked = true
-        OrientationManager.shared.playerIsActive = true
+    var variantDLocked: Bool { chrome.mode == .locked }
+
+    /// Locks the player: panels and the more sheet close, every app control except unlock hides, and the
+    /// embed stops taking touches. Playback continues unchanged.
+    func variantDLock() {
+        showCommentsSheet = false
+        showChaptersSheet = false
+        moreSheet = nil
+        focusedControl = nil
+        chrome.lock()
     }
 
-    /// 竖屏: drops the lock and asks for portrait even if the phone is physically sideways.
+    func variantDUnlock() {
+        chrome.unlock()
+        chromeActivity += 1
+    }
+
+    // MARK: Orientation
+
+    /// Comments and Chapters need portrait: drops any landscape request and asks for portrait even if the
+    /// phone is physically sideways. There is no orientation button; a real rotation clears the request.
     func variantDRequestPortrait() {
         portraitRequested = true
         isLandscapeLocked = false
@@ -217,16 +236,15 @@ extension TOSPlayerView {
 
     private func portraitRows(vm: TOSPlayerViewModel) -> some View {
         VStack(spacing: AppMetrics.Spacing.medium) {
-            promptRow(vm: vm)
-            portraitTransportRow(vm: vm)
+            promptRow(vm: vm).hiddenWhileLocked(variantDLocked)
+            portraitTransportRow(vm: vm).hiddenWhileLocked(variantDLocked)
             portraitActionRow(vm: vm)
             Spacer(minLength: 0)
         }
         .padding(.top, AppMetrics.Spacing.medium)
     }
 
-    /// Row 1: back N seconds, play or pause, forward N seconds. Seek back sits over CC and seek forward
-    /// over Landscape: both rows share `PlayerGridRow`'s four columns.
+    /// Row 1: back N seconds, play or pause, forward N seconds, on `PlayerGridRow`'s four columns.
     private func portraitTransportRow(vm: TOSPlayerViewModel) -> some View {
         ZStack {
             PlayerGridRow {
@@ -240,25 +258,52 @@ extension TOSPlayerView {
         .padding(.horizontal, AppMetrics.Spacing.small)
     }
 
-    /// Row 2: Back, CC, Landscape, More.
+    /// Row 2: Back, the touch lock (centred under play or pause), More. Locked, only the lock stays, as Unlock.
     private func portraitActionRow(vm: TOSPlayerViewModel) -> some View {
-        PlayerGridRow {
-            labelledButton(
-                symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
-                id: "tosPlayer.backButton"
-            ) { variantDBack() }
-            captionsButton(showsTitle: true)
-            if store.settings.landscapeAlwaysPlay {
-                Color.clear.frame(width: 1, height: 1)
-            } else {
+        ZStack {
+            PlayerGridRow {
                 labelledButton(
-                    symbol: AppSymbol.toLandscape, title: String(localized: "Landscape", bundle: .module),
-                    id: "tosPlayer.orientationButton"
-                ) { variantDRequestLandscape() }
+                    symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
+                    id: "tosPlayer.backButton"
+                ) { variantDBack() }
+                Color.clear.frame(width: 1, height: 1)
+                Color.clear.frame(width: 1, height: 1)
+                variantDMoreButton(diameter: PlayerDMetrics.target)
             }
-            variantDMoreButton(diameter: PlayerDMetrics.target)
+            .hiddenWhileLocked(variantDLocked)
+            portraitLockButton
         }
         .padding(.horizontal, AppMetrics.Spacing.small)
+    }
+
+    /// Lock, or Unlock in brand red while locked. Outside the video, so it always takes the tap.
+    private var portraitLockButton: some View {
+        let locked = variantDLocked
+        let title =
+            locked
+            ? String(localized: "Unlock controls", bundle: .module)
+            : String(localized: "Lock controls", bundle: .module)
+        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
+        return Button {
+            if locked { variantDUnlock() } else { variantDLock() }
+        } label: {
+            HStack(spacing: AppMetrics.Spacing.xSmall) {
+                Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
+                if !typeSize.isAccessibilitySize {
+                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, AppMetrics.Spacing.medium)
+            .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
+            .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .focused($focusedControl, equals: id)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
     }
 
     /// The one SponsorBlock prompt slot (portrait): the skip prompt, else the undo prompt, never both.
@@ -318,8 +363,9 @@ extension TOSPlayerView {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { variantDBandTap() }
                 .accessibilityIdentifier("tosPlayer.revealControlsButton")
-                .accessibilityHidden(chrome.mode == .controls)
-            if chrome.mode == .controls {
+                .accessibilityHidden(chrome.mode != .clean)
+            // Locked, the rail stays so Unlock keeps its place under +30; everything else on it hides.
+            if chrome.mode == .controls || variantDLocked {
                 bandRail(vm: vm)
             } else if bandPrompt(vm: vm) {
                 // Clean viewing hides the rail, but a time-limited SponsorBlock prompt is still offered
@@ -354,25 +400,46 @@ extension TOSPlayerView {
                 symbol: AppSymbol.returnToList, label: String(localized: "Return to list", bundle: .module),
                 id: "tosPlayer.returnToListButton", filled: false
             ) { variantDBack() }
-            if !store.settings.landscapeAlwaysPlay {
-                bandButton(
-                    symbol: AppSymbol.toPortrait, label: String(localized: "Portrait", bundle: .module),
-                    id: "tosPlayer.orientationButton", filled: true
-                ) { variantDRequestPortrait() }
-            }
+            .hiddenWhileLocked(variantDLocked)
             if flexible { Spacer(minLength: 0) }
-            railSeekButton(vm: vm, forward: false)
-            playPauseButton(vm: vm, diameter: PlayerDMetrics.target)
-            railSeekButton(vm: vm, forward: true)
-            // One prompt slot: a SponsorBlock prompt takes the place of CC while it is on offer.
+            Group {
+                railSeekButton(vm: vm, forward: false)
+                playPauseButton(vm: vm, diameter: PlayerDMetrics.target)
+                railSeekButton(vm: vm, forward: true)
+            }
+            .hiddenWhileLocked(variantDLocked)
+            railLockButton
+            // One prompt slot, under the lock: a SponsorBlock prompt while it is on offer.
             if bandPrompt(vm: vm) {
-                bandPromptView(vm: vm)
-            } else {
-                captionsButton(showsTitle: false)
+                bandPromptView(vm: vm).hiddenWhileLocked(variantDLocked)
             }
             if flexible { Spacer(minLength: 0) }
             variantDMoreButton(diameter: PlayerDMetrics.target)
+                .hiddenWhileLocked(variantDLocked)
         }
+    }
+
+    /// The rail's lock, under +30. Locked, it turns into the brand-red Unlock in the same place.
+    private var railLockButton: some View {
+        let locked = variantDLocked
+        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
+        return Button {
+            if locked { variantDUnlock() } else { variantDLock() }
+        } label: {
+            Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: TOSDMetrics.bandIconDiameter, height: TOSDMetrics.bandIconDiameter)
+                .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Circle())
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focused($focusedControl, equals: id)
+        .accessibilityLabel(
+            locked ? Text("Unlock controls", bundle: .module) : Text("Lock controls", bundle: .module)
+        )
+        .accessibilityIdentifier(id)
     }
 
     /// Draws the active SponsorBlock prompt as an icon button; false when there is none.
@@ -528,35 +595,6 @@ extension TOSPlayerView {
         .accessibilityIdentifier(forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
     }
 
-    /// CC is shown but disabled: the embed exposes no captions command, so captions are chosen in
-    /// the YouTube player's own settings. A disabled control with that hint is the honest version.
-    @ViewBuilder
-    private func captionsButton(showsTitle: Bool) -> some View {
-        Button {
-        } label: {
-            if showsTitle {
-                HStack(spacing: AppMetrics.Spacing.xSmall) {
-                    Image(systemName: AppSymbol.captions)
-                    if !typeSize.isAccessibilitySize { Text("CC", bundle: .module) }
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, AppMetrics.Spacing.medium)
-                .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
-                .background(PlayerDMetrics.neutralFill, in: Capsule())
-                .contentShape(Capsule())
-            } else {
-                iconCircle(AppSymbol.captions, diameter: TOSDMetrics.bandIconDiameter)
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(true)
-        .opacity(AppMetrics.disabledOpacity)
-        .accessibilityLabel(Text("Captions", bundle: .module))
-        .accessibilityHint(Text("Captions are in the YouTube player's settings", bundle: .module))
-        .accessibilityIdentifier("tosPlayer.captionsButton")
-    }
-
     /// More opens a sheet (speed, previous and next video, then the more-menu rows). A sheet is modal, so
     /// it never extends over the embed the way a menu popover can.
     private func variantDMoreButton(diameter: CGFloat) -> some View {
@@ -572,6 +610,21 @@ extension TOSPlayerView {
         .focused($focusedControl, equals: "tosPlayer.moreButton")
         .accessibilityLabel(Text("More", bundle: .module))
         .accessibilityIdentifier("tosPlayer.moreButton")
+    }
+}
+
+extension View {
+    /// Hides a player control in place while the touch lock is on: invisible, untappable and out of VoiceOver,
+    /// without moving the controls that stay (the lock keeps its position).
+    @ViewBuilder
+    fileprivate func hiddenWhileLocked(_ locked: Bool) -> some View {
+        if locked {
+            // `hidden()` keeps the layout slot but takes the view out of rendering, hit testing and the
+            // accessibility tree (opacity 0 alone leaves the element queryable).
+            hidden().accessibilityHidden(true)
+        } else {
+            self
+        }
     }
 }
 

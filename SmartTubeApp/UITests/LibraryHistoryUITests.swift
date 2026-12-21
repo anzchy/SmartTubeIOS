@@ -192,8 +192,9 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     private func nativeLandscape(ax: Bool) throws {
         launch(Self.nativePlayer, ax: ax)
-        try requireNativePlayer(button: "player.orientationButton")
-        app.buttons["player.orientationButton"].firstMatch.tap()
+        try requireNativePlayer(button: "player.moreButton")
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 15))
         try requirePlayerMetadata()
         try audit("native-landscape", ax: ax)

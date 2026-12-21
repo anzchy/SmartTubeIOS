@@ -93,20 +93,6 @@ extension PlayerView {
         if store.settings.miniPlayerEnabled { playerState.minimize() } else { playerState.stop() }
     }
 
-    func variantDRequestLandscape() {
-        portraitRequested = false
-        isLandscapeLocked = true
-        vm.isLandscape = true
-        OrientationManager.shared.playerIsActive = true
-    }
-
-    func variantDRequestPortrait() {
-        portraitRequested = true
-        isLandscapeLocked = false
-        vm.isLandscape = false
-        OrientationManager.shared.playerIsActive = false
-    }
-
     /// CC: off clears the track; on restores the last language, then the saved preference, then the first track.
     func variantDToggleCaptions() {
         chromeActivity += 1
@@ -198,12 +184,9 @@ extension PlayerView {
             showSpeedPicker: $showSpeedPicker,
             showAudioTrackPicker: $showAudioTrackPicker,
             showSleepTimerPicker: $showSleepTimerPicker,
-            hidesOrientationButton: store.settings.landscapeAlwaysPlay,
             headerHeight: variantDHeaderHeight,
             actions: PlayerDActions(
                 back: { variantDBack() },
-                toLandscape: { variantDRequestLandscape() },
-                toPortrait: { variantDRequestPortrait() },
                 lockTouch: { chrome.lock() },
                 toggleCaptions: { variantDToggleCaptions() },
                 activity: { chromeActivity += 1 },
@@ -217,8 +200,6 @@ extension PlayerView {
 
 struct PlayerDActions {
     var back: () -> Void
-    var toLandscape: () -> Void
-    var toPortrait: () -> Void
     var lockTouch: () -> Void
     var toggleCaptions: () -> Void
     /// Any control tap; restarts the inactivity timer.
@@ -268,8 +249,6 @@ struct PlayerDControls: View {
     @Binding var showSpeedPicker: Bool
     @Binding var showAudioTrackPicker: Bool
     @Binding var showSleepTimerPicker: Bool
-    /// "Landscape always play" pins the player to landscape, so there is no Portrait button.
-    let hidesOrientationButton: Bool
     let headerHeight: CGFloat
     let actions: PlayerDActions
 
@@ -336,8 +315,8 @@ struct PlayerDControls: View {
         .padding(.bottom, AppMetrics.Spacing.large)
     }
 
-    /// Row 1: seek back, play or pause, seek forward. Seek back sits over CC and seek forward over
-    /// Landscape: both rows share `PlayerGridRow`'s four columns.
+    /// Row 1: seek back, play or pause, seek forward. Seek back sits over CC: both rows share
+    /// `PlayerGridRow`'s four columns.
     private var portraitTransportRow: some View {
         ZStack {
             PlayerGridRow {
@@ -353,7 +332,7 @@ struct PlayerDControls: View {
         .opacity(vm.isLoading ? AppMetrics.disabledOpacity : 1)
     }
 
-    /// Row 2: Back, CC, Landscape, More.
+    /// Row 2: Back, CC, More. No orientation button: the system rotates the player.
     private var portraitActionRow: some View {
         PlayerGridRow {
             labelledButton(
@@ -361,14 +340,7 @@ struct PlayerDControls: View {
                 id: "player.backButton"
             ) { actions.back() }
             captionsButton(showsTitle: true)
-            if hidesOrientationButton {
-                Color.clear.frame(width: 1, height: 1)
-            } else {
-                labelledButton(
-                    symbol: AppSymbol.toLandscape, title: String(localized: "Landscape", bundle: .module),
-                    id: "player.orientationButton"
-                ) { actions.toLandscape() }
-            }
+            Color.clear.frame(width: 1, height: 1)
             moreButton
         }
         .padding(.horizontal, AppMetrics.Spacing.small)
@@ -386,7 +358,7 @@ struct PlayerDControls: View {
             .allowsHitTesting(false)
 
             // Top bar: title, channel and the secondary controls on the left; return to the list
-            // (outlined) and portrait (filled) on the right. One row, so a long title or a long
+            // (outlined) on the right. One row, so a long title or a long
             // localization shrinks the left column instead of overlapping the buttons.
             HStack(alignment: .top, spacing: AppMetrics.Spacing.medium) {
                 VStack(alignment: .leading, spacing: AppMetrics.Spacing.xSmall) {
@@ -495,7 +467,7 @@ struct PlayerDControls: View {
         .modifier(OptionalTextSizeCap(applies: capsTextSize))
     }
 
-    /// Return to the list (outlined) and portrait (filled).
+    /// Return to the list (outlined). No Portrait button: the system rotates the player.
     private var topRightButtons: some View {
         HStack(spacing: AppMetrics.Spacing.small) {
             Button {
@@ -517,27 +489,6 @@ struct PlayerDControls: View {
             .buttonStyle(.plain)
             .focused($focusedControl, equals: "player.returnToListButton")
             .accessibilityIdentifier("player.returnToListButton")
-            if !hidesOrientationButton {
-                Button {
-                    actions.toPortrait()
-                } label: {
-                    Label {
-                        Text("Portrait", bundle: .module)
-                    } icon: {
-                        Image(systemName: AppSymbol.toPortrait)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, AppMetrics.Spacing.medium)
-                    .frame(minHeight: PlayerDMetrics.target)
-                    .background(PlayerDMetrics.neutralFill, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .focused($focusedControl, equals: "player.orientationButton")
-                .accessibilityIdentifier("player.orientationButton")
-            }
         }
     }
 

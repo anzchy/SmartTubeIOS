@@ -269,7 +269,9 @@ public struct TOSPlayerView: View {
                             // window-ready callback ensures the IFrame loads
                             // against a visible page.
                             vm?.startIfNeededWhenWindowReady()
-                        }
+                        },
+                        // Touch lock (iPhone): the embed stops taking touches; nothing is drawn over it.
+                        touchesEnabled: chrome.acceptsPlayerActions
                     )
                     #if os(iOS)
                     // The same web view serves every layout, so rotation resizes it instead
@@ -331,8 +333,8 @@ public struct TOSPlayerView: View {
                             // ending playback rather than continuing it in the background.
                             tosState.stop()
                         },
-                        // iPhone: only a drag that starts outside the embed acts (variant D).
-                        isEnabled: !variantDHoldsPanels,
+                        // iPhone: only a drag that starts outside the embed acts (variant D). Off while locked.
+                        isEnabled: !variantDHoldsPanels && chrome.acceptsPlayerActions,
                         activeFrames: usesVariantD ? variantDSwipeFrames(geo) : nil
                     )
                     .ignoresSafeArea()
@@ -1110,6 +1112,8 @@ public struct TOSPlayerView: View {
 #if os(macOS)
 private struct YouTubeWebPlayerView: NSViewRepresentable {
     let webView: WKWebView
+    /// iPhone touch lock only; unused on macOS.
+    var touchesEnabled = true
 
     func makeNSView(context: Context) -> WKWebView {
         webView.autoresizingMask = [.width, .height]
@@ -1138,6 +1142,10 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
     /// 153 every time). Waiting for window-ready ensures the IFrame loads
     /// against a visible page.
     let onWindowReady: (() -> Void)?
+    /// False while the touch lock is on (#13). Applied to this view's container, not to the web view, so the
+    /// mini player (which re-hosts the same web view in its own container) never inherits a lock. No layer is
+    /// drawn in front of the embed: the container just stops delivering touches, and VoiceOver skips it.
+    var touchesEnabled = true
 
     func makeCoordinator() -> Coordinator { Coordinator(onWindowReady: onWindowReady) }
 
@@ -1207,6 +1215,8 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
         if webView.superview !== uiView {
             attach(to: uiView)
         }
+        uiView.isUserInteractionEnabled = touchesEnabled
+        uiView.accessibilityElementsHidden = !touchesEnabled
         // No fire-from-here — the makeUIView async already schedules the
         // load, and updateUIView can fire before the view is actually visible
         // (the view is in a window but the cover-present animation is still
