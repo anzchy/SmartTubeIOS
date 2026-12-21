@@ -59,6 +59,10 @@ public struct SignInView: View {
         .onChange(of: auth.isSignedIn) { _, signedIn in
             if signedIn { dismiss() }
         }
+        .onDisappear {
+            // Swipe-to-dismiss: end the pending sign-in so its poll stops and can't surface an error later.
+            if !auth.isSignedIn { auth.cancelSignIn() }
+        }
         #endif
     }
 

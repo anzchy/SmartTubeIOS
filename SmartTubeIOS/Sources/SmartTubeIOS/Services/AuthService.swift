@@ -85,12 +85,10 @@ public final class AuthService {
         "openid http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content https://www.googleapis.com/auth/youtube"
     private var tokenRefreshTask: Task<Void, Never>?
 
-    // State persisted across foreground/background transitions so that the
-    // poll loop can be restarted without re-requesting a device code.
-    private var currentDeviceCode: String?
-    private var currentInterval: TimeInterval = 5
-    private var currentCreds: YouTubeClientCredentials?
     private var isSigningIn: Bool = false
+    /// Identifies the current device-code sign-in. Cancel, sign-out, session clearing and a new sign-in bump it,
+    /// so a stale poll or exchange that finishes later can't sign in, store tokens or publish errors.
+    var signInAttempt = 0
 
     public let tokenManager: TokenManager
 
@@ -142,22 +140,29 @@ public final class AuthService {
             authLog.notice("beginSignIn() — already in progress, ignoring duplicate call")
             return
         }
-        isSigningIn = true
-        defer { isSigningIn = false }
         pollTask?.cancel()
+        pollTask = nil
+        signInAttempt += 1
+        let attempt = signInAttempt
+        isSigningIn = true
+        // Cancel releases the flag at once; a stale attempt finishing later must not clear a newer one's flag.
+        defer { if attempt == signInAttempt { isSigningIn = false } }
         error = nil
         pendingActivation = nil
         authLog.notice("beginSignIn() — fetching credentials…")
 
         let creds = await credentialsFetcher.credentials()
+        guard isCurrentSignIn(attempt) else { return }
         authLog.notice("Using clientId: \(creds.clientId)")
 
         do {
             let deviceResponse = try await retryWithBackoff { [self] in
                 try await requestDeviceCode(creds: creds)
             }
+            // Cancelled or replaced while the code was being issued: don't show it or start polling.
+            guard isCurrentSignIn(attempt) else { return }
             authLog.notice(
-                "✅ Got device code. userCode=\(deviceResponse.userCode) expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
+                "✅ Got device code. expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
             )
             let expiresAt = Date().addingTimeInterval(TimeInterval(deviceResponse.expiresIn))
             let fallbackURL = URL(string: "https://yt.be/activate") ?? URL(string: "https://youtube.com/activate")!
@@ -171,16 +176,16 @@ public final class AuthService {
 
             // Step 2 – start polling in the background
             let interval = max(TimeInterval(deviceResponse.interval), 5)
-            currentDeviceCode = deviceResponse.deviceCode
-            currentInterval = interval
-            currentCreds = creds
             pollTask = Task { [weak self] in
                 await self?.pollForToken(
                     deviceCode: deviceResponse.deviceCode,
                     interval: interval,
-                    creds: creds)
+                    creds: creds,
+                    expiresAt: expiresAt,
+                    attempt: attempt)
             }
         } catch {
+            guard isCurrentSignIn(attempt) else { return }
             authLog.error("❌ beginSignIn error: \(String(describing: error))")
             self.error = error
         }
@@ -188,28 +193,22 @@ public final class AuthService {
 
     /// Cancel an in-progress activation.
     public func cancelSignIn() {
+        signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         pendingActivation = nil
-        currentDeviceCode = nil
-        currentCreds = nil
     }
 
-    /// Call when the app returns to the foreground while a sign-in is in progress.
+    /// Call when the app returns to the foreground.
+    ///
+    /// Intentionally leaves a device-code sign-in alone: the poll loop survives suspension and resumes by itself.
+    /// Cancelling and restarting it here (the old behaviour) dropped a token exchange Google had already
+    /// completed when the user approved in Safari and switched back, so the restarted poll got
+    /// `invalid_grant: Device code already exchanged` and sign-in failed on iPhone.
     public func handleForeground() {
-        guard !isSignedIn, accessToken == nil else { return }
-        guard let pending = pendingActivation, pending.expiresAt > Date() else { return }
-        guard let deviceCode = currentDeviceCode, let creds = currentCreds else { return }
-        authLog.notice("handleForeground() — restarting poll immediately")
-        pollTask?.cancel()
-        let interval = currentInterval
-        pollTask = Task { [weak self] in
-            await self?.pollForToken(
-                deviceCode: deviceCode,
-                interval: interval,
-                creds: creds,
-                pollImmediately: true)
-        }
+        guard pendingActivation != nil, !isSignedIn else { return }
+        authLog.notice("handleForeground() — sign-in pending, poll loop keeps running")
     }
 
     /// Refreshes the access token now if it has expired or will expire within the next 5 minutes.
@@ -228,6 +227,8 @@ public final class AuthService {
     }
 
     public func signOut() {
+        signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         tokenRefreshTask?.cancel()
@@ -248,6 +249,8 @@ public final class AuthService {
     /// Used by `--uitesting-sign-out` so UI tests can verify signed-out UI on a
     /// simulator that has real credentials stored in the keychain.
     public func clearSession() {
+        signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         tokenRefreshTask?.cancel()
