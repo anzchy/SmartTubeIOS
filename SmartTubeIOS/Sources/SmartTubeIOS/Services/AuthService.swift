@@ -140,12 +140,13 @@ public final class AuthService {
             authLog.notice("beginSignIn() — already in progress, ignoring duplicate call")
             return
         }
-        isSigningIn = true
-        defer { isSigningIn = false }
         pollTask?.cancel()
         pollTask = nil
         signInAttempt += 1
         let attempt = signInAttempt
+        isSigningIn = true
+        // Cancel releases the flag at once; a stale attempt finishing later must not clear a newer one's flag.
+        defer { if attempt == signInAttempt { isSigningIn = false } }
         error = nil
         pendingActivation = nil
         authLog.notice("beginSignIn() — fetching credentials…")
@@ -161,7 +162,7 @@ public final class AuthService {
             // Cancelled or replaced while the code was being issued: don't show it or start polling.
             guard attempt == signInAttempt else { return }
             authLog.notice(
-                "✅ Got device code. userCode=\(deviceResponse.userCode) expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
+                "✅ Got device code. expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
             )
             let expiresAt = Date().addingTimeInterval(TimeInterval(deviceResponse.expiresIn))
             let fallbackURL = URL(string: "https://yt.be/activate") ?? URL(string: "https://youtube.com/activate")!
@@ -193,6 +194,7 @@ public final class AuthService {
     /// Cancel an in-progress activation.
     public func cancelSignIn() {
         signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         pendingActivation = nil
@@ -226,6 +228,7 @@ public final class AuthService {
 
     public func signOut() {
         signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         tokenRefreshTask?.cancel()
@@ -247,6 +250,7 @@ public final class AuthService {
     /// simulator that has real credentials stored in the keychain.
     public func clearSession() {
         signInAttempt += 1
+        isSigningIn = false
         pollTask?.cancel()
         pollTask = nil
         tokenRefreshTask?.cancel()

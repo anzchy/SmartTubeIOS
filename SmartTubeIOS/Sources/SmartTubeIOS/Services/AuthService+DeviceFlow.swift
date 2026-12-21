@@ -80,7 +80,9 @@ extension AuthService {
         var interval = initialInterval
 
         while isCurrentSignIn(attempt) {
-            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            // Never sleep past the activation deadline, so expiry is reported as soon as it happens.
+            let wait = min(interval, max(expiresAt.timeIntervalSinceNow, 0))
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             guard isCurrentSignIn(attempt) else { break }
             guard Date() < expiresAt else {
                 finishSignIn(attempt: attempt, error: AuthError.deviceCodeExpired)
@@ -121,6 +123,8 @@ extension AuthService {
             } catch {
                 authLog.error("Signed in, but fetching user info failed: \(String(describing: error))")
             }
+            // Signed out (or a new sign-in started) during the profile fetch: skip the cookie work.
+            guard attempt == signInAttempt else { return }
             // Fetch YouTube.com SAPISID cookie for WEB_CREATOR SAPISIDHASH auth.
             // Best-effort: runs in background, failure doesn't block sign-in.
             Task { await self.fetchYouTubeWebCookies() }

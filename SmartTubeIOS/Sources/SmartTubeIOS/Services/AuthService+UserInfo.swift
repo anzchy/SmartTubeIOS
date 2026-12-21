@@ -6,6 +6,8 @@ extension AuthService {
     // MARK: - User info
 
     func fetchUserInfo() async throws {
+        // Sign-out, session clearing or a new sign-in bump this; a response for an older session is dropped.
+        let session = signInAttempt
         authLog.notice("fetchUserInfo() — calling validAccessToken()")
         let token = try await validAccessToken()
         authLog.notice("fetchUserInfo() — token len=\(token.count), calling InnerTube accounts_list API")
@@ -35,8 +37,9 @@ extension AuthService {
         let (data, response) = try await URLSession.shared.data(for: req)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         authLog.notice("fetchUserInfo() — HTTP \(statusCode)")
-        if let bodyStr = String(data: data, encoding: .utf8) {
-            authLog.notice("fetchUserInfo() — response: \(String(bodyStr.prefix(600)))")
+        guard session == signInAttempt else {
+            authLog.notice("fetchUserInfo() — session changed while fetching, dropping response")
+            return
         }
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             authLog.error("fetchUserInfo() — JSON parse failed")
@@ -54,14 +57,13 @@ extension AuthService {
                 (nameDict["runs"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
                 ?? nameDict["simpleText"] as? String
         }
-        authLog.notice("fetchUserInfo() — accountName=\(self.accountName ?? "nil")")
+        authLog.notice("fetchUserInfo() — accountName set=\(self.accountName != nil)")
         if let photoDict = item["accountPhoto"] as? [String: Any],
             let thumbnails = photoDict["thumbnails"] as? [[String: Any]],
             let last = thumbnails.last,
             let urlStr = last["url"] as? String
         {
             accountAvatarURL = URL(string: urlStr.hasPrefix("//") ? "https:\(urlStr)" : urlStr)
-            authLog.notice("fetchUserInfo() — avatarURL=\(urlStr)")
         }
         if let channel = activeChannel, !channel.isPrimary {
             accountName = channel.name
