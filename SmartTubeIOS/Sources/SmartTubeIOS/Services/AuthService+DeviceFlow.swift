@@ -62,7 +62,9 @@ extension AuthService {
             guard !Task.isCancelled else { return }
 
             do {
-                try await exchangeDeviceCode(deviceCode: deviceCode, creds: creds)
+                // A device code can be exchanged only once. Run the request in its own task so cancelling the
+                // poll loop cannot drop a response Google already issued tokens for.
+                try await Task { try await self.exchangeDeviceCode(deviceCode: deviceCode, creds: creds) }.value
                 authLog.notice("✅ Token exchanged — fetching user info")
                 try await fetchUserInfo()
                 authLog.notice("✅ Signed in as \(self.accountName ?? "unknown")")
@@ -109,16 +111,27 @@ extension AuthService {
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            authLog.error(
+                "❌ Token exchange: non-JSON response, HTTP \(statusCode), body: \(String(decoding: data.prefix(300), as: UTF8.self))"
+            )
             throw AuthError.tokenExchangeFailed
         }
 
         // RFC 8628 §3.5 error codes
         if let oauthError = json["error"] as? String {
+            if oauthError != "authorization_pending" && oauthError != "slow_down" {
+                let detail = json["error_description"] as? String ?? "-"
+                authLog.error(
+                    "❌ Token exchange error: HTTP \(statusCode) error=\(oauthError) description=\(detail) clientId=\(creds.clientId)"
+                )
+            }
             switch oauthError {
             case "authorization_pending": throw AuthError.authorizationPending
             case "slow_down": throw AuthError.slowDown
             case "access_denied": throw AuthError.cancelled
-            case "expired_token": throw AuthError.deviceCodeExpired
+            // invalid_grant: the code was already exchanged (e.g. a response lost to the network) — it can't be
+            // reused, so ask for a fresh sign-in rather than reporting a generic failure.
+            case "expired_token", "invalid_grant": throw AuthError.deviceCodeExpired
             default: throw AuthError.tokenExchangeFailed
             }
         }

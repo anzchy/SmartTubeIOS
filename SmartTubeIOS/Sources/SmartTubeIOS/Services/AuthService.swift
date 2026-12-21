@@ -196,12 +196,19 @@ public final class AuthService {
     }
 
     /// Call when the app returns to the foreground while a sign-in is in progress.
+    ///
+    /// Restarts polling only when no poll loop is alive. Cancelling a live loop could drop a token exchange
+    /// that Google already completed (the user approves in Safari, then switches back), and the restarted
+    /// loop would then get `invalid_grant: Device code already exchanged`.
     public func handleForeground() {
         guard !isSignedIn, accessToken == nil else { return }
         guard let pending = pendingActivation, pending.expiresAt > Date() else { return }
         guard let deviceCode = currentDeviceCode, let creds = currentCreds else { return }
-        authLog.notice("handleForeground() — restarting poll immediately")
-        pollTask?.cancel()
+        guard pollTask == nil else {
+            authLog.notice("handleForeground() — poll loop still running, not restarting")
+            return
+        }
+        authLog.notice("handleForeground() — no poll loop, restarting poll immediately")
         let interval = currentInterval
         pollTask = Task { [weak self] in
             await self?.pollForToken(

@@ -34,7 +34,12 @@ extension AuthService {
 
         guard (200..<300).contains(statusCode),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { throw AuthError.tokenExchangeFailed }
+        else {
+            authLog.error(
+                "refreshAccessToken: HTTP \(statusCode) body: \(String(decoding: data.prefix(300), as: UTF8.self))"
+            )
+            throw AuthError.tokenExchangeFailed
+        }
 
         accessToken = json["access_token"] as? String
         if let exp = json["expires_in"] as? TimeInterval {
