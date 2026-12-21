@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · 播放器锁屏位置 · YouTube 嵌入播放器</title>
+<!--
+  PROTOTYPE — throwaway. Question: where should the touch-lock control live on the YouTube embed player,
+  now that it can't sit on top of the video, and with the rotate/Landscape button removed?
+  Three variants (A/B/C), switchable via ?variant= and the floating bar (← / → keys too).
+  Each variant shows portrait + landscape; tap the lock to try locking/unlocking.
+-->
+<style>
+:root{--bg:#f4f4f6;--fg:#1b1b1f;--sub:#62626b;--card:#fff;--line:#d8d8de;--accent:#FF0033}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;padding-bottom:90px}
+header{position:sticky;top:0;z-index:50;background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 auto 0 0}
+header button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+header button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+main{padding:20px;max-width:1700px;margin:0 auto}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:16px;color:var(--sub)}
+.intro b{color:var(--fg)}
+.vhead{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+.vhead h2{margin:0 0 6px;font-size:18px}
+.vhead ul{margin:6px 0 0;padding-left:18px;color:var(--sub)}
+.vhead li b{color:var(--fg)}
+.frames{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--sub);margin:6px 0 0}
+.state{font:12px/1.5 ui-monospace,Menlo,monospace;background:#1b1b1f;color:#c9f;border-radius:10px;padding:10px 14px;margin-top:16px;white-space:pre}
+/* ---------- device ---------- */
+.phone{position:relative;background:#000;color:#F1F1F1;border-radius:44px;overflow:hidden;border:6px solid #2a2a2e;box-sizing:content-box;user-select:none;-webkit-user-select:none}
+.phone.p{width:393px;height:852px}
+.phone.l{width:852px;height:393px;border-radius:36px}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;justify-content:space-between;padding:18px 34px 0;font-size:15px;font-weight:600}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#F1F1F1;transform:translateX(-50%);opacity:.8}
+.a{position:absolute}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+svg .f{fill:currentColor;stroke:none}
+svg text{fill:currentColor;stroke:none;font:700 7.5px -apple-system,sans-serif;text-anchor:middle}
+.btn{position:absolute;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#F1F1F1;background:none;border:0;padding:0;font:inherit;cursor:pointer;transition:opacity .25s}
+.btn.circ{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.15)}
+.btn.circ svg{width:28px;height:28px}
+.btn.dim{opacity:.35}
+.pill{position:absolute;height:44px;padding:0 16px;display:flex;gap:8px;align-items:center;justify-content:center;border-radius:22px;background:rgba(255,255,255,.15);color:#F1F1F1;font:600 15px -apple-system,"PingFang SC",sans-serif;border:0;cursor:pointer;transition:opacity .25s,background .2s}
+.pill.dim{opacity:.35}
+.pill.skip{background:rgba(255,255,255,.55);color:#fff;white-space:nowrap}
+.locked .hideable{opacity:0;pointer-events:none}
+.lockbtn.on{background:var(--accent)!important;color:#fff}
+.title{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:#AAAAAA;font-size:14px}
+/* ---------- fake embed ---------- */
+.embed{position:absolute;overflow:hidden;background:linear-gradient(135deg,#27405e 0%,#5a3a6b 55%,#b0573f 100%);cursor:pointer}
+.embed .sun{position:absolute;left:62%;top:22%;width:18%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ffe9a8,#f5a84a 70%,transparent 72%)}
+.embed .hill{position:absolute;left:-10%;bottom:-30%;width:75%;height:70%;border-radius:50%;background:#1d2c3a}
+.yt{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:12px;font-weight:600}
+.yt .bar{position:absolute;left:12px;right:12px;bottom:40px;height:3px;background:rgba(255,255,255,.35)}
+.yt .bar i{display:block;width:4%;height:100%;background:#FF0033}
+.yt .tag{position:absolute;left:8px;top:6px;font-size:10px;background:rgba(0,0,0,.5);padding:0 6px;border-radius:3px}
+.shield{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(0,0,0,.28) 0 10px,rgba(0,0,0,.18) 10px 20px);display:none;align-items:center;justify-content:center;color:rgba(255,255,255,.8);font-size:12px}
+.locked .shield{display:flex}
+/* ---------- toast ---------- */
+.toast{position:absolute;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(40,40,44,.95);color:#fff;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+/* ---------- hold-to-unlock ring (variant B) ---------- */
+.holdpad{position:absolute;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#F1F1F1;cursor:pointer}
+.locked .holdpad{display:flex}
+.ring{position:relative;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
+.ring svg.lk{width:40px;height:40px}
+.ring svg.prog{position:absolute;inset:0;width:96px;height:96px;transform:rotate(-90deg)}
+.ring svg.prog circle{stroke:var(--accent);stroke-width:5;fill:none;stroke-dasharray:289;stroke-dashoffset:289}
+.holding .ring svg.prog circle{transition:stroke-dashoffset 1s linear;stroke-dashoffset:0}
+.holdpad small{color:#AAAAAA;font-size:13px}
+/* ---------- switcher ---------- */
+#switcher{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 13px -apple-system,"PingFang SC",sans-serif}
+#switcher button{background:#2b2b30;color:#fff;border:0;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px}
+#switcher span{padding:0 12px;min-width:220px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>PROTOTYPE · 播放器锁屏位置（YouTube 嵌入播放器）</h1>
+  <button id="resetBtn">全部解锁</button>
+</header>
+<main>
+  <div class="intro">
+    <b>问题：</b>锁屏按钮放在视频上方点不到（YouTube 嵌入网页会吃掉触摸），横竖屏切换按钮多余（iPhone 自己会转）。
+    下面三个方案把<b>锁/解锁按钮放到视频区域之外</b>，并<b>去掉了 Landscape / 旋转按钮和 App 自己的 CC 按钮</b>（字幕用 YouTube 嵌入里的 CC）。
+    横屏三个方案统一：右侧控制栏为 收起 · −10 · 播放 · +30 · <b>锁</b> · ⋯，区别只在锁定/解锁的交互。
+    锁定后：视频区域盖一层原生遮罩（斜纹），YouTube 自带控件和 App 的所有按钮都不响应，只留解锁入口。
+    <br>操作：点各方案的锁按钮试锁定/解锁；锁定时点视频或空白处看拦截提示。底部浮条或键盘 ← / → 切换方案。
+  </div>
+  <div id="variantHost"></div>
+  <div class="state" id="state"></div>
+</main>
+<div id="switcher">
+  <button id="prev" aria-label="上一个方案">←</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="下一个方案">→</button>
+</div>
+
+<script>
+// ---------- icons ----------
+const I = {
+  lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  unlock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  cc:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h6M7 14h4"/></svg>',
+  more:'<svg viewBox="0 0 24 24"><circle class="f" cx="6" cy="12" r="1.8"/><circle class="f" cx="12" cy="12" r="1.8"/><circle class="f" cx="18" cy="12" r="1.8"/></svg>',
+  pause:'<svg viewBox="0 0 24 24"><rect class="f" x="6" y="5" width="4" height="14" rx="1"/><rect class="f" x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  back10:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15">10</text></svg>',
+  fwd30:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15">30</text></svg>',
+  flag:'<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
+  skip:'<svg viewBox="0 0 24 24"><path class="f" d="M3 6l8 6-8 6zM12 6l8 6-8 6z"/></svg>',
+};
+
+// ---------- state ----------
+const VARIANTS = {
+  A:'控制行内锁 · 单击解锁',
+  B:'拇指区大锁 · 按住解锁',
+  C:'标题栏锁 · 两步解锁',
+};
+const keys = Object.keys(VARIANTS);
+const state = { variant: new URLSearchParams(location.search).get('variant') || 'A', locked:{p:false,l:false}, last:'—' };
+if (!VARIANTS[state.variant]) state.variant = 'A';
+if (new URLSearchParams(location.search).get('locked') === '1') state.locked = {p:true,l:true};
+
+function renderState(){
+  document.getElementById('state').textContent = JSON.stringify({
+    variant: state.variant + ' · ' + VARIANTS[state.variant],
+    portraitLocked: state.locked.p, landscapeLocked: state.locked.l, lastEvent: state.last,
+  }, null, 2);
+  document.getElementById('vlabel').textContent = state.variant + '（' + VARIANTS[state.variant] + '）';
+}
+function toast(id, msg){
+  const t = document.getElementById(id); if(!t) return;
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+function setLocked(o, v){ state.locked[o] = v; state.last = (o==='p'?'竖屏':'横屏') + (v?' 已锁定':' 已解锁'); render(); }
+
+// ---------- shared pieces ----------
+const statusBar = '<div class="status"><span>16:26</span><span>●●● ◔</span></div><div class="homebar"></div>';
+function embed(o, style){
+  return `<div class="embed" data-o="${o}" style="${style}"><div class="sun"></div><div class="hill"></div>
+    <div class="yt"><span class="tag">YouTube 嵌入（WKWebView）</span><div class="bar"><i></i></div></div>
+    <div class="shield">已锁定 · 触摸被拦截</div></div>`;
+}
+const B = (cls, style, icon, label, act) =>
+  `<button class="btn ${cls}" style="${style}" ${act?`data-act="${act}"`:''} aria-label="${label}">${icon}</button>`;
+const P = (cls, style, html, act) => `<button class="pill ${cls}" style="${style}" ${act?`data-act="${act}"`:''}>${html}</button>`;
+
+// Portrait base: header, embed, SponsorBlock row, transport. Bottom row is per-variant.
+// Portrait has no CC (the embed has its own) and no Landscape button (system rotation).
+function portraitBase(titleRight = 20){
+  return `${statusBar}
+  <div class="a hideable" style="left:20px;right:${titleRight}px;top:62px"><div class="title">All Code Is Slop (Except Mine) — Lauren Tan</div><div class="sub">AI Engineer</div></div>
+  ${embed('p','left:0;top:120px;width:393px;height:221px')}
+  <div class="hideable">
+    ${B('circ','left:212px;top:362px;width:40px;height:40px','<span style="transform:scale(.8);display:flex">'+I.flag+'</span>','SponsorBlock')}
+    ${P('skip','left:240px;top:360px',I.skip+'Skip Intro')}
+    ${B('circ','left:100px;top:430px',I.back10,'后退 10 秒')}
+    ${B('circ','left:168px;top:426px;width:62px;height:62px',I.pause,'暂停')}
+    ${B('circ','left:243px;top:430px',I.fwd30,'前进 30 秒')}
+  </div>`;
+}
+const R = (icon, label, extra='', cls='') =>
+  `<button class="btn circ ${cls}" style="position:relative" ${extra} aria-label="${label}">${icon}</button>`;
+// Landscape (all variants): video at left, right rail = 收起 · −10 · 播放 · +30 · 锁 · ⋯.
+// No rotate button (system rotation) and no CC (the embed has its own). Only the lock slot differs per variant.
+function landscapeBase(lockHtml){
+  const rail = [R(I.down,'收起','','hideable'), R(I.back10,'后退 10 秒','','hideable'), R(I.pause,'暂停','','hideable'),
+    R(I.fwd30,'前进 30 秒','','hideable'), `<div style="position:relative">${lockHtml}</div>`, R(I.more,'更多','','hideable')].join('');
+  return `<div class="homebar"></div>
+  ${embed('l','left:56px;top:0;width:699px;height:393px')}
+  <div class="a" style="left:772px;top:14px;width:64px;height:365px;display:flex;flex-direction:column;align-items:center;justify-content:space-between">${rail}</div>`;
+}
+// Small label to the left of the rail lock (variant C).
+const railLabel = (txt) => `<span style="position:absolute;right:66px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(40,40,44,.95);border-radius:14px;padding:4px 10px;font-size:12px">${txt}</span>`;
+
+// ---------- Variant A ----------
+function variantA(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const portrait = `${portraitBase()}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}</div>
+    ${P('lockbtn'+(lp?' on':''),'left:148px;top:510px;width:98px',(lp?I.unlock+'解锁':I.lock+'锁定'),'toggle-p')}
+    ${B('circ hideable','left:325px;top:504px',I.more,'更多')}
+    <div class="toast" id="t-p" style="top:580px"></div>`;
+  const lock = R(ll?I.unlock:I.lock, ll?'解锁':'锁定','data-act="toggle-l"','lockbtn'+(ll?' on':''));
+  return {
+    head:`<h2>A · 控制行内锁</h2><ul>
+      <li><b>位置：</b>竖屏把锁放进底部控制行（返回 · 锁定 · ⋯）；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>其他按钮全部隐藏，锁按钮原地变红色"解锁"，<b>点一下</b>即解锁。</li>
+      <li><b>优点：</b>改动最小，和现有布局一致；<b>风险：</b>单击解锁，口袋或小孩误触可能解开。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- Variant B ----------
+function variantB(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const portrait = `${portraitBase()}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}${B('circ','left:317px;top:504px',I.more,'更多')}
+      ${P('','left:40px;top:690px;width:313px;height:56px;border-radius:28px;font-size:17px',I.lock+'锁定屏幕','toggle-p')}</div>
+    <div class="holdpad" data-hold="p" style="left:0;right:0;top:470px;height:340px"><div class="ring">${I.lock.replace('<svg','<svg class="lk"')}<svg class="prog" viewBox="0 0 96 96"><circle cx="48" cy="48" r="46"/></svg></div><b>按住 1 秒解锁</b><small>视频继续播放，屏幕不响应其他触摸</small></div>
+    <div class="toast" id="t-p" style="top:430px"></div>`;
+  const lock = ll
+    ? `<div class="holdpad" data-hold="l" style="position:relative"><div class="ring" style="width:64px;height:64px">${I.lock.replace('<svg','<svg class="lk" style="width:28px;height:28px"')}<svg class="prog" viewBox="0 0 96 96" style="width:64px;height:64px"><circle cx="48" cy="48" r="46"/></svg></div><small style="position:absolute;right:72px;white-space:nowrap">按住解锁</small></div>`
+    : R(I.lock,'锁定','data-act="toggle-l"');
+  return {
+    head:`<h2>B · 拇指区大锁 · 按住解锁</h2><ul>
+      <li><b>位置：</b>竖屏利用视频下方的大块空白，在拇指区放一条宽的"锁定屏幕"按钮；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>竖屏下半屏变成一个大的解锁区，横屏锁位变成解锁环；<b>按住 1 秒</b>（红色进度环走满）才解锁。</li>
+      <li><b>优点：</b>防误触最强，填上了竖屏下半屏的空白；<b>代价：</b>解锁慢一点，需要教一次"按住"。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- Variant C ----------
+function variantC(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const armed = state.armed || {};
+  const lockChip = (o) => state.locked[o]
+    ? P('lockbtn on', 'right:16px;top:64px;height:36px;font-size:13px;padding:0 12px', I.unlock + (armed[o] ? '再点一次解锁' : '已锁定'), 'arm-'+o)
+    : B('circ', 'right:16px;top:62px;width:40px;height:40px', I.lock, '锁定', 'toggle-'+o);
+  const portrait = `${portraitBase(70)}
+    ${lockChip('p')}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}${B('circ','left:317px;top:504px',I.more,'更多')}</div>
+    <div class="toast" id="t-p" style="top:580px"></div>`;
+  const lock = ll
+    ? R(I.unlock,'解锁','data-act="arm-l"','lockbtn on') + railLabel(armed.l ? '再点一次解锁' : '已锁定')
+    : R(I.lock,'锁定','data-act="toggle-l"');
+  return {
+    head:`<h2>C · 标题栏锁 · 两步解锁</h2><ul>
+      <li><b>位置：</b>竖屏放在顶部标题右侧（和视频同一视线，远离播放控件）；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>锁变成红色"已锁定"标签；<b>点一下</b>变成"再点一次解锁"，2 秒内再点才解锁，否则复位。</li>
+      <li><b>优点：</b>锁和播放控件分开，不会和暂停/快进混按；<b>代价：</b>竖屏顶部单手够不着。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- render ----------
+function render(){
+  const v = {A:variantA,B:variantB,C:variantC}[state.variant]();
+  document.getElementById('variantHost').innerHTML = `
+    <div class="vhead">${v.head}</div>
+    <div class="frames">
+      <div><div class="phone p ${state.locked.p?'locked':''}" data-o="p">${v.portrait}</div><p class="cap">竖屏 · iPhone 16e 尺寸（393×852）</p></div>
+      <div><div class="phone l ${state.locked.l?'locked':''}" data-o="l">${v.landscape}<div class="toast" id="t-l" style="top:20px"></div></div><p class="cap">横屏 · 由系统旋转进入（没有旋转按钮）</p></div>
+    </div>`;
+  renderState();
+}
+
+// ---------- interactions ----------
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  const phone = e.target.closest('.phone');
+  if (act) {
+    const a = act.dataset.act;
+    if (a.startsWith('toggle-')) { const o = a.slice(-1); if (state.variant==='B' && state.locked[o]) return; setLocked(o, !state.locked[o]); return; }
+    if (a.startsWith('arm-')) {
+      const o = a.slice(-1); state.armed = state.armed || {};
+      if (state.armed[o]) { state.armed[o] = false; setLocked(o, false); return; }
+      state.armed[o] = true; state.last = (o==='p'?'竖屏':'横屏') + ' 第一步：再点一次解锁'; render();
+      clearTimeout(state['armT'+o]); state['armT'+o] = setTimeout(()=>{ state.armed[o]=false; render(); }, 2000);
+      return;
+    }
+  }
+  if (phone && !e.target.closest('.holdpad')) {
+    const o = phone.dataset.o;
+    if (state.locked[o]) { state.last = (o==='p'?'竖屏':'横屏') + ' 锁定中，触摸被拦截'; renderState(); toast('t-'+o, '已锁定 · ' + ({A:'点红色"解锁"',B:'按住锁 1 秒',C:'点两次"已锁定"'}[state.variant]) + '来解锁'); }
+    else if (e.target.closest('.embed')) { state.last = (o==='p'?'竖屏':'横屏') + ' 触摸到达 YouTube 嵌入控件'; renderState(); toast('t-'+o, 'YouTube 自带控件响应（未锁定）'); }
+  }
+});
+// Hold-to-unlock (variant B)
+let holdTimer = null;
+document.addEventListener('pointerdown', e => {
+  const pad = e.target.closest('.holdpad'); if (!pad) return;
+  pad.classList.add('holding');
+  holdTimer = setTimeout(()=>{ holdTimer = null; setLocked(pad.dataset.hold, false); }, 1000);
+});
+['pointerup','pointerleave','pointercancel'].forEach(t => document.addEventListener(t, e => {
+  const pad = document.querySelector('.holdpad.holding'); if (!pad) return;
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; pad.classList.remove('holding'); toast('t-'+pad.dataset.hold, '没按满 1 秒，仍然锁定'); }
+}, true));
+
+// ---------- switcher ----------
+function go(d){
+  const i = (keys.indexOf(state.variant) + d + keys.length) % keys.length;
+  state.variant = keys[i]; state.armed = {};
+  const u = new URL(location.href); u.searchParams.set('variant', state.variant); history.replaceState(null,'',u);
+  render();
+}
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('resetBtn').onclick = () => { state.locked = {p:false,l:false}; state.armed = {}; state.last = '全部解锁'; render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1);
+});
+render();
+</script>
+</body>
+</html>
