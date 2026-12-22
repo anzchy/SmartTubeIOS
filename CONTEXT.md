@@ -40,6 +40,19 @@ Naming a new module after a concept not listed here requires adding the term in 
   SponsorBlock API (sponsor, intro, outro, …); a *skip decision* is what
   `SponsorBlockDecisionEngine.decide` returns for a given playback position (skip / show toast /
   do nothing).
+- **SponsorBlock prompt (Skip offer / Undo offer)** — the short-lived player control shown for a
+  segment: a *skip offer* lets the viewer skip a segment whose category is set to "show skip
+  button"; an *undo offer* lets the viewer return to a segment that was just auto-skipped. One
+  prompt at a time; it expires, after which the skip stays reachable from More while playback is
+  inside the segment. *Rejected*: "toast" (it is an actionable control, not a notification).
+- **Touch lock / Unlock control** — a player-session mode in which every player and app control
+  except the *unlock control* ignores input, so a phone in a pocket cannot pause, seek or navigate.
+  Playback continues unchanged. On the TOS player the unlock control hides on its own and a tap
+  anywhere on the player brings it back. *Rejected*: "screen lock" (that is the system's).
+- **Clean viewing** — the player state with all controls hidden, video only; a tap reveals the
+  controls. Distinct from the touch lock, where a tap reveals only the unlock control.
+- **Control band** — on the iPhone TOS player in landscape, the app-owned strip to the right of the
+  video holding the player's controls (never drawn over the embed). *Rejected*: "sidebar".
 - **DeArrow branding** — community-submitted alternative titles/thumbnails from the DeArrow API.
 - **Local subscription** — a followed channel that doesn't require Google sign-in (as opposed to
   a YouTube-account subscription).

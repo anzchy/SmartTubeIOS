@@ -591,6 +591,13 @@ public struct TOSPlayerView: View {
             .sheet(item: portraitMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
             .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
             .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
+            // The time a SponsorBlock offer may stay is counted only while it can be seen (#37).
+            .onChange(of: variantDPromptVisibility(vm), initial: true) { _, visibility in
+                vm.updateSponsorPrompt {
+                    $0.setLocked(visibility.isLocked)
+                    $0.setCovered(visibility.isCovered)
+                }
+            }
             #endif
             .alert(item: presentableReportAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -1032,8 +1039,7 @@ public struct TOSPlayerView: View {
                 Spacer()
                 reportSegmentButton(segment, vm: vm)
                 Button {
-                    vm.seekTo(segment.end)
-                    vm.currentToastSegment = nil
+                    vm.skipSponsorSegment()
                 } label: {
                     Label(skipLabel(for: segment.category), systemImage: "forward.fill")
                         .font(.system(size: 13, weight: .semibold))

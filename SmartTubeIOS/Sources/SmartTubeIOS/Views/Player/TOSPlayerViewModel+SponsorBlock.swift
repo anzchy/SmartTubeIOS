@@ -3,6 +3,9 @@ import Foundation
 import CoreFoundation
 import os
 import SmartTubeIOSCore
+#if os(iOS)
+import UIKit
+#endif
 
 private let tosLog = Logger(subsystem: "com.void.smarttube.app", category: "TOSPlayer")
 
@@ -145,33 +148,54 @@ extension TOSPlayerViewModel {
         )
     }
 
-    /// Evaluates the current playback time against loaded segments and either
-    /// auto-skips, shows a toast, or clears any active toast — driven by every
-    /// "tick" message (see `handleScriptMessage`'s "tick" case).
+    // MARK: - Prompts (#37)
+
+    /// The one prompt the iPhone layout presents.
+    var sponsorOffer: SponsorOffer? { sponsorPrompt.offer }
+    /// The segment More can skip, for as long as playback is inside it.
+    var skippableSponsorSegment: SponsorSegment? { sponsorPrompt.skippableSegment }
+    /// iPad and macOS: the manual skip prompt.
+    var currentToastSegment: SponsorSegment? { sponsorPrompt.skipOfferSegment }
+    /// iPad and macOS: the "Skipped, Undo" prompt (#20).
+    var recentAutoSkip: SponsorSegment? { sponsorPrompt.undoSegment }
+    /// End of the segment auto-skip is leaving alone, because its skip is in flight or was undone.
+    var activeSkipEnd: Double? { sponsorPrompt.heldSegment?.end }
+
+    /// The only way to change the prompt state: applies `change`, then books the next expiry.
+    @discardableResult
+    func updateSponsorPrompt<Result>(_ change: (inout SponsorPromptMachine) -> Result) -> Result {
+        let result = change(&sponsorPrompt)
+        scheduleSponsorPromptWake()
+        return result
+    }
+
+    private func scheduleSponsorPromptWake() {
+        sponsorPromptTask?.cancel()
+        guard let wake = sponsorPrompt.nextWake else { return }
+        let delay = max(0, wake - SponsorPromptMachine.monotonicNow())
+        sponsorPromptTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.updateSponsorPrompt { $0.refresh() }
+        }
+    }
+
+    /// Evaluates the playhead against the loaded segments and performs an auto-skip when one is due. Driven by
+    /// every "tick" message (see `handleScriptMessage`'s "tick" case).
     func checkSponsorSkip(at time: Double) {
-        if let end = activeSkipEnd, time >= end { activeSkipEnd = nil }
+        let action = updateSponsorPrompt {
+            $0.tick(at: time, segments: sponsorSegments, settings: settings, duration: duration)
+        }
+        logSkippableSegment(at: time)
 
-        let decision = SponsorBlockDecisionEngine.decide(
-            at: time,
-            segments: sponsorSegments,
-            settings: settings,
-            isSkipInProgress: activeSkipEnd != nil,
-            duration: duration
-        )
-
-        switch decision {
-        case .clearToast:
-            currentToastSegment = nil
+        switch action {
+        case .none:
+            break
 
         case .skip(let target, let seg):
-            activeSkipEnd = seg.end
-            currentToastSegment = nil
-            showUndoAutoSkipToast(for: seg)
-
-            // Full payload up front, "before" time included — this is the line to grep
-            // for to correlate a skip with the segment that caused it. The "AFTER"/landing
-            // line (logged from the "tick" handler once the seek is confirmed) carries the
-            // matching beforeTime so the pair can be joined without timestamps.
+            // Full payload up front, "before" time included: this is the line to grep for to correlate a skip
+            // with the segment that caused it. The "AFTER" line (logged from the "tick" handler once the seek
+            // is confirmed) carries the matching beforeTime so the pair can be joined without timestamps.
             tosLog.notice(
                 "[SponsorBlock] skip TRIGGER category=\(seg.category.rawValue) action=skip segment=[\(seg.start, format: .fixed(precision: 1))s–\(seg.end, format: .fixed(precision: 1))s] (duration=\(seg.end - seg.start, format: .fixed(precision: 1))s) before=\(time, format: .fixed(precision: 2))s target=\(target, format: .fixed(precision: 2))s"
             )
@@ -183,78 +207,50 @@ extension TOSPlayerViewModel {
                 targetTime: target
             )
             seekTo(target)
-            // Cross-process signal for XCTest (mirrors .ready/.playing/.tickstarted below) —
-            // lets a UI test `wait(for:)` the skip deterministically instead of guessing
-            // a sleep duration long enough to cover "segment start + startup latency".
+            // Cross-process signal for XCTest (mirrors .ready/.playing/.tickstarted), so a UI test can wait
+            // for the skip instead of guessing how long the segment start plus startup latency takes.
             CFNotificationCenterPostNotification(
                 CFNotificationCenterGetDarwinNotifyCenter(),
                 CFNotificationName("com.void.smarttube.tosplayer.sponsorskip" as CFString),
                 nil, nil, true
             )
 
-        case .skipToPlaybackEnd(let seg):
-            // TOS has no handlePlaybackEnd() equivalent (loop/autoplay/queue-next are
-            // standard-player-only concepts) — and the natural "ended" stateChange
-            // already fires once the video plays through. Rather than seeking past the
-            // end (which previously left TOS with no fallback at all), let playback
-            // continue through this last ~2s to its real end.
-            currentToastSegment = nil
-            if lastLoggedNearEndSegment?.start != seg.start || lastLoggedNearEndSegment?.category != seg.category {
+        case .playToEnd(let seg):
+            // The embed's natural "ended" stateChange fires once the video plays through; seeking past the end
+            // instead would leave nothing to end it. Let the last moments play.
+            if lastLoggedNearEndSegment?.isSame(as: seg) != true {
                 lastLoggedNearEndSegment = seg
                 tosLog.notice(
                     "[SponsorBlock] near-end segment — letting playback continue to natural end category=\(seg.category.rawValue) segment=[\(seg.start, format: .fixed(precision: 1))s–\(seg.end, format: .fixed(precision: 1))s]"
                 )
             }
-
-        case .showToast(let seg):
-            // Log only on the transition into a new segment — `checkSponsorSkip` runs on
-            // every ~250ms tick while inside the segment, and logging here unconditionally
-            // would spam ~4 identical lines/second for the toast's entire visible window.
-            if lastLoggedToastSegment?.start != seg.start || lastLoggedToastSegment?.category != seg.category {
-                lastLoggedToastSegment = seg
-                tosLog.notice(
-                    "[SponsorBlock] toast SHOW category=\(seg.category.rawValue) action=showToast segment=[\(seg.start, format: .fixed(precision: 1))s–\(seg.end, format: .fixed(precision: 1))s] at t=\(time, format: .fixed(precision: 2))s"
-                )
-            }
-            currentToastSegment = seg
-
-        case .none:
-            break
         }
     }
 
-    // MARK: - Undo auto-skip (#20)
-    //
-    // The `.skip` case above already sets `activeSkipEnd = seg.end`, which is exactly
-    // the flag `SponsorBlockDecisionEngine.decide` checks via `isSkipInProgress` to
-    // avoid re-triggering a skip on a segment already in flight. Seeking back into the
-    // segment via undo therefore does NOT need to touch `activeSkipEnd` at all — time
-    // is once again `< activeSkipEnd`, so `isSkipInProgress` stays true and the engine
-    // won't re-skip until playback naturally reaches the segment's end again (at which
-    // point `checkSponsorSkip`'s own `time >= end` check clears the flag, by when
-    // there's no longer a matching segment at the current time to skip).
-    private func showUndoAutoSkipToast(for segment: SponsorSegment) {
-        recentAutoSkip = segment
-        undoAutoSkipDismissTask?.cancel()
-        undoAutoSkipDismissTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            guard let self, self.recentAutoSkip?.start == segment.start else { return }
-            self.recentAutoSkip = nil
-        }
-    }
-
-    /// Seeks back to the start of the most recently auto-skipped segment and dismisses
-    /// the "Skipped — Undo" toast. See this section's header comment for why this is
-    /// safe from an immediate re-skip.
-    func undoAutoSkip() {
-        guard let segment = recentAutoSkip else { return }
+    /// Logs once per segment entered, not on every ~250 ms tick.
+    private func logSkippableSegment(at time: Double) {
+        guard let seg = skippableSponsorSegment, lastLoggedToastSegment?.isSame(as: seg) != true else { return }
+        lastLoggedToastSegment = seg
         tosLog.notice(
-            "[SponsorBlock] undo AUTO-SKIP category=\(segment.category.rawValue) — seeking back to \(segment.start, format: .fixed(precision: 2))s"
+            "[SponsorBlock] toast SHOW category=\(seg.category.rawValue) action=showToast segment=[\(seg.start, format: .fixed(precision: 1))s–\(seg.end, format: .fixed(precision: 1))s] at t=\(time, format: .fixed(precision: 2))s"
         )
-        undoAutoSkipDismissTask?.cancel()
-        recentAutoSkip = nil
-        seekTo(segment.start)
+    }
+
+    /// Skips the segment playback is inside, if it is still skippable.
+    func skipSponsorSegment() {
+        switch updateSponsorPrompt({ $0.skip(duration: duration) }) {
+        case .seek(let target): seekTo(target)
+        case .playToEnd: tosLog.notice("[SponsorBlock] manual skip near the end — playing to natural end")
+        case nil: break
+        }
+    }
+
+    /// Seeks back to the start of the most recently auto-skipped segment (#20). The machine then leaves that
+    /// segment alone until playback has left it.
+    func undoAutoSkip() {
+        guard let target = updateSponsorPrompt({ $0.undo() }) else { return }
+        tosLog.notice("[SponsorBlock] undo AUTO-SKIP — seeking back to \(target, format: .fixed(precision: 2))s")
+        seekTo(target)
     }
 
     /// Reports a segment as incorrect to SponsorBlock (#67). Returns `false` without a
@@ -311,6 +307,17 @@ extension TOSPlayerViewModel {
         } else {
             pendingSkipLog = pending
         }
+    }
+}
+
+extension SponsorPromptRules {
+    /// The rules of the layout this device shows: variant D on iPhone, the earlier overlay elsewhere.
+    @MainActor static var current: SponsorPromptRules {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone ? .phone : .legacy
+        #else
+        .legacy
+        #endif
     }
 }
 #endif  // !os(tvOS)

@@ -1,0 +1,282 @@
+import Foundation
+
+// MARK: - SponsorPromptMachine (#37)
+//
+// Owns everything about a SponsorBlock prompt that depends on time or history: how long an offer may stay,
+// what outranks what, and which segment must be left alone after Undo. `SponsorBlockDecisionEngine` stays the
+// one place that says what a segment's category asks for. The view model feeds ticks and visibility in and
+// performs the seeks this returns; the views only read `offer` and `skippableSegment`.
+
+/// Timing and presentation rules, which differ per layout.
+public struct SponsorPromptRules: Equatable, Sendable {
+    /// Seconds a skip offer may be on screen. Nil: as long as playback is inside the segment.
+    public let skipVisibleSeconds: TimeInterval?
+    /// Seconds an undo offer lives after the auto-skip, visible or not.
+    public let undoSeconds: TimeInterval
+    /// A manual skip into the last moments of the video lets it play out instead of seeking, as auto-skip does.
+    public let manualSkipPlaysToEnd: Bool
+
+    /// iPhone TOS player.
+    public static let phone = SponsorPromptRules(skipVisibleSeconds: 5, undoSeconds: 5, manualSkipPlaysToEnd: true)
+    /// iPad and macOS, which keep their earlier presentation and timing.
+    public static let legacy = SponsorPromptRules(skipVisibleSeconds: nil, undoSeconds: 4, manualSkipPlaysToEnd: false)
+}
+
+/// What the player offers the viewer: skip the current segment, or go back to one that was auto-skipped.
+public enum SponsorOffer: Equatable, Sendable {
+    case skip(SponsorSegment)
+    case undo(SponsorSegment)
+
+    public var segment: SponsorSegment {
+        switch self {
+        case .skip(let segment), .undo(let segment): segment
+        }
+    }
+}
+
+public struct SponsorPromptMachine: Sendable {
+    public enum TickAction: Equatable, Sendable {
+        case none
+        case skip(to: Double, segment: SponsorSegment)
+        /// The segment runs to the end of the video: let it play out.
+        case playToEnd(SponsorSegment)
+    }
+
+    public enum SkipAction: Equatable, Sendable {
+        case seek(to: Double)
+        case playToEnd
+    }
+
+    /// An Undo seek that has not landed by now is treated as lost.
+    static let undoSeekTimeout: TimeInterval = 4
+    /// Ticks this soon after Undo may still describe the position before the seek.
+    static let undoSettleTime: TimeInterval = 1
+    /// How far before the segment a seek may land (keyframe snapping) and still count as being in it.
+    static let preStartTolerance: TimeInterval = 1
+
+    private struct SkipOffer {
+        var segment: SponsorSegment
+        /// Visible seconds left; nil when the rules set no limit.
+        var remaining: TimeInterval?
+    }
+
+    private struct Undone {
+        var segment: SponsorSegment
+        var since: TimeInterval
+        var landed = false
+    }
+
+    private let rules: SponsorPromptRules
+    private let now: @Sendable () -> TimeInterval
+
+    private var skipOffer: SkipOffer?
+    private var undoOffer: (segment: SponsorSegment, deadline: TimeInterval)?
+    /// An auto-skip whose seek has not passed the segment's end yet.
+    private var skipping: SponsorSegment?
+    /// The segment the viewer asked to watch after all; not auto-skipped until playback leaves it.
+    private var undone: Undone?
+    /// A segment already skipped by hand; not offered again until playback leaves it.
+    private var consumed: SponsorSegment?
+    private var isLocked = false
+    private var isCovered = false
+    private var focused: SponsorOffer?
+    private var lastUpdate: TimeInterval
+
+    /// The one prompt to present now, if any.
+    public private(set) var offer: SponsorOffer?
+    /// The segment More may offer to skip: playback is inside it, whether or not its prompt has expired.
+    public var skippableSegment: SponsorSegment? { skipOffer?.segment }
+
+    // iPad and macOS show both prompts side by side and know no lock or cover.
+    public var skipOfferSegment: SponsorSegment? { isExpired(skipOffer) ? nil : skipOffer?.segment }
+    public var undoSegment: SponsorSegment? { undoOffer?.segment }
+
+    /// The segment auto-skip leaves alone at the moment, because its skip is in flight or was undone.
+    public var heldSegment: SponsorSegment? { undone?.segment ?? skipping }
+
+    public init(
+        rules: SponsorPromptRules,
+        now: @escaping @Sendable () -> TimeInterval = SponsorPromptMachine.monotonicNow
+    ) {
+        self.rules = rules
+        self.now = now
+        lastUpdate = now()
+    }
+
+    private static let clockStart = ContinuousClock.now
+
+    /// Seconds on a clock that never jumps and keeps running while the device sleeps.
+    public static let monotonicNow: @Sendable () -> TimeInterval = {
+        let elapsed = (ContinuousClock.now - clockStart).components
+        return TimeInterval(elapsed.seconds) + TimeInterval(elapsed.attoseconds) / 1e18
+    }
+
+    // MARK: Inputs
+
+    /// The playhead moved to `time`. The caller performs the returned action.
+    @discardableResult
+    public mutating func tick(
+        at time: Double, segments: [SponsorSegment], settings: AppSettings, duration: Double
+    ) -> TickAction {
+        advance()
+        defer { present() }
+
+        if let skipped = skipping, time >= skipped.end || time < skipped.start { skipping = nil }
+        if let segment = consumed, !segment.contains(time) { consumed = nil }
+        if waitsForUndo(at: time) { return .none }
+
+        let decision = SponsorBlockDecisionEngine.decide(
+            at: time,
+            segments: segments.filter { segment in undone.map { !$0.segment.isSame(as: segment) } ?? true },
+            settings: settings,
+            isSkipInProgress: skipping != nil,
+            duration: duration)
+
+        switch decision {
+        case .clearToast:
+            skipOffer = nil
+            return .none
+        case .none:
+            return .none
+        case .skipToPlaybackEnd(let segment):
+            skipOffer = nil
+            return .playToEnd(segment)
+        case .skip(let target, let segment):
+            skipOffer = nil
+            skipping = segment
+            undoOffer = (segment, now() + rules.undoSeconds)
+            return .skip(to: target, segment: segment)
+        case .showToast(let segment):
+            if consumed?.isSame(as: segment) == true {
+                skipOffer = nil
+            } else if skipOffer?.segment.isSame(as: segment) != true {
+                skipOffer = SkipOffer(segment: segment, remaining: rules.skipVisibleSeconds)
+            }
+            return .none
+        }
+    }
+
+    /// The viewer chose Skip. Nil when playback is no longer inside a skippable segment.
+    public mutating func skip(duration: Double) -> SkipAction? {
+        advance()
+        defer { present() }
+        guard let segment = skipOffer?.segment else { return nil }
+        skipOffer = nil
+        consumed = segment
+        if rules.manualSkipPlaysToEnd, SponsorBlockDecisionEngine.reachesEnd(segment, duration: duration) {
+            return .playToEnd
+        }
+        return .seek(to: segment.end)
+    }
+
+    /// The viewer chose Undo. Returns where to seek, or nil when the offer has expired.
+    public mutating func undo() -> Double? {
+        advance()
+        defer { present() }
+        guard let segment = undoOffer?.segment, !isUndoExpired else { return nil }
+        undoOffer = nil
+        skipping = nil
+        undone = Undone(segment: segment, since: now())
+        return segment.start
+    }
+
+    public mutating func setLocked(_ locked: Bool) {
+        update { $0.isLocked = locked }
+    }
+
+    /// A sheet or panel covers the prompt's place.
+    public mutating func setCovered(_ covered: Bool) {
+        update { $0.isCovered = covered }
+    }
+
+    /// The presented prompt gained or lost accessibility focus, which keeps it from expiring.
+    public mutating func setFocused(_ hasFocus: Bool) {
+        update { $0.focused = hasFocus ? $0.offer : nil }
+    }
+
+    /// Applies the passage of time; call at `nextWake`.
+    public mutating func refresh() {
+        update { _ in }
+    }
+
+    /// When `refresh()` is next needed, on the machine's clock.
+    public var nextWake: TimeInterval? {
+        let current = now()
+        var wakes: [TimeInterval] = []
+        if let undoOffer, undoOffer.deadline > current { wakes.append(undoOffer.deadline) }
+        if case .skip = offer, let remaining = skipOffer?.remaining, remaining > 0 {
+            wakes.append(lastUpdate + remaining)
+        }
+        return wakes.min()
+    }
+
+    // MARK: Internals
+
+    private mutating func update(_ change: (inout Self) -> Void) {
+        advance()
+        change(&self)
+        present()
+    }
+
+    /// Charges the time since the last call to the skip offer, if it was on screen.
+    private mutating func advance() {
+        let current = now()
+        defer { lastUpdate = current }
+        guard case .skip = offer, let remaining = skipOffer?.remaining else { return }
+        skipOffer?.remaining = remaining - (current - lastUpdate)
+    }
+
+    /// Picks the prompt: validity, then lock and cover, then accessibility focus, then Undo, then Skip.
+    private mutating func present() {
+        if isUndoExpired, !isFocused(undoOffer.map { .undo($0.segment) }) { undoOffer = nil }
+        let undo = undoOffer.map { SponsorOffer.undo($0.segment) }
+        var skip = skipOffer.map { SponsorOffer.skip($0.segment) }
+        if isExpired(skipOffer), !isFocused(skip) { skip = nil }
+
+        if isLocked || isCovered {
+            offer = nil
+        } else if isFocused(skip) {
+            offer = skip
+        } else {
+            offer = undo ?? skip
+        }
+        if focused != nil, !isFocused(offer) { focused = nil }
+    }
+
+    private func isFocused(_ candidate: SponsorOffer?) -> Bool {
+        candidate != nil && candidate == focused
+    }
+
+    private var isUndoExpired: Bool { undoOffer.map { now() >= $0.deadline } ?? false }
+
+    private func isExpired(_ offer: SkipOffer?) -> Bool { (offer?.remaining).map { $0 <= 0 } ?? false }
+
+    /// Tracks the undone segment. True while the Undo seek may still be in flight and ticks cannot be trusted.
+    private mutating func waitsForUndo(at time: Double) -> Bool {
+        guard var current = undone else { return false }
+        let elapsed = now() - current.since
+        let isInside = current.segment.contains(time, tolerance: Self.preStartTolerance)
+        if isInside {
+            current.landed = true
+            undone = current
+            return false
+        }
+        if (current.landed && elapsed >= Self.undoSettleTime) || elapsed >= Self.undoSeekTimeout {
+            undone = nil
+            return false
+        }
+        return true
+    }
+}
+
+extension SponsorSegment {
+    /// The same SponsorBlock segment, however often it was fetched (`id` is new each time).
+    public func isSame(as other: SponsorSegment) -> Bool {
+        if let apiUUID, let otherUUID = other.apiUUID { return apiUUID == otherUUID }
+        return category == other.category && start == other.start && end == other.end
+    }
+
+    fileprivate func contains(_ time: Double, tolerance: Double = 0) -> Bool {
+        time >= start - tolerance && time < end
+    }
+}

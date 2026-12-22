@@ -79,6 +79,18 @@ extension TOSPlayerView {
     /// A sheet or panel is open: the window-level swipe pan must not act on drags inside it.
     var variantDHoldsPanels: Bool { moreSheetPresented || showCommentsSheet || showChaptersSheet }
 
+    /// What hides a SponsorBlock prompt. Includes the video, so a new session is told too.
+    struct PromptVisibility: Equatable {
+        var videoId: String
+        var isLocked: Bool
+        var isCovered: Bool
+    }
+
+    func variantDPromptVisibility(_ vm: TOSPlayerViewModel) -> PromptVisibility {
+        PromptVisibility(
+            videoId: vm.videoId, isLocked: variantDLocked, isCovered: usesVariantD && variantDHoldsPanels)
+    }
+
     var variantDTimerKey: PlayerDTimerKey {
         PlayerDTimerKey(
             autoHides: usesVariantD && layoutIsLandscape && chrome.autoHides,
@@ -320,13 +332,12 @@ extension TOSPlayerView {
     /// The one SponsorBlock prompt slot (portrait): the skip prompt, else the undo prompt, never both.
     @ViewBuilder
     private func promptRow(vm: TOSPlayerViewModel) -> some View {
-        if let seg = vm.currentToastSegment {
+        if case .skip(let seg) = vm.sponsorOffer {
             HStack(spacing: AppMetrics.Spacing.small) {
                 Spacer()
                 reportSegmentButton(seg, vm: vm)
                 Button {
-                    vm.seekTo(seg.end)
-                    vm.currentToastSegment = nil
+                    vm.skipSponsorSegment()
                 } label: {
                     Label(skipLabel(for: seg.category), systemImage: AppSymbol.skipSegment)
                         .font(.system(size: 13, weight: .semibold))
@@ -339,7 +350,7 @@ extension TOSPlayerView {
             }
             .padding(.horizontal, AppMetrics.Spacing.large)
             .accessibilityIdentifier("tosPlayer.skipToast")
-        } else if let seg = vm.recentAutoSkip {
+        } else if case .undo(let seg) = vm.sponsorOffer {
             HStack(spacing: AppMetrics.Spacing.small) {
                 Spacer()
                 reportSegmentButton(seg, vm: vm)
@@ -476,15 +487,14 @@ extension TOSPlayerView {
     /// Draws the active SponsorBlock prompt as an icon button; false when there is none.
     @ViewBuilder
     private func bandPromptView(vm: TOSPlayerViewModel) -> some View {
-        if let seg = vm.currentToastSegment {
+        if case .skip(let seg) = vm.sponsorOffer {
             bandButton(
                 symbol: AppSymbol.skipSegment, label: skipLabel(for: seg.category), id: "tosPlayer.skipToast",
                 filled: true
             ) {
-                vm.seekTo(seg.end)
-                vm.currentToastSegment = nil
+                vm.skipSponsorSegment()
             }
-        } else if let seg = vm.recentAutoSkip {
+        } else if case .undo(let seg) = vm.sponsorOffer {
             bandButton(
                 symbol: AppSymbol.undoSkip, label: "\(skippedLabel(for: seg.category)) — Undo",
                 id: "tosPlayer.undoAutoSkipToast", filled: true
@@ -493,7 +503,7 @@ extension TOSPlayerView {
     }
 
     private func bandPrompt(vm: TOSPlayerViewModel) -> Bool {
-        vm.currentToastSegment != nil || vm.recentAutoSkip != nil
+        vm.sponsorOffer != nil
     }
 
     // MARK: Shared pieces
