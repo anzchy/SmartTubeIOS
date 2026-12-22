@@ -48,7 +48,7 @@ public struct TOSPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.scenePhase) var scenePhase
     #if os(macOS)
     @Environment(BrowseViewModel.self) private var browseVM
     /// On macOS, the view owns the view model directly (no store — the player
@@ -73,6 +73,8 @@ public struct TOSPlayerView: View {
     @State var showChaptersSheet = false
     /// Feedback alert for "Report Incorrect Segment" (#67) on either SponsorBlock toast.
     @State var reportSegmentAlert: DownloadAlertItem?
+    /// iPhone: what became of the last report, shown under the prompt instead of an alert.
+    @State var reportFeedback: String?
 
     #if os(iOS)
     // MARK: - Brightness/volume drag gesture state (#19)
@@ -112,8 +114,8 @@ public struct TOSPlayerView: View {
     @State var portraitRequested = false
     /// The more sheet (speed, sleep timer, panels). Its presentation state holds the band on screen.
     @State var moreSheet: TOSDSheet?
-    /// Set by Lock Controls while the More sheet closes: the video to lock once the sheet is gone.
-    @State var pendingLockVideoId: String?
+    /// Set by Lock Controls while the More sheet closes: the session to lock once the sheet is gone.
+    @State var pendingLockSession: ObjectIdentifier?
     /// A finger is on More, or on a SponsorBlock prompt (#41).
     @State var moreIsPressed = false
     @State var promptIsPressed = false
@@ -499,6 +501,8 @@ public struct TOSPlayerView: View {
                 // TOSPlayerStateStore.stop() already calls vm.pause() + vm.saveProgress()
                 // before releasing the vm, so we only log here in that case.
                 guard tosState.presentation == .hidden else {
+                    // The mini player shows no prompts, so their time stops until the player is back (#37).
+                    if usesVariantD { vm.updateSponsorPrompt { $0.setCovered(true) } }
                     tosViewLog.notice(
                         "[TOSPlayerView] onDisappear — minimizing to mini-player, audio continues (videoId=\(self.video.id, privacy: .public))"
                     )
@@ -576,6 +580,7 @@ public struct TOSPlayerView: View {
             // controls stay hidden if the user swiped while they were already hidden.
             .onChange(of: vm.videoId) { _, _ in
                 showControls()
+                reportFeedback = nil
                 // A remote command can change the video under the lock, which stays on.
                 if variantDLocked { unlockVisibility.reveal() }
             }
@@ -625,7 +630,7 @@ public struct TOSPlayerView: View {
             // Portrait: a sheet whose top stays below the embed. Landscape: an opaque full-screen cover (the
             // web view stays mounted underneath, so playback continues). Neither can sit over the video.
             .sheet(
-                item: portraitMoreSheet, onDismiss: { variantDMoreSheetDismissed(videoId: tosState.vm?.videoId) },
+                item: portraitMoreSheet, onDismiss: { variantDMoreSheetDismissed(vm: tosState.vm) },
                 content: { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
             )
             .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
@@ -642,7 +647,7 @@ public struct TOSPlayerView: View {
             .onChange(of: sponsorOfferIsHeld) { _, held in vm.updateSponsorPrompt { $0.setFocused(held) } }
             .onChange(of: vm.sponsorPrompt.offerNumber) { _, _ in announceSponsorOffer(vm: vm) }
             #endif
-            .alert(item: presentableReportAlert) { item in
+            .alert(item: $reportSegmentAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
         )
@@ -691,7 +696,7 @@ public struct TOSPlayerView: View {
             vm: vm, video: video, panelsEnabled: variantDPanelsEnabled, detentHeight: detentHeight,
             speedLabel: { speedLabel(for: $0) },
             skipLabel: { skipLabel(for: $0) },
-            onLock: detentHeight == nil ? nil : { variantDRequestLock(videoId: vm.videoId) },
+            onLock: detentHeight == nil ? nil : { variantDRequestLock(vm: vm) },
             onComments: {
                 moreSheet = nil
                 showCommentsSheet = true
@@ -720,18 +725,6 @@ public struct TOSPlayerView: View {
         chrome.acceptsPlayerActions
         #else
         true
-        #endif
-    }
-
-    /// The SponsorBlock report alert, held back while the touch lock is on: a report that finishes after
-    /// locking shows its alert once the player is unlocked, never over the locked player.
-    private var presentableReportAlert: Binding<DownloadAlertItem?> {
-        #if os(iOS)
-        Binding(
-            get: { chrome.mode == .locked ? nil : reportSegmentAlert },
-            set: { reportSegmentAlert = $0 })
-        #else
-        $reportSegmentAlert
         #endif
     }
 
@@ -1084,7 +1077,7 @@ public struct TOSPlayerView: View {
                 Spacer()
                 reportSegmentButton(segment, vm: vm)
                 Button {
-                    vm.skipSponsorSegment()
+                    vm.skipSponsorSegment(segment)
                 } label: {
                     Label(skipLabel(for: segment.category), systemImage: "forward.fill")
                         .font(.system(size: 13, weight: .semibold))
@@ -1153,6 +1146,15 @@ public struct TOSPlayerView: View {
     func reportSegment(_ segment: SponsorSegment, vm: TOSPlayerViewModel) {
         Task {
             let ok = await vm.reportIncorrectSegment(segment)
+            #if os(iOS)
+            if usesVariantD {
+                reportFeedback =
+                    ok
+                    ? String(localized: "Reported", bundle: .module)
+                    : String(localized: "Could Not Report", bundle: .module)
+                return
+            }
+            #endif
             reportSegmentAlert = DownloadAlertItem(
                 title: ok
                     ? String(localized: "Reported", bundle: .module)

@@ -34,7 +34,7 @@ struct TOSPlayerMoreSheet: View {
     @Environment(AuthService.self) private var authService
     @State private var page = Page.root
     /// The segment the Skip row is about. Kept when the segment ends, so the row is disabled instead of the list
-    /// jumping under a finger.
+    /// jumping under a finger, and never changed to another segment while the sheet is open.
     @State private var skipRowSegment: SponsorSegment?
 
     var body: some View {
@@ -55,7 +55,7 @@ struct TOSPlayerMoreSheet: View {
         // Opaque: over the black player the system's translucent sheet leaves its blue rows unreadable.
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .onChange(of: vm.skippableSponsorSegment, initial: true) { _, segment in
-            if let segment { skipRowSegment = segment }
+            if skipRowSegment == nil { skipRowSegment = segment }
         }
     }
 
@@ -108,11 +108,11 @@ struct TOSPlayerMoreSheet: View {
             Section {
                 Button {
                     onClose()
-                    vm.skipSponsorSegment()
+                    vm.skipSponsorSegment(skipRowSegment)
                 } label: {
                     Label(skipLabel(skipRowSegment.category), systemImage: AppSymbol.skipSegment)
                 }
-                .disabled(vm.skippableSponsorSegment == nil)
+                .disabled(vm.skippableSponsorSegment?.isSame(as: skipRowSegment) != true)
                 .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetSkip)
             }
         }

@@ -31,6 +31,26 @@ extension TOSPlayerView {
         }
     }
 
+    /// Portrait: the outcome of a report, in the area under the prompt for a few seconds. An alert would dim the
+    /// video and cover the prompt.
+    @ViewBuilder
+    var reportFeedbackRow: some View {
+        if let reportFeedback {
+            Text(reportFeedback)
+                .font(.footnote)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, AppMetrics.Spacing.large)
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.reportFeedback)
+                .task(id: reportFeedback) {
+                    AccessibilityNotification.Announcement(reportFeedback).post()
+                    try? await Task.sleep(for: .seconds(TOSDMetrics.reportFeedbackDuration))
+                    guard !Task.isCancelled else { return }
+                    self.reportFeedback = nil
+                }
+        }
+    }
+
     /// Landscape: a light circle, unlike the grey transport circles above it. Empty when nothing is offered.
     @ViewBuilder
     func bandPrompt(vm: TOSPlayerViewModel) -> some View {
@@ -51,7 +71,7 @@ extension TOSPlayerView {
         return Button {
             chromeActivity += 1
             switch offer {
-            case .skip: vm.skipSponsorSegment()
+            case .skip(let segment): vm.skipSponsorSegment(segment)
             case .undo: vm.undoAutoSkip()
             }
         } label: {

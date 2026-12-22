@@ -631,12 +631,15 @@ final class TOSPlayerIOSUITests: XCTestCase {
             "tosPlayer.seekBackButton", "tosPlayer.playPauseButton", "tosPlayer.seekForwardButton",
             "tosPlayer.touchLockButton",
         ].map { button($0).frame }
-        let height = video.height
+        let top = button("tosPlayer.returnToListButton").frame.minY
+        let bottom = button("tosPlayer.moreButton").frame.maxY
+        // On a phone wide for its height the band is taller than the video.
+        let height = bottom - top
         let spacing = min(25, max(0, (height - 6 * 44 - 2 * 8) / 3))
         for pair in zip(group, group.dropFirst()) {
             XCTAssertEqual(pair.1.minY - pair.0.maxY, spacing, accuracy: 1, "Even spacing inside the group")
         }
-        XCTAssertEqual((group[0].minY + group[3].maxY) / 2, video.midY, accuracy: 1, "The group is centred")
+        XCTAssertEqual((group[0].minY + group[3].maxY) / 2, (top + bottom) / 2, accuracy: 1, "The group is centred")
         XCTAssertLessThan(button("tosPlayer.returnToListButton").frame.maxY, group[0].minY + 0.5)
         XCTAssertGreaterThan(button("tosPlayer.moreButton").frame.minY, group[3].maxY - 0.5)
         XCTAssertFalse(button("tosPlayer.captionsButton").exists, "No app CC on the embed player")
@@ -1045,6 +1048,22 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertFalse(skipRow.exists, "Reopened outside the segment, More has no Skip row")
     }
 
+    /// The outcome of a report appears below the video, never as an alert over it. The injected segment has no
+    /// SponsorBlock ID, so nothing is sent and the report fails.
+    func testTOSPlayerReportFeedbackIsOutsideTheVideo() throws {
+        try openPlayer(segments: "12-120:intro")
+        rewind(before: 11)
+        let flag = button("tosPlayer.reportSegmentButton")
+        XCTAssertTrue(flag.waitForExistence(timeout: 30))
+        flag.tap()
+        let feedback = app.staticTexts["tosPlayer.reportFeedback"]
+        XCTAssertTrue(feedback.waitForExistence(timeout: 3))
+        attachScreenshot("tosD-portrait-report")
+        XCTAssertEqual(app.alerts.count, 0, "No alert dims the video")
+        XCTAssertGreaterThan(feedback.frame.minY, button("tosPlayer.playPauseButton").frame.maxY)
+        XCTAssertTrue(waitUntilGone(feedback, timeout: 8), "The feedback goes away by itself")
+    }
+
     /// Undo returns to the auto-skipped segment, which then plays without being skipped again.
     func testTOSPlayerUndoIsNotReskipped() throws {
         // Shorter than one seek back, so rewinding can get past it.
@@ -1060,8 +1079,10 @@ final class TOSPlayerIOSUITests: XCTestCase {
         let undone = XCTNSPredicateExpectation(
             predicate: NSPredicate { [self] _, _ in (12...20).contains(playhead) }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [undone], timeout: 5), .completed, "Undo goes back into the segment")
+        XCTAssertTrue(playheadAdvances(beyond: 21, timeout: 30), "The segment plays to its end")
+        // Inverted: fails if a skip was posted at any time since Undo.
         XCTAssertEqual(
-            XCTWaiter().wait(for: [reskip], timeout: 6), .completed, "The undone segment must not be skipped again")
+            XCTWaiter().wait(for: [reskip], timeout: 1), .completed, "The undone segment must not be skipped again")
     }
 
     /// Clean viewing: the offer appears alone in its place. Locked: no offer.

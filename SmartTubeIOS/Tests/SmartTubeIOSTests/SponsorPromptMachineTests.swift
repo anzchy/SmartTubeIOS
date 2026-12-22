@@ -113,12 +113,12 @@ struct SponsorPromptMachineTests {
     func manualSkip() {
         var prompt = machine()
         tick(&prompt, 11, [intro])
-        #expect(prompt.skip(duration: 600) == .seek(to: 60))
+        #expect(prompt.skip(intro, duration: 600) == .seek(to: 60))
         tick(&prompt, 11.25, [intro])
         #expect(prompt.offer == nil)
         #expect(prompt.skippableSegment == nil)
         tick(&prompt, 60, [intro])
-        #expect(prompt.skip(duration: 600) == nil, "Nothing to skip outside the segment")
+        #expect(prompt.skip(intro, duration: 600) == nil, "Nothing to skip outside the segment")
         tick(&prompt, 12, [intro])
         #expect(prompt.offer == .skip(intro))
     }
@@ -127,11 +127,11 @@ struct SponsorPromptMachineTests {
     func manualSkipNearEnd() {
         var phone = machine()
         tick(&phone, 11, [intro], duration: 61)
-        #expect(phone.skip(duration: 61) == .playToEnd)
+        #expect(phone.skip(intro, duration: 61) == .playToEnd)
         #expect(phone.offer == nil)
         var legacy = machine(.legacy)
         tick(&legacy, 11, [intro], duration: 61)
-        #expect(legacy.skip(duration: 61) == .seek(to: 60))
+        #expect(legacy.skip(intro, duration: 61) == .seek(to: 60))
     }
 
     @Test("Accessibility focus holds an offer past its time")
@@ -177,6 +177,88 @@ struct SponsorPromptMachineTests {
             clock.now += 0.25
             #expect(tick(&prompt, time, [sponsor]) == .none)
         }
+    }
+
+    @Test("Late stale ticks, inside the segment and then past it, do not cancel the Undo")
+    func undoSurvivesLateStaleTicks() {
+        var prompt = machine()
+        tick(&prompt, 10.1, [sponsor])
+        #expect(prompt.undo() == 10)
+        clock.now += 0.25
+        #expect(tick(&prompt, 10.2, [sponsor]) == .none)
+        clock.now += 0.85
+        #expect(tick(&prompt, 30, [sponsor]) == .none)
+        for step in 0..<40 {
+            clock.now += 0.25
+            #expect(tick(&prompt, 9.7 + Double(step) * 0.25, [sponsor]) == .none)
+        }
+    }
+
+    @Test("A short undone segment that plays out hands over to the next one at once")
+    func shortUndoneSegmentPlaysOut() {
+        let short = SponsorSegment(start: 10, end: 12, category: .sponsor)
+        let next = SponsorSegment(start: 12, end: 40, category: .intro)
+        var prompt = machine()
+        tick(&prompt, 10.1, [short, next])
+        tick(&prompt, 12, [short, next])
+        _ = prompt.undo()
+        play(&prompt, from: 9.75, seconds: 2.5, [short, next])
+        #expect(prompt.offer == .skip(next))
+    }
+
+    @Test("Undo withdraws the Skip of the segment playback had reached")
+    func undoClearsFollowingSkip() {
+        let next = SponsorSegment(start: 30, end: 90, category: .intro)
+        var prompt = machine()
+        tick(&prompt, 10.1, [sponsor, next])
+        tick(&prompt, 30, [sponsor, next])
+        #expect(prompt.skippableSegment == next)
+        #expect(prompt.undo() == 10)
+        #expect(prompt.offer == nil)
+        #expect(prompt.skippableSegment == nil)
+        clock.now += 0.25
+        tick(&prompt, 30.2, [sponsor, next])
+        #expect(prompt.skip(next, duration: 600) == nil, "Would defeat the Undo")
+    }
+
+    @Test("A deadline that passes just before the wake is booked still gets a wake")
+    func overdueUndoStillWakes() {
+        var prompt = machine()
+        tick(&prompt, 10.1, [sponsor])
+        let deadline = clock.now + 5
+        clock.now += 5.01
+        #expect(prompt.nextWake == deadline)
+        prompt.refresh()
+        #expect(prompt.offer == nil)
+        #expect(prompt.nextWake == nil)
+    }
+
+    @Test("A focused Undo is not replaced; the newer one follows with its own deadline", arguments: [2.0, 6.0])
+    func focusedUndoStays(heldFor: Double) {
+        let next = SponsorSegment(start: 40, end: 60, category: .selfPromo)
+        var prompt = machine()
+        tick(&prompt, 10.1, [sponsor, next])
+        tick(&prompt, 30, [sponsor, next])
+        prompt.setFocused(true)
+        #expect(tick(&prompt, 40, [sponsor, next]) == .skip(to: 60, segment: next))
+        let deadline = clock.now + 5
+        #expect(prompt.offer == .undo(sponsor))
+        clock.now += heldFor
+        prompt.refresh()
+        #expect(prompt.offer == .undo(sponsor))
+        prompt.setFocused(false)
+        #expect(prompt.offer == (heldFor < 5 ? .undo(next) : nil))
+        #expect(prompt.nextWake == (heldFor < 5 ? deadline : nil))
+    }
+
+    @Test("Skip acts only on the segment it was offered for")
+    func skipChecksItsSegment() {
+        let preview = SponsorSegment(start: 60, end: 90, category: .outro)
+        var prompt = machine()
+        tick(&prompt, 11, [intro, preview])
+        tick(&prompt, 60, [intro, preview])
+        #expect(prompt.skip(intro, duration: 600) == nil)
+        #expect(prompt.offer == .skip(preview))
     }
 
     @Test("Leaving the undone segment ends the suppression: re-entry skips again with a new Undo")

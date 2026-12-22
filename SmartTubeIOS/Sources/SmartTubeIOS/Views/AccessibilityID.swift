@@ -8,6 +8,7 @@ enum AccessibilityID {
         static let skipOffer = "tosPlayer.skipToast"
         static let undoOffer = "tosPlayer.undoAutoSkipToast"
         static let reportSegment = "tosPlayer.reportSegmentButton"
+        static let reportFeedback = "tosPlayer.reportFeedback"
         static let touchLock = "tosPlayer.touchLockButton"
         static let touchUnlock = "tosPlayer.touchUnlockButton"
         static let showUnlock = "tosPlayer.showUnlockButton"

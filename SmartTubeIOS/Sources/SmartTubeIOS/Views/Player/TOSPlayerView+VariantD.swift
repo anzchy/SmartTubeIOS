@@ -46,6 +46,7 @@ enum TOSDMetrics {
     static let unlockFillOpacity = 0.4
     static let unlockFill = Color.white.opacity(unlockFillOpacity)
     static let unlockFadeDuration = 0.2
+    static let reportFeedbackDuration = 4.0
     /// Portrait: video to transport row, and transport row to SponsorBlock prompt.
     static let rowGap: CGFloat = AppMetrics.Spacing.xLarge
     static let promptGap: CGFloat = AppMetrics.Spacing.medium
@@ -76,17 +77,19 @@ extension TOSPlayerView {
         vm.playerState == .playing || vm.playerState == .buffering
     }
 
-    /// A sheet, panel or VoiceOver holds the landscape controls on screen.
+    /// A sheet, panel, focus or VoiceOver holds the landscape controls on screen. So does a finger on More or on a
+    /// prompt, which would lose the press if the band changed; in clean viewing a pressed prompt stays alone.
     var variantDHoldsControls: Bool {
         moreSheetPresented || voiceOverEnabled || showCommentsSheet || showChaptersSheet || chromeControlFocused
+            || (chrome.mode == .controls && (moreIsHeld || sponsorOfferIsHeld))
     }
 
     /// A sheet or panel is open: the window-level swipe pan must not act on drags inside it.
     var variantDHoldsPanels: Bool { moreSheetPresented || showCommentsSheet || showChaptersSheet }
 
-    /// What hides a SponsorBlock prompt. Includes the video, so a new session is told too.
+    /// What hides a SponsorBlock prompt. Includes the session, so a new one is told too, even for the same video.
     struct PromptVisibility: Equatable {
-        var videoId: String
+        var session: ObjectIdentifier
         var isLocked: Bool
         var isCovered: Bool
     }
@@ -99,8 +102,11 @@ extension TOSPlayerView {
 
     func variantDPromptVisibility(_ vm: TOSPlayerViewModel) -> PromptVisibility {
         PromptVisibility(
-            videoId: vm.videoId, isLocked: variantDLocked,
-            isCovered: usesVariantD && (variantDHoldsPanels || (layoutIsLandscape && moreIsHeld)))
+            session: ObjectIdentifier(vm), isLocked: variantDLocked,
+            isCovered: usesVariantD
+                && (variantDHoldsPanels || pendingLockSession != nil || scenePhase != .active
+                    || (layoutIsLandscape && moreIsHeld))
+        )
     }
 
     var variantDTimerKey: PlayerDTimerKey {
@@ -191,19 +197,19 @@ extension TOSPlayerView {
 
     /// Lock Controls in the portrait More sheet: closes the sheet and locks once it is gone, so the lock never
     /// engages behind a sheet that is still closing. `cancelPendingLock` calls it off.
-    func variantDRequestLock(videoId: String) {
-        pendingLockVideoId = videoId
+    func variantDRequestLock(vm: TOSPlayerViewModel) {
+        pendingLockSession = ObjectIdentifier(vm)
         moreSheet = nil
     }
 
-    /// The portrait More sheet has gone. Locks only after an explicit Lock Controls tap for this video.
-    func variantDMoreSheetDismissed(videoId: String?) {
+    /// The portrait More sheet has gone. Locks only after an explicit Lock Controls tap in this session.
+    func variantDMoreSheetDismissed(vm: TOSPlayerViewModel?) {
         defer { cancelPendingLock() }
-        guard let pendingLockVideoId, pendingLockVideoId == videoId else { return }
+        guard let vm, pendingLockSession == ObjectIdentifier(vm) else { return }
         variantDLock()
     }
 
-    func cancelPendingLock() { pendingLockVideoId = nil }
+    func cancelPendingLock() { pendingLockSession = nil }
 
     func variantDUnlock() {
         chrome.unlock()
@@ -353,6 +359,7 @@ extension TOSPlayerView {
         VStack(spacing: TOSDMetrics.promptGap) {
             portraitControlRow(vm: vm, width: width)
             promptRow(vm: vm)
+            reportFeedbackRow
             Spacer(minLength: 0)
         }
         .padding(.top, TOSDMetrics.rowGap)

@@ -244,9 +244,9 @@ extension TOSPlayerViewModel {
         )
     }
 
-    /// Skips the segment playback is inside, if it is still skippable.
-    func skipSponsorSegment() {
-        switch updateSponsorPrompt({ $0.skip(duration: duration) }) {
+    /// Skips `segment`, the one the control was showing, if playback is still inside it.
+    func skipSponsorSegment(_ segment: SponsorSegment) {
+        switch updateSponsorPrompt({ $0.skip(segment, duration: duration) }) {
         case .seek(let target): seekTo(target)
         case .playToEnd: tosLog.notice("[SponsorBlock] manual skip near the end — playing to natural end")
         case nil: break

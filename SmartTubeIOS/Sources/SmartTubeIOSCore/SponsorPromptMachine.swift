@@ -53,6 +53,8 @@ public struct SponsorPromptMachine: Sendable {
     static let undoSettleTime: TimeInterval = 1
     /// How far before the segment a seek may land (keyframe snapping) and still count as being in it.
     static let preStartTolerance: TimeInterval = 1
+    /// The furthest playback can advance in a second, above the fastest speed on offer. A larger step is a seek.
+    static let maximumRate = 4.0
 
     private struct SkipOffer {
         var segment: SponsorSegment
@@ -70,7 +72,10 @@ public struct SponsorPromptMachine: Sendable {
     private struct Undone {
         var segment: SponsorSegment
         var since: TimeInterval
-        var landed = false
+        /// The last position reported inside the segment, and when.
+        var lastInside: (time: Double, at: TimeInterval)?
+        /// Playback is past `start` for certain, so a position before it means the viewer went back.
+        var hasEntered = false
     }
 
     private let rules: SponsorPromptRules
@@ -78,6 +83,8 @@ public struct SponsorPromptMachine: Sendable {
 
     private var skipOffer: SkipOffer?
     private var undoOffer: UndoOffer?
+    /// A newer Undo, waiting for the focused one to be released.
+    private var queuedUndo: UndoOffer?
     /// An auto-skip whose seek has not passed the segment's end yet.
     private var skipping: SponsorSegment?
     /// The segment the viewer asked to watch after all; not auto-skipped until playback leaves it.
@@ -161,7 +168,8 @@ public struct SponsorPromptMachine: Sendable {
             skipOffer = nil
             skipping = segment
             offersMade += 1
-            undoOffer = UndoOffer(segment: segment, deadline: now() + rules.undoSeconds, number: offersMade)
+            let undo = UndoOffer(segment: segment, deadline: now() + rules.undoSeconds, number: offersMade)
+            if let undoOffer, isFocused(.undo(undoOffer.segment)) { queuedUndo = undo } else { undoOffer = undo }
             return .skip(to: target, segment: segment)
         case .showToast(let segment):
             if consumed?.isSame(as: segment) == true {
@@ -174,11 +182,11 @@ public struct SponsorPromptMachine: Sendable {
         }
     }
 
-    /// The viewer chose Skip. Nil when playback is no longer inside a skippable segment.
-    public mutating func skip(duration: Double) -> SkipAction? {
+    /// The viewer chose Skip for `expected`. Nil when playback is no longer inside that segment.
+    public mutating func skip(_ expected: SponsorSegment, duration: Double) -> SkipAction? {
         advance()
         defer { present() }
-        guard let segment = skipOffer?.segment else { return nil }
+        guard let segment = skipOffer?.segment, segment.isSame(as: expected) else { return nil }
         skipOffer = nil
         consumed = segment
         if rules.manualSkipPlaysToEnd, SponsorBlockDecisionEngine.reachesEnd(segment, duration: duration) {
@@ -193,6 +201,9 @@ public struct SponsorPromptMachine: Sendable {
         defer { present() }
         guard let segment = undoOffer?.segment, !isUndoExpired || isFocused(.undo(segment)) else { return nil }
         undoOffer = nil
+        queuedUndo = nil
+        // It belongs to the place playback is about to leave.
+        skipOffer = nil
         skipping = nil
         undone = Undone(segment: segment, since: now())
         return segment.start
@@ -219,9 +230,9 @@ public struct SponsorPromptMachine: Sendable {
 
     /// When `refresh()` is next needed, on the machine's clock.
     public var nextWake: TimeInterval? {
-        let current = now()
         var wakes: [TimeInterval] = []
-        if let undoOffer, undoOffer.deadline > current { wakes.append(undoOffer.deadline) }
+        // Also when the deadline has just passed: nothing else would remove the offer while playback is paused.
+        if let undoOffer, !isFocused(.undo(undoOffer.segment)) { wakes.append(undoOffer.deadline) }
         if case .skip = offer, let remaining = skipOffer?.remaining, remaining > 0 {
             wakes.append(lastUpdate + remaining)
         }
@@ -246,6 +257,10 @@ public struct SponsorPromptMachine: Sendable {
 
     /// Picks the prompt: validity, then lock and cover, then accessibility focus, then Undo, then Skip.
     private mutating func present() {
+        if let queued = queuedUndo, !isFocused(undoOffer.map { .undo($0.segment) }) {
+            undoOffer = queued
+            queuedUndo = nil
+        }
         if isUndoExpired, !isFocused(undoOffer.map { .undo($0.segment) }) { undoOffer = nil }
         let undo = undoOffer.map { SponsorOffer.undo($0.segment) }
         var skip = skipOffer.map { SponsorOffer.skip($0.segment) }
@@ -270,16 +285,24 @@ public struct SponsorPromptMachine: Sendable {
     private func isExpired(_ offer: SkipOffer?) -> Bool { (offer?.remaining).map { $0 <= 0 } ?? false }
 
     /// Tracks the undone segment. True while the Undo seek may still be in flight and ticks cannot be trusted.
+    ///
+    /// Ticks from before the seek look like any other, and one may even fall inside the segment. So until the
+    /// timeout, only playback running out of the segment counts as leaving it; a jump out is taken as stale.
     private mutating func waitsForUndo(at time: Double) -> Bool {
         guard var current = undone else { return false }
-        let elapsed = now() - current.since
-        let isInside = current.segment.contains(time, tolerance: Self.preStartTolerance)
-        if isInside {
-            current.landed = true
+        let present = now()
+        let elapsed = present - current.since
+        let tolerance = current.hasEntered ? 0 : Self.preStartTolerance
+        if current.segment.contains(time, tolerance: tolerance) {
+            current.lastInside = (time, present)
+            if elapsed >= Self.undoSettleTime, time >= current.segment.start { current.hasEntered = true }
             undone = current
             return false
         }
-        if (current.landed && elapsed >= Self.undoSettleTime) || elapsed >= Self.undoSeekTimeout {
+        let playedOut =
+            elapsed >= Self.undoSettleTime && time >= current.segment.end
+            && current.lastInside.map { time - $0.time <= (present - $0.at) * Self.maximumRate } ?? false
+        if playedOut || elapsed >= Self.undoSeekTimeout {
             undone = nil
             return false
         }
