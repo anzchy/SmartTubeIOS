@@ -112,3 +112,16 @@ struct EmbedPlayerLayoutTests {
         }
     }
 }
+
+/// Spacing of the TOS player's own controls (#38, #39).
+@Suite("TOS control spacing")
+struct TOSControlSpacingTests {
+    @Test("Portrait: seek sits 90 pt from play, closer below 375 pt", arguments: [430, 393, 375, 360, 320, 280])
+    func portraitSeekOffset(width: CGFloat) {
+        let offset = TOSControlSpacing.portraitSeekOffset(width: width)
+        #expect(width >= 375 ? offset == 90 : offset < 90)
+        let radius: CGFloat = 24
+        #expect(offset - radius >= radius, "Seek must not overlap play")
+        #expect(width / 2 - offset - radius >= 44, "Seek must not reach the 44 pt Back target")
+    }
+}

@@ -42,8 +42,11 @@ enum TOSDMetrics {
     static let bandIconDiameter: CGFloat = 38
     static let railSpacing: CGFloat = 4
     static let tightRailSpacing: CGFloat = 2
-    /// The portrait lock's label width cap: keeps it between Back and More.
-    static let portraitLockMaxWidth: CGFloat = 150
+    /// Portrait: video to transport row, and transport row to SponsorBlock prompt.
+    static let rowGap: CGFloat = AppMetrics.Spacing.xLarge
+    static let promptGap: CGFloat = AppMetrics.Spacing.medium
+    /// Portrait play and seek circles, which also set the row's height.
+    static let portraitDiameter: CGFloat = PlayerDMetrics.transportDiameter
     /// Scroll anchor on the lock, so a scrolling control column can keep Unlock in view.
     static let lockScrollAnchor = "tosPlayer.lockScrollAnchor"
 }
@@ -148,6 +151,7 @@ extension TOSPlayerView {
 
     /// Back and Return to list: minimize to the mini player, or stop when it is disabled (as the native player).
     func variantDBack() {
+        cancelPendingLock()
         if store.settings.miniPlayerEnabled { tosState.minimize() } else { tosState.stop() }
     }
 
@@ -169,6 +173,22 @@ extension TOSPlayerView {
         focusedControl = nil
         chrome.lock()
     }
+
+    /// Lock Controls in the portrait More sheet: closes the sheet and locks once it is gone, so the lock never
+    /// engages behind a sheet that is still closing. `cancelPendingLock` calls it off.
+    func variantDRequestLock(videoId: String) {
+        pendingLockVideoId = videoId
+        moreSheet = nil
+    }
+
+    /// The portrait More sheet has gone. Locks only after an explicit Lock Controls tap for this video.
+    func variantDMoreSheetDismissed(videoId: String?) {
+        defer { cancelPendingLock() }
+        guard let pendingLockVideoId, pendingLockVideoId == videoId else { return }
+        variantDLock()
+    }
+
+    func cancelPendingLock() { pendingLockVideoId = nil }
 
     func variantDUnlock() {
         chrome.unlock()
@@ -228,16 +248,24 @@ extension TOSPlayerView {
 
     private func portraitControls(vm: TOSPlayerViewModel, region: CGRect) -> some View {
         ZStack(alignment: .top) {
-            ViewThatFits(in: .vertical) {
-                portraitRows(vm: vm)
-                lockSafeScroll { portraitRows(vm: vm) }
+            if variantDLocked {
+                // Unlock takes the hidden row's place; nothing here can scroll, so it cannot move.
+                portraitUnlockButton
+                    .frame(minHeight: TOSDMetrics.portraitDiameter)
+                    .padding(.top, TOSDMetrics.rowGap)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    portraitRows(vm: vm, width: region.width)
+                    ScrollView(showsIndicators: false) { portraitRows(vm: vm, width: region.width) }
+                }
             }
 
             if let gestureHUD {
+                // Below the transport row, so a brightness or volume drag never hides the controls.
                 GestureAdjustmentHUD(info: gestureHUD)
                     .transition(.opacity)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .padding(.top, AppMetrics.Spacing.small)
+                    .padding(
+                        .top, TOSDMetrics.rowGap + TOSDMetrics.portraitDiameter + TOSDMetrics.promptGap)
             }
             if showCommentsSheet { commentsOverlay(vm: vm).transition(.move(edge: .bottom).combined(with: .opacity)) }
             if showChaptersSheet { chaptersOverlay(vm: vm).transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -250,83 +278,55 @@ extension TOSPlayerView {
         .offset(x: region.minX, y: region.minY)
     }
 
-    private func portraitRows(vm: TOSPlayerViewModel) -> some View {
-        VStack(spacing: AppMetrics.Spacing.medium) {
-            // The prompt slot keeps its height when empty, so a prompt coming or going never moves the rows
-            // below it (Unlock stays put while locked).
+    /// The control row, then the SponsorBlock prompt. The prompt sits last, so it never moves the row.
+    private func portraitRows(vm: TOSPlayerViewModel, width: CGFloat) -> some View {
+        VStack(spacing: TOSDMetrics.promptGap) {
+            portraitControlRow(vm: vm, width: width)
             promptRow(vm: vm)
-                .frame(minHeight: PlayerDMetrics.target)
-                .hiddenWhileLocked(variantDLocked)
-            portraitTransportRow(vm: vm).hiddenWhileLocked(variantDLocked)
-            portraitActionRow(vm: vm)
             Spacer(minLength: 0)
         }
-        .padding(.top, AppMetrics.Spacing.medium)
+        .padding(.top, TOSDMetrics.rowGap)
     }
 
-    /// Row 1: back N seconds, play or pause, forward N seconds, on `PlayerGridRow`'s four columns.
-    private func portraitTransportRow(vm: TOSPlayerViewModel) -> some View {
-        ZStack {
-            PlayerGridRow {
-                Color.clear.frame(width: 1, height: 1)
-                seekButton(vm: vm, forward: false)
-                seekButton(vm: vm, forward: true)
-                Color.clear.frame(width: 1, height: 1)
-            }
-            playPauseButton(vm: vm, diameter: PlayerDMetrics.transportDiameter)
-        }
-        .padding(.horizontal, AppMetrics.Spacing.small)
-    }
-
-    /// Row 2: Back, the touch lock (centred under play or pause), More. Locked, only the lock stays, as Unlock.
-    private func portraitActionRow(vm: TOSPlayerViewModel) -> some View {
-        ZStack {
-            PlayerGridRow {
-                labelledButton(
-                    symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
+    /// Back, seek back, play or pause, seek forward, More.
+    private func portraitControlRow(vm: TOSPlayerViewModel, width: CGFloat) -> some View {
+        let seekOffset = TOSControlSpacing.portraitSeekOffset(width: width)
+        return ZStack {
+            HStack {
+                plainButton(
+                    symbol: AppSymbol.chevronLeft, label: String(localized: "Back", bundle: .module),
                     id: "tosPlayer.backButton"
                 ) { variantDBack() }
-                Color.clear.frame(width: 1, height: 1)
-                Color.clear.frame(width: 1, height: 1)
-                variantDMoreButton(diameter: PlayerDMetrics.target)
+                Spacer(minLength: 0)
+                variantDMoreButton
             }
-            .hiddenWhileLocked(variantDLocked)
-            portraitLockButton
+            seekButton(vm: vm, forward: false).offset(x: -seekOffset)
+            playPauseButton(vm: vm, diameter: TOSDMetrics.portraitDiameter)
+            seekButton(vm: vm, forward: true).offset(x: seekOffset)
         }
-        .padding(.horizontal, AppMetrics.Spacing.small)
+        .frame(width: width, height: TOSDMetrics.portraitDiameter)
     }
 
-    /// Lock, or Unlock in brand red while locked. Outside the video, so it always takes the tap.
-    private var portraitLockButton: some View {
-        let locked = variantDLocked
-        let title =
-            locked
-            ? String(localized: "Unlock controls", bundle: .module)
-            : String(localized: "Lock controls", bundle: .module)
-        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
-        return Button {
-            if locked { variantDUnlock() } else { variantDLock() }
+    /// Unlock, centred where the control row was. Outside the video, so it always takes the tap.
+    private var portraitUnlockButton: some View {
+        Button {
+            variantDUnlock()
         } label: {
-            HStack(spacing: AppMetrics.Spacing.xSmall) {
-                Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
-                if !typeSize.isAccessibilitySize {
-                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                }
+            Label {
+                Text("Unlock controls", bundle: .module)
+            } icon: {
+                Image(systemName: AppSymbol.touchUnlock)
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, AppMetrics.Spacing.medium)
+            .padding(.horizontal, AppMetrics.Spacing.large)
             .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
-            .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Capsule())
+            .background(AppColor.brandRed, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        // Capped so the centred lock never reaches Back or More at large text sizes; the capsule hugs its label.
-        .frame(maxWidth: TOSDMetrics.portraitLockMaxWidth)
-        .id(TOSDMetrics.lockScrollAnchor)
-        .focused($focusedControl, equals: id)
-        .accessibilityLabel(title)
-        .accessibilityIdentifier(id)
+        .focused($focusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityIdentifier(AccessibilityID.TOSPlayer.touchUnlock)
     }
 
     /// The one SponsorBlock prompt slot (portrait): the skip prompt, else the undo prompt, never both.
@@ -455,7 +455,7 @@ extension TOSPlayerView {
                 }
             }
             if flexible { Spacer(minLength: 0) }
-            variantDMoreButton(diameter: PlayerDMetrics.target)
+            variantDMoreButton
                 .hiddenWhileLocked(variantDLocked)
         }
     }
@@ -541,28 +541,23 @@ extension TOSPlayerView {
         .accessibilityIdentifier(id)
     }
 
-    private func labelledButton(
-        symbol: String, title: String, id: String, action: @escaping () -> Void
+    /// An icon with no fill and no ring, on a 44 pt target: Back, Return to list and More.
+    private func plainButton(
+        symbol: String, label: String, id: String, action: @escaping () -> Void
     ) -> some View {
         Button {
+            chromeActivity += 1
             action()
         } label: {
-            HStack(spacing: AppMetrics.Spacing.xSmall) {
-                Image(systemName: symbol)
-                if !typeSize.isAccessibilitySize {
-                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                }
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
-            .background(PlayerDMetrics.neutralFill, in: Capsule())
-            .contentShape(Capsule())
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: id)
-        .accessibilityLabel(title)
+        .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }
 
@@ -606,7 +601,7 @@ extension TOSPlayerView {
         } label: {
             iconCircle(
                 forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds),
-                diameter: PlayerDMetrics.seekDiameter, font: 24)
+                diameter: TOSDMetrics.portraitDiameter, font: 24)
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
@@ -638,19 +633,10 @@ extension TOSPlayerView {
 
     /// More opens a sheet (speed, previous and next video, then the more-menu rows). A sheet is modal, so
     /// it never extends over the embed the way a menu popover can.
-    private func variantDMoreButton(diameter: CGFloat) -> some View {
-        Button {
-            chromeActivity += 1
-            moreSheet = .more
-        } label: {
-            iconCircle(
-                AppSymbol.more,
-                diameter: layoutIsLandscape ? TOSDMetrics.bandIconDiameter : diameter - 4)
-        }
-        .buttonStyle(.plain)
-        .focused($focusedControl, equals: "tosPlayer.moreButton")
-        .accessibilityLabel(Text("More", bundle: .module))
-        .accessibilityIdentifier("tosPlayer.moreButton")
+    private var variantDMoreButton: some View {
+        plainButton(
+            symbol: AppSymbol.more, label: String(localized: "More", bundle: .module), id: "tosPlayer.moreButton"
+        ) { moreSheet = .more }
     }
 }
 

@@ -23,6 +23,8 @@ struct TOSPlayerMoreSheet: View {
     /// shown as the landscape full-screen cover.
     let detentHeight: CGFloat?
     let speedLabel: (Double) -> String
+    /// Lock Controls. Nil in landscape, where the lock is in the control band.
+    let onLock: (() -> Void)?
     let onComments: () -> Void
     let onChapters: () -> Void
     let onClose: () -> Void
@@ -79,6 +81,20 @@ struct TOSPlayerMoreSheet: View {
 
     @ViewBuilder
     private var rootRows: some View {
+        if let onLock {
+            Section {
+                Button {
+                    onLock()
+                } label: {
+                    Label {
+                        Text("Lock controls", bundle: .module)
+                    } icon: {
+                        Image(systemName: AppSymbol.touchLock)
+                    }
+                }
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetLock)
+            }
+        }
         Section {
             Button {
                 page = .speed

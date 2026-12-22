@@ -112,6 +112,8 @@ public struct TOSPlayerView: View {
     @State var portraitRequested = false
     /// The more sheet (speed, sleep timer, panels). Its presentation state holds the band on screen.
     @State var moreSheet: TOSDSheet?
+    /// Set by Lock Controls while the More sheet closes: the video to lock once the sheet is gone.
+    @State var pendingLockVideoId: String?
     /// Height of the portrait more sheet: the area below the embed, so the sheet never covers it.
     @State var variantDSheetHeight: CGFloat = 320
     /// A player control has keyboard focus, which holds the band on screen.
@@ -320,9 +322,16 @@ public struct TOSPlayerView: View {
                     // AVPlayer pipeline. Restricted to the top portion of the screen so
                     // YouTube's own bottom scrubber/control-bar drags are unaffected.
                     TOSSwipeNavigationOverlay(
-                        onSwipeLeft: { vm.playNext() },
-                        onSwipeRight: { vm.playPrevious() },
+                        onSwipeLeft: {
+                            cancelPendingLock()
+                            vm.playNext()
+                        },
+                        onSwipeRight: {
+                            cancelPendingLock()
+                            vm.playPrevious()
+                        },
                         onVerticalDragChanged: { isLeftHalf, translationY, viewHeight in
+                            cancelPendingLock()
                             handleVerticalDrag(
                                 isLeftHalf: isLeftHalf, translationY: translationY, viewHeight: viewHeight)
                         },
@@ -333,6 +342,7 @@ public struct TOSPlayerView: View {
                             // #328: distinct from the back button's minimize() — this
                             // matches the mini-player's ✕ (tosState.stop()), fully
                             // ending playback rather than continuing it in the background.
+                            cancelPendingLock()
                             tosState.stop()
                         },
                         // iPhone: only a drag that starts outside the embed acts (variant D). Off while locked.
@@ -588,7 +598,10 @@ public struct TOSPlayerView: View {
             #if os(iOS)
             // Portrait: a sheet whose top stays below the embed. Landscape: an opaque full-screen cover (the
             // web view stays mounted underneath, so playback continues). Neither can sit over the video.
-            .sheet(item: portraitMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
+            .sheet(
+                item: portraitMoreSheet, onDismiss: { variantDMoreSheetDismissed(videoId: tosState.vm?.videoId) },
+                content: { _ in moreSheetContent(vm: vm, detentHeight: variantDSheetHeight) }
+            )
             .fullScreenCover(item: landscapeMoreSheet) { _ in moreSheetContent(vm: vm, detentHeight: nil) }
             .onChange(of: focusedControl) { _, id in chromeControlFocused = id != nil }
             // The time a SponsorBlock offer may stay is counted only while it can be seen (#37).
@@ -647,6 +660,7 @@ public struct TOSPlayerView: View {
         TOSPlayerMoreSheet(
             vm: vm, video: video, panelsEnabled: variantDPanelsEnabled, detentHeight: detentHeight,
             speedLabel: { speedLabel(for: $0) },
+            onLock: detentHeight == nil ? nil : { variantDRequestLock(videoId: vm.videoId) },
             onComments: {
                 moreSheet = nil
                 showCommentsSheet = true

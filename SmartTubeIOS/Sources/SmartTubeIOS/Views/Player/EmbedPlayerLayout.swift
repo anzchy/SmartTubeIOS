@@ -49,8 +49,21 @@ public struct EmbedPlayerLayout: Equatable, Sendable {
     }
 }
 
-/// The four columns the portrait transport row and action row share (variant D, #13), so each seek
-/// button sits over the control below it: seek back over CC and seek forward over Landscape.
+/// Spacing of the TOS player's own controls around the embed (#34 §1, §3). Pure, so narrow and short screens
+/// are covered by unit tests.
+enum TOSControlSpacing {
+    static let seekOffset: CGFloat = 90
+    /// Below this width the seek buttons move in, so they never crowd Back and More.
+    static let fullSeekOffsetWidth: CGFloat = 375
+
+    /// Distance from the centre of play or pause to the centre of each seek button in the portrait row.
+    static func portraitSeekOffset(width: CGFloat) -> CGFloat {
+        seekOffset * min(1, max(0, width) / fullSeekOffsetWidth)
+    }
+}
+
+/// The four columns the native player's portrait transport row and action row share (variant D, #13), so each
+/// seek button sits over the control below it.
 ///
 /// The inner columns are wider than the outer ones so the seek buttons keep clear of the centred
 /// play button on a 375 pt phone, where four equal columns would put them within 2 pt of it.
