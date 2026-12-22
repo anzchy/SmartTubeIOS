@@ -112,7 +112,7 @@ struct TOSPlayerMoreSheet: View {
                 } label: {
                     Label(skipLabel(skipRowSegment.category), systemImage: AppSymbol.skipSegment)
                 }
-                .disabled(vm.skippableSponsorSegment?.isSame(as: skipRowSegment) != true)
+                .moreRowDisabled(vm.skippableSponsorSegment?.isSame(as: skipRowSegment) != true)
                 .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetSkip)
             }
         }
@@ -129,7 +129,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label(String(localized: "Previous video", bundle: .module), systemImage: AppSymbol.previousTrack)
             }
-            .disabled(!vm.hasPrevious)
+            .moreRowDisabled(!vm.hasPrevious)
             .accessibilityIdentifier("tosPlayer.previousButton")
             Button {
                 onClose()
@@ -137,7 +137,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label(String(localized: "Next video", bundle: .module), systemImage: AppSymbol.nextTrack)
             }
-            .disabled(!vm.hasNext)
+            .moreRowDisabled(!vm.hasNext)
             .accessibilityIdentifier("tosPlayer.nextButton")
         }
         if authService.isSignedIn {
@@ -178,7 +178,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label("Comments", systemImage: AppSymbol.comments)
             }
-            .disabled(!panelsEnabled)
+            .moreRowDisabled(!panelsEnabled)
             .accessibilityHint(
                 panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
             )
@@ -189,7 +189,7 @@ struct TOSPlayerMoreSheet: View {
                 } label: {
                     Label("Chapters", systemImage: AppSymbol.chapters)
                 }
-                .disabled(!panelsEnabled)
+                .moreRowDisabled(!panelsEnabled)
                 .accessibilityHint(
                     panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
                 )
@@ -257,6 +257,13 @@ struct TOSPlayerMoreSheet: View {
     private var sleepTimerLabel: String {
         guard let minutes = vm.sleepTimerMinutes else { return "Sleep Timer" }
         return "Sleep Timer (\(minutes)m)"
+    }
+}
+
+extension View {
+    /// Disables a row and dims all of it. The system only turns the text from blue to black, which reads as active.
+    fileprivate func moreRowDisabled(_ isDisabled: Bool) -> some View {
+        disabled(isDisabled).opacity(isDisabled ? AppMetrics.disabledOpacity : 1)
     }
 }
 #endif
