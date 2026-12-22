@@ -6,7 +6,7 @@ import UIKit
 
 // MARK: - Variant D player controls (#13)
 //
-// iPhone control layout from docs/design/player-controls-spec.md.
+// iPhone control layout from docs/design/smarttube-ios-design-style.md §11.
 //
 //  - Portrait: title and channel above a 16:9 video; scrubber, transport rows and a
 //    Back / CC / Landscape / More row below it. Always visible.

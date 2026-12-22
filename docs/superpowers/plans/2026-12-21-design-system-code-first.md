@@ -25,7 +25,7 @@ Already in place:
 - `VideoCardButtonStyle`, `PrimaryPillButtonStyle`, `AppEmptyStateView`;
 - `WCAG.swift` with `DesignSystemContrastTests`;
 - SwiftLint custom rules with a committed baseline;
-- `docs/design/smarttube-ios-design-style.md`, still marked "proposal".
+- `docs/design/smarttube-ios-design-style.md`, now the single, current design document (player controls folded in as §11; research archived under `docs/design/research/`).
 
 Outside the system:
 - `AppSymbol` (in `Views/ViewHelpers.swift`);
@@ -126,10 +126,10 @@ Rules:
 - `just ci` passes.
 - Affected UI tests pass on the simulator, with screenshots attached to the PR.
 - Codex and agy audits, at most 2 rounds.
-- `docs/design/smarttube-ios-design-style.md` reflects the shipped state; its "proposal" status changes to "current" in P1.
+- `docs/design/smarttube-ios-design-style.md` reflects the shipped state, updated in the same PR as the code.
 
 ## Open decisions
 1. **Pixel-diff snapshots.** Option one is the `swift-snapshot-testing` package, which would be the first third-party test dependency. Option two is a small in-house `ImageRenderer` comparison. Decide before P4.
 2. **Separate SPM target for `DesignSystem`.** This gives clearer boundaries but means a Package.swift change and import churn. Revisit after P2.
 3. **Brand red on small white text.** It is 3.96:1, below 4.5:1 (PR #33 audit). The player-lock prototype's tweak panel shows that a 12 % darker shade (`#C20027`) reaches 6.32:1. Decide in P1 when `mediaAccent` is defined.
-4. **The maintainer's uncommitted edits to `smarttube-ios-design-style.md`.** Fold them in before P1 rewrites that file.
+4. ~~The maintainer's uncommitted edits to `smarttube-ios-design-style.md`~~: folded in with P0 (2026-12-21).

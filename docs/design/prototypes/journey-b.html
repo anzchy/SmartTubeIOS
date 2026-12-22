@@ -40,7 +40,7 @@ footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
 <body>
 <header>
  <h1>SmartTube iOS · 用户旅程(B 方案重绘)</h1>
- <p>结构与 <code>../user-journey/index.html</code> 一一对应(J1–J5 旅程、S01–S20 界面),但每个界面都按 B 方向重画:密集的双列卡片 / 紧凑列表行、卡片带边框的分层、外置 Filter、统一空状态、"You"式设置页。依据:<code>../ui-review/</code> 的 Codex + Agy 评审,色彩与组件见 <code>../smarttube-ios-design-style.md</code>。</p>
+ <p>结构与 <code>../user-journey/index.html</code> 一一对应(J1–J5 旅程、S01–S20 界面),但每个界面都按 B 方向重画:密集的双列卡片 / 紧凑列表行、卡片带边框的分层、外置 Filter、统一空状态、"You"式设置页。依据:<code>../research/ui-review/</code> 的 Codex + Agy 评审,色彩与组件见 <code>../smarttube-ios-design-style.md</code>。</p>
  <div class="mode"><button data-m="dark" class="on">深色</button><button data-m="light">浅色</button></div>
 </header>
 <nav class="toc"><a href="#journeys">旅程</a><a href="#screens">界面索引</a><a href="#notes">说明与局限</a></nav>
@@ -144,7 +144,7 @@ S.S17={g:'Settings',t:'Settings · Set PIN',tab:null,enter:'S14 › Parental con
 const sheetBottom=(behind,body)=>`<div style="position:absolute;inset:0;overflow:hidden"><div style="filter:brightness(.45);pointer-events:none">${behind}</div><div style="position:absolute;left:0;right:0;bottom:0;background:var(--elev);border-radius:16px 16px 0 0;padding-bottom:24px">${body}</div></div>`;
 const shRow=(ic,l,v)=>`<div style="display:flex;align-items:center;gap:18px;min-height:50px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">${ic}</span><span style="flex:1">${l}${v?`<span style="color:var(--t2)"> · ${v}</span>`:''}</span></div>`;
 const playerDLink='<a href="player-controls-variants-prototype.html?variant=D&amp;view=both">打开 D 交互原型</a>';
-const playerDSpec='<a href="../player-controls-spec.md">播放器规格</a>';
+const playerDSpec='<a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a>';
 const dPicture=(height)=>'<div style="min-height:'+height+'px;background:linear-gradient(135deg,#2b5876,#283b49)" aria-label="视频画面示意"></div>';
 const dButtons=(names)=>names.map(label=>'<span style="min-width:44px;min-height:44px;display:inline-grid;place-items:center;border-radius:22px;background:#3c3c3f;color:#fff;padding:0 6px">'+label+'</span>').join('');
 const dPortrait='<div style="background:#08090a;color:#fff;padding:24px 12px">'+
