@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · 播放器锁屏位置 · YouTube 嵌入播放器</title>
+<!--
+  PROTOTYPE — throwaway. Question: where should the touch-lock control live on the YouTube embed player,
+  now that it can't sit on top of the video, and with the rotate/Landscape button removed?
+  Three variants (A/B/C), switchable via ?variant= and the floating bar (← / → keys too).
+  Each variant shows portrait + landscape; tap the lock to try locking/unlocking.
+-->
+<style>
+:root{--bg:#f4f4f6;--fg:#1b1b1f;--sub:#62626b;--card:#fff;--line:#d8d8de;--accent:#FF0033}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;padding-bottom:90px}
+header{position:sticky;top:0;z-index:50;background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 auto 0 0}
+header button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+header button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+main{padding:20px;max-width:1700px;margin:0 auto}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:16px;color:var(--sub)}
+.intro b{color:var(--fg)}
+.vhead{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+.vhead h2{margin:0 0 6px;font-size:18px}
+.vhead ul{margin:6px 0 0;padding-left:18px;color:var(--sub)}
+.vhead li b{color:var(--fg)}
+.frames{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--sub);margin:6px 0 0}
+.state{font:12px/1.5 ui-monospace,Menlo,monospace;background:#1b1b1f;color:#c9f;border-radius:10px;padding:10px 14px;margin-top:16px;white-space:pre}
+/* ---------- device ---------- */
+.phone{position:relative;background:#000;color:#F1F1F1;border-radius:44px;overflow:hidden;border:6px solid #2a2a2e;box-sizing:content-box;user-select:none;-webkit-user-select:none}
+.phone.p{width:393px;height:852px}
+.phone.l{width:852px;height:393px;border-radius:36px}
+.status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;justify-content:space-between;padding:18px 34px 0;font-size:15px;font-weight:600}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:#F1F1F1;transform:translateX(-50%);opacity:.8}
+.a{position:absolute}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+svg .f{fill:currentColor;stroke:none}
+svg text{fill:currentColor;stroke:none;font:700 7.5px -apple-system,sans-serif;text-anchor:middle}
+.btn{position:absolute;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#F1F1F1;background:none;border:0;padding:0;font:inherit;cursor:pointer;transition:opacity .25s}
+.btn.circ{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.15)}
+.btn.circ svg{width:28px;height:28px}
+.btn.dim{opacity:.35}
+.pill{position:absolute;height:44px;padding:0 16px;display:flex;gap:8px;align-items:center;justify-content:center;border-radius:22px;background:rgba(255,255,255,.15);color:#F1F1F1;font:600 15px -apple-system,"PingFang SC",sans-serif;border:0;cursor:pointer;transition:opacity .25s,background .2s}
+.pill.dim{opacity:.35}
+.pill.skip{background:rgba(255,255,255,.55);color:#fff;white-space:nowrap}
+.locked .hideable{opacity:0;pointer-events:none}
+.lockbtn.on{background:var(--accent)!important;color:#fff}
+.title{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:#AAAAAA;font-size:14px}
+/* ---------- fake embed ---------- */
+.embed{position:absolute;overflow:hidden;background:linear-gradient(135deg,#27405e 0%,#5a3a6b 55%,#b0573f 100%);cursor:pointer}
+.embed .sun{position:absolute;left:62%;top:22%;width:18%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ffe9a8,#f5a84a 70%,transparent 72%)}
+.embed .hill{position:absolute;left:-10%;bottom:-30%;width:75%;height:70%;border-radius:50%;background:#1d2c3a}
+.yt{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:12px;font-weight:600}
+.yt .bar{position:absolute;left:12px;right:12px;bottom:40px;height:3px;background:rgba(255,255,255,.35)}
+.yt .bar i{display:block;width:4%;height:100%;background:#FF0033}
+.yt .tag{position:absolute;left:8px;top:6px;font-size:10px;background:rgba(0,0,0,.5);padding:0 6px;border-radius:3px}
+.shield{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(0,0,0,.28) 0 10px,rgba(0,0,0,.18) 10px 20px);display:none;align-items:center;justify-content:center;color:rgba(255,255,255,.8);font-size:12px}
+.locked .shield{display:flex}
+/* ---------- toast ---------- */
+.toast{position:absolute;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(40,40,44,.95);color:#fff;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+/* ---------- hold-to-unlock ring (variant B) ---------- */
+.holdpad{position:absolute;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#F1F1F1;cursor:pointer}
+.locked .holdpad{display:flex}
+.ring{position:relative;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
+.ring svg.lk{width:40px;height:40px}
+.ring svg.prog{position:absolute;inset:0;width:96px;height:96px;transform:rotate(-90deg)}
+.ring svg.prog circle{stroke:var(--accent);stroke-width:5;fill:none;stroke-dasharray:289;stroke-dashoffset:289}
+.holding .ring svg.prog circle{transition:stroke-dashoffset 1s linear;stroke-dashoffset:0}
+.holdpad small{color:#AAAAAA;font-size:13px}
+/* ---------- switcher ---------- */
+#switcher{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 13px -apple-system,"PingFang SC",sans-serif}
+#switcher button{background:#2b2b30;color:#fff;border:0;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px}
+#switcher span{padding:0 12px;min-width:220px;text-align:center}
+/* ---------- variant T: tweak panel ---------- */
+body.tweaking main{margin-right:350px}
+body.tweaking #switcher{left:calc(50% - 175px)}
+#tweak{position:fixed;top:0;right:0;bottom:0;width:340px;overflow:auto;background:var(--card);border-left:1px solid var(--line);z-index:60;padding:12px 14px 110px;display:none;font-size:13px}
+body.tweaking #tweak{display:block}
+#tweak h3{font-size:12px;margin:16px 0 6px;color:var(--sub);letter-spacing:.02em}
+#tweak h3:first-child{margin-top:0}
+#tweak .row{display:grid;grid-template-columns:104px 1fr 52px;gap:6px;align-items:center;margin:3px 0}
+#tweak .row output{font:12px ui-monospace,Menlo,monospace;text-align:right}
+#tweak input[type=range]{width:100%;margin:0}
+#tweak input[type=color]{width:100%;height:26px;border:1px solid var(--line);border-radius:6px;padding:1px;background:#fff}
+#tweak select{width:100%;font:inherit;padding:3px}
+#tweak .sel{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#tweak .sel b{font-size:14px}
+#tweak .muted{color:var(--sub);font-size:12px}
+#tweak .ok{color:#1a7f37}#tweak .bad{color:#c4002b}
+#tweak textarea{width:100%;height:170px;font:11px/1.45 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:6px}
+#tweak .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#tweak .btns button,#tweak .seg button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--fg)}
+#tweak .seg{display:flex;gap:4px}
+#tweak .seg button{flex:1;padding:5px 4px}
+#tweak .seg button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:#fff}
+.tk{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;color:#F1F1F1;border:0;padding:0;cursor:pointer;font:600 13px -apple-system,"PingFang SC",sans-serif;white-space:nowrap;transition:opacity .2s}
+.tk svg{width:var(--ic,24px);height:var(--ic,24px)}
+.picked{outline:2px dashed #39f!important;outline-offset:3px}
+body.pickmode .phone .tk{cursor:crosshair}
+/* ---------- variant T: ⋯ menu (new 锁定控制 row first, then TOSPlayerView.moreMenuItems) ---------- */
+.menu{position:absolute;z-index:30;width:230px;background:rgba(44,44,48,.97);border-radius:14px;padding:6px 0;box-shadow:0 10px 30px rgba(0,0,0,.5);font:15px -apple-system,"PingFang SC",sans-serif;color:#f1f1f1}
+.menu button{display:flex;width:100%;align-items:center;gap:12px;padding:9px 16px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.menu button:hover{background:rgba(255,255,255,.08)}
+.menu button svg{width:20px;height:20px;flex:none}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:6px 0}
+.menu .new{margin-left:auto;font-size:11px;color:#111;background:#f1f1f1;border-radius:6px;padding:0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>PROTOTYPE · 播放器锁屏位置（YouTube 嵌入播放器）</h1>
+  <button id="resetBtn">全部解锁</button>
+</header>
+<main>
+  <div class="intro">
+    <b>问题：</b>锁屏按钮放在视频上方点不到（YouTube 嵌入网页会吃掉触摸），横竖屏切换按钮多余（iPhone 自己会转）。
+    下面三个方案把<b>锁/解锁按钮放到视频区域之外</b>，并<b>去掉了 Landscape / 旋转按钮和 App 自己的 CC 按钮</b>（字幕用 YouTube 嵌入里的 CC）。
+    横屏三个方案统一：右侧控制栏为 收起 · −10 · 播放 · +30 · <b>锁</b> · ⋯，区别只在锁定/解锁的交互。
+    锁定后：视频区域盖一层原生遮罩（斜纹），YouTube 自带控件和 App 的所有按钮都不响应，只留解锁入口。
+    <br>操作：点各方案的锁按钮试锁定/解锁；锁定时点视频或空白处看拦截提示。底部浮条或键盘 ← / → 切换方案。
+    <br><b>T · 当前实现 · 调参：</b>按 App 里已上线的方案 A 画（视频上不画任何东西），右侧面板实时调尺寸、间距、解锁按钮位置、底色透明度和圆角；
+    "点击 = 选中"模式下点任意按钮，可单独改它的填充色、填充透明度、图标颜色和整体透明度。调好后点"复制 Swift 对照"发给开发即可落地。
+    <br><b>T 已按 Figma 修订稿更新（2026-12-21）：</b>竖屏合成一行 ‹ · −10 · 播放 · +30 · ⋯，锁移进 ⋯ 菜单；横屏栏按钮间距放大，锁定后解锁按钮居中；
+    解锁按钮统一改成白色半透明底 + 纯白图标，不再用品牌红；返回 / 返回列表 / ⋯ 都改成没有底色的纯图标。
+  </div>
+  <div id="variantHost"></div>
+  <div class="state" id="state"></div>
+</main>
+<div id="switcher">
+  <button id="prev" aria-label="上一个方案">←</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="下一个方案">→</button>
+</div>
+<aside id="tweak" aria-label="调参面板"></aside>
+
+<script>
+// ---------- icons ----------
+const I = {
+  lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  unlock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  cc:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h6M7 14h4"/></svg>',
+  more:'<svg viewBox="0 0 24 24"><circle class="f" cx="6" cy="12" r="1.8"/><circle class="f" cx="12" cy="12" r="1.8"/><circle class="f" cx="18" cy="12" r="1.8"/></svg>',
+  pause:'<svg viewBox="0 0 24 24"><rect class="f" x="6" y="5" width="4" height="14" rx="1"/><rect class="f" x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  back10:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15">10</text></svg>',
+  fwd30:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15">30</text></svg>',
+  flag:'<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
+  skip:'<svg viewBox="0 0 24 24"><path class="f" d="M3 6l8 6-8 6zM12 6l8 6-8 6z"/></svg>',
+  like:'<svg viewBox="0 0 24 24"><path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H7"/></svg>',
+  dislike:'<svg viewBox="0 0 24 24"><path d="M17 13V4h3v9zM17 13l-4 8a2 2 0 0 1-3-2l1-5H5a2 2 0 0 1-2-2l2-7a2 2 0 0 1 2-1h10"/></svg>',
+  moon:'<svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg>',
+  share:'<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>',
+  chat:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  list:'<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  loop:'<svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></svg>',
+};
+
+// ---------- state ----------
+const VARIANTS = {
+  T:'Figma 修订 · 调参',
+  A:'控制行内锁 · 单击解锁',
+  B:'拇指区大锁 · 按住解锁',
+  C:'标题栏锁 · 两步解锁',
+};
+const keys = Object.keys(VARIANTS);
+const state = { variant: new URLSearchParams(location.search).get('variant') || 'T', locked:{p:false,l:false}, menu:null, last:'—' };
+if (!VARIANTS[state.variant]) state.variant = 'T';
+if (new URLSearchParams(location.search).get('locked') === '1') state.locked = {p:true,l:true};
+
+function renderState(){
+  document.getElementById('state').textContent = JSON.stringify({
+    variant: state.variant + ' · ' + VARIANTS[state.variant],
+    portraitLocked: state.locked.p, landscapeLocked: state.locked.l, lastEvent: state.last,
+    ...(state.variant === 'T' ? { clickMode: state.tmode === 'pick' ? '选中按钮' : '操作', picked: state.pick ? LABELS[state.pick] : null,
+      changedParams: Object.keys(TWEAK_DEFAULTS).filter(k => k !== 'per' && state.t[k] !== TWEAK_DEFAULTS[k]),
+      perButtonOverrides: Object.keys(state.t.per) } : {}),
+  }, null, 2);
+  document.getElementById('vlabel').textContent = state.variant + '（' + VARIANTS[state.variant] + '）';
+}
+function toast(id, msg){
+  const t = document.getElementById(id); if(!t) return;
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+function setLocked(o, v){ state.locked[o] = v; state.menu = null; state.last = (o==='p'?'竖屏':'横屏') + (v?' 已锁定':' 已解锁'); render(); }
+
+// ---------- shared pieces ----------
+const statusBar = '<div class="status"><span>16:26</span><span>●●● ◔</span></div><div class="homebar"></div>';
+function embed(o, style, shield = true){
+  return `<div class="embed" data-o="${o}" style="${style}"><div class="sun"></div><div class="hill"></div>
+    <div class="yt"><span class="tag">YouTube 嵌入（WKWebView）</span><div class="bar"><i></i></div></div>
+    ${shield ? '<div class="shield">已锁定 · 触摸被拦截</div>' : ''}</div>`;
+}
+const B = (cls, style, icon, label, act) =>
+  `<button class="btn ${cls}" style="${style}" ${act?`data-act="${act}"`:''} aria-label="${label}">${icon}</button>`;
+const P = (cls, style, html, act) => `<button class="pill ${cls}" style="${style}" ${act?`data-act="${act}"`:''}>${html}</button>`;
+
+// Portrait base: header, embed, SponsorBlock row, transport. Bottom row is per-variant.
+// Portrait has no CC (the embed has its own) and no Landscape button (system rotation).
+function portraitBase(titleRight = 20){
+  return `${statusBar}
+  <div class="a hideable" style="left:20px;right:${titleRight}px;top:62px"><div class="title">All Code Is Slop (Except Mine) — Lauren Tan</div><div class="sub">AI Engineer</div></div>
+  ${embed('p','left:0;top:120px;width:393px;height:221px')}
+  <div class="hideable">
+    ${B('circ','left:212px;top:362px;width:40px;height:40px','<span style="transform:scale(.8);display:flex">'+I.flag+'</span>','SponsorBlock')}
+    ${P('skip','left:240px;top:360px',I.skip+'Skip Intro')}
+    ${B('circ','left:100px;top:430px',I.back10,'后退 10 秒')}
+    ${B('circ','left:168px;top:426px;width:62px;height:62px',I.pause,'暂停')}
+    ${B('circ','left:243px;top:430px',I.fwd30,'前进 30 秒')}
+  </div>`;
+}
+const R = (icon, label, extra='', cls='') =>
+  `<button class="btn circ ${cls}" style="position:relative" ${extra} aria-label="${label}">${icon}</button>`;
+// Landscape (all variants): video at left, right rail = 收起 · −10 · 播放 · +30 · 锁 · ⋯.
+// No rotate button (system rotation) and no CC (the embed has its own). Only the lock slot differs per variant.
+function landscapeBase(lockHtml){
+  const rail = [R(I.down,'收起','','hideable'), R(I.back10,'后退 10 秒','','hideable'), R(I.pause,'暂停','','hideable'),
+    R(I.fwd30,'前进 30 秒','','hideable'), `<div style="position:relative">${lockHtml}</div>`, R(I.more,'更多','','hideable')].join('');
+  return `<div class="homebar"></div>
+  ${embed('l','left:56px;top:0;width:699px;height:393px')}
+  <div class="a" style="left:772px;top:14px;width:64px;height:365px;display:flex;flex-direction:column;align-items:center;justify-content:space-between">${rail}</div>`;
+}
+// Small label to the left of the rail lock (variant C).
+const railLabel = (txt) => `<span style="position:absolute;right:66px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(40,40,44,.95);border-radius:14px;padding:4px 10px;font-size:12px">${txt}</span>`;
+
+// ---------- Variant A ----------
+function variantA(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const portrait = `${portraitBase()}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}</div>
+    ${P('lockbtn'+(lp?' on':''),'left:148px;top:510px;width:98px',(lp?I.unlock+'解锁':I.lock+'锁定'),'toggle-p')}
+    ${B('circ hideable','left:325px;top:504px',I.more,'更多')}
+    <div class="toast" id="t-p" style="top:580px"></div>`;
+  const lock = R(ll?I.unlock:I.lock, ll?'解锁':'锁定','data-act="toggle-l"','lockbtn'+(ll?' on':''));
+  return {
+    head:`<h2>A · 控制行内锁</h2><ul>
+      <li><b>位置：</b>竖屏把锁放进底部控制行（返回 · 锁定 · ⋯）；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>其他按钮全部隐藏，锁按钮原地变红色"解锁"，<b>点一下</b>即解锁。</li>
+      <li><b>优点：</b>改动最小，和现有布局一致；<b>风险：</b>单击解锁，口袋或小孩误触可能解开。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- Variant B ----------
+function variantB(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const portrait = `${portraitBase()}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}${B('circ','left:317px;top:504px',I.more,'更多')}
+      ${P('','left:40px;top:690px;width:313px;height:56px;border-radius:28px;font-size:17px',I.lock+'锁定屏幕','toggle-p')}</div>
+    <div class="holdpad" data-hold="p" style="left:0;right:0;top:470px;height:340px"><div class="ring">${I.lock.replace('<svg','<svg class="lk"')}<svg class="prog" viewBox="0 0 96 96"><circle cx="48" cy="48" r="46"/></svg></div><b>按住 1 秒解锁</b><small>视频继续播放，屏幕不响应其他触摸</small></div>
+    <div class="toast" id="t-p" style="top:430px"></div>`;
+  const lock = ll
+    ? `<div class="holdpad" data-hold="l" style="position:relative"><div class="ring" style="width:64px;height:64px">${I.lock.replace('<svg','<svg class="lk" style="width:28px;height:28px"')}<svg class="prog" viewBox="0 0 96 96" style="width:64px;height:64px"><circle cx="48" cy="48" r="46"/></svg></div><small style="position:absolute;right:72px;white-space:nowrap">按住解锁</small></div>`
+    : R(I.lock,'锁定','data-act="toggle-l"');
+  return {
+    head:`<h2>B · 拇指区大锁 · 按住解锁</h2><ul>
+      <li><b>位置：</b>竖屏利用视频下方的大块空白，在拇指区放一条宽的"锁定屏幕"按钮；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>竖屏下半屏变成一个大的解锁区，横屏锁位变成解锁环；<b>按住 1 秒</b>（红色进度环走满）才解锁。</li>
+      <li><b>优点：</b>防误触最强，填上了竖屏下半屏的空白；<b>代价：</b>解锁慢一点，需要教一次"按住"。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- Variant C ----------
+function variantC(){
+  const lp = state.locked.p, ll = state.locked.l;
+  const armed = state.armed || {};
+  const lockChip = (o) => state.locked[o]
+    ? P('lockbtn on', 'right:16px;top:64px;height:36px;font-size:13px;padding:0 12px', I.unlock + (armed[o] ? '再点一次解锁' : '已锁定'), 'arm-'+o)
+    : B('circ', 'right:16px;top:62px;width:40px;height:40px', I.lock, '锁定', 'toggle-'+o);
+  const portrait = `${portraitBase(70)}
+    ${lockChip('p')}
+    <div class="hideable">${P('','left:20px;top:510px',I.back+'返回')}${B('circ','left:317px;top:504px',I.more,'更多')}</div>
+    <div class="toast" id="t-p" style="top:580px"></div>`;
+  const lock = ll
+    ? R(I.unlock,'解锁','data-act="arm-l"','lockbtn on') + railLabel(armed.l ? '再点一次解锁' : '已锁定')
+    : R(I.lock,'锁定','data-act="toggle-l"');
+  return {
+    head:`<h2>C · 标题栏锁 · 两步解锁</h2><ul>
+      <li><b>位置：</b>竖屏放在顶部标题右侧（和视频同一视线，远离播放控件）；横屏在右侧控制栏 <b>+30 下方</b>。</li>
+      <li><b>锁定后：</b>锁变成红色"已锁定"标签；<b>点一下</b>变成"再点一次解锁"，2 秒内再点才解锁，否则复位。</li>
+      <li><b>优点：</b>锁和播放控件分开，不会和暂停/快进混按；<b>代价：</b>竖屏顶部单手够不着。</li></ul>`,
+    portrait, landscape: landscapeBase(lock),
+  };
+}
+
+// ---------- Variant T: the shipped layout (A, nothing drawn over the video) + tweak panel ----------
+// Defaults = the Figma revision ("SmartTube Player Lock", 2026-12-21), read back from the file.
+// Shipped app values for comparison: play 48, seek 46, seek offset 57, video→row 12, rail spacing 4,
+// unlock fill brandRed #FF0033 — see SHIPPED below; the Swift export marks every difference.
+const TWEAK_DEFAULTS = {
+  play:48, seek:48, seekOffset:90, railIcon:38, lockH:44, lockFont:13, iconScale:100,
+  gapVideo:24, railGap:31, edgeInset:22,
+  lockX:0, lockY:0, lockLY:0,
+  neutral:'#ffffff', neutralAlpha:18, unlockAlpha:40,
+  circRadius:50, pillRadius:22, railRadius:50,
+  per:{},
+};
+const SHIPPED = { play:48, seek:46, seekOffset:57, gapVideo:12, railGap:4, neutralAlpha:18 };
+const STORE = 'smarttube.playerLockTweak.v2';
+function loadTweak(){
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) return {...TWEAK_DEFAULTS, ...s, per:{...(s.per||{})}}; } catch(_) {}
+  return {...TWEAK_DEFAULTS, per:{}};
+}
+function saveTweak(){ try { localStorage.setItem(STORE, JSON.stringify(state.t)); } catch(_) {} }
+state.t = loadTweak();
+state.tmode = 'act';    // 'pick': a click selects the button; 'act': a click works (⋯ menu / lock / unlock)
+state.pick = null;
+
+const SLIDERS = [
+  ['尺寸', [
+    ['play','播放键直径',36,72,1,'pt'], ['seek','快进/快退直径',32,64,1,'pt'], ['seekOffset','快进退离中心',44,120,1,'pt'],
+    ['railIcon','横屏栏按钮直径',28,52,1,'pt'], ['lockH','锁按钮高度',32,64,1,'pt'], ['lockFont','锁文字字号',10,20,1,'pt'],
+    ['iconScale','图标缩放',60,140,5,'%'],
+  ]],
+  ['间距', [
+    ['gapVideo','视频→播放行',0,60,1,'pt'], ['edgeInset','竖屏 ‹ / ⋯ 离屏幕边',14,60,1,'pt'],
+    ['railGap','横屏栏按钮间距',0,48,1,'pt'],
+  ]],
+  ['解锁按钮位置（锁定态）', [
+    ['lockX','竖屏 水平偏移',-150,150,1,'pt'], ['lockY','竖屏 竖直偏移',-60,200,1,'pt'],
+    ['lockLY','横屏 竖直偏移',-150,150,1,'pt'],
+  ]],
+  ['颜色', [
+    ['neutralAlpha','中性填充透明度',0,100,1,'%'], ['unlockAlpha','解锁按钮底色透明度',10,100,1,'%'],
+  ]],
+  ['圆角', [
+    ['circRadius','圆形按钮',0,50,1,'%'], ['pillRadius','胶囊按钮',0,32,1,'pt'], ['railRadius','横屏栏按钮',0,50,1,'%'],
+  ]],
+];
+const LABELS = {
+  'p.unlockMenu':'竖屏 · ⋯ 菜单里的锁定控制',
+  'p.seekBack':'竖屏 · 后退', 'p.play':'竖屏 · 播放/暂停', 'p.seekFwd':'竖屏 · 前进', 'p.back':'竖屏 · 返回',
+  'p.lock':'竖屏 · 锁定', 'p.unlock':'竖屏 · 解锁（锁定态）', 'p.more':'竖屏 · 更多',
+  'l.return':'横屏 · 返回列表', 'l.seekBack':'横屏 · 后退', 'l.play':'横屏 · 播放/暂停', 'l.seekFwd':'横屏 · 前进',
+  'l.lock':'横屏 · 锁定', 'l.unlock':'横屏 · 解锁（锁定态）', 'l.more':'横屏 · 更多',
+};
+
+// ---- colour helpers ----
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n>>16&255, n>>8&255, n&255]; };
+const rgbHex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2,'0')).join('');
+function shade(hex, pct){            // HSL lightness shift, -40 % (darker) … +25 % (lighter)
+  let [r,g,b] = hexRgb(hex).map(v => v/255);
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b); let h = 0, s = 0, l = (mx+mn)/2;
+  if (mx !== mn) { const d = mx-mn; s = l > .5 ? d/(2-mx-mn) : d/(mx+mn);
+    h = mx===r ? (g-b)/d + (g<b?6:0) : mx===g ? (b-r)/d + 2 : (r-g)/d + 4; h /= 6; }
+  l = Math.max(0, Math.min(1, l + pct/100));
+  const f = (p,q,t) => { if(t<0)t+=1; if(t>1)t-=1; return t<1/6?p+(q-p)*6*t : t<1/2?q : t<2/3?p+(q-p)*(2/3-t)*6 : p; };
+  if (s === 0) return rgbHex([l,l,l].map(v=>v*255));
+  const q = l < .5 ? l*(1+s) : l+s-l*s, p = 2*l-q;
+  return rgbHex([f(p,q,h+1/3), f(p,q,h), f(p,q,h-1/3)].map(v=>v*255));
+}
+const lum = c => { const a = c.map(v => { v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); }); return .2126*a[0]+.7152*a[1]+.0722*a[2]; };
+function contrast(fgHex, fillHex, alpha){   // fill composited over the player's black background
+  const fill = hexRgb(fillHex).map(v => v*alpha/100);
+  const a = lum(hexRgb(fgHex)), b = lum(fill);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+const BARE = ['p.back', 'p.more', 'l.return', 'l.more'];   // plain icons: no fill, 44 pt hit area kept
+function baseStyle(key){
+  if (BARE.includes(key)) return {fill:'#000000', alpha:0, icon:'#f1f1f1', opacity:100};
+  if (key.endsWith('.unlock')) return {fill:state.t.neutral, alpha:state.t.unlockAlpha, icon:'#ffffff', opacity:100};
+  return {fill:state.t.neutral, alpha:state.t.neutralAlpha, icon:'#f1f1f1', opacity:100};
+}
+const effStyle = key => ({...baseStyle(key), ...(state.t.per[key]||{})});
+function cssFor(key){
+  const s = effStyle(key), [r,g,b] = hexRgb(s.fill);
+  return `background:rgba(${r},${g},${b},${s.alpha/100});color:${s.icon};opacity:${s.opacity/100};`;
+}
+
+function moreMenu(o, style){
+  const it = (icon, label, extra='') => `<button data-act="noop-${o}">${icon}${label}${extra}</button>`;
+  return `<div class="menu" style="${style}">
+    ${o === 'p' ? `<button data-act="menulock-p" data-key="p.unlockMenu">${I.lock}锁定控制<span class="new">新增</span></button><hr>` : ''}
+    ${it(I.like,'赞')}${it(I.dislike,'踩')}${it(I.moon,'睡眠定时')}${it(I.share,'分享')}
+    ${it(I.chat,'评论')}${it(I.list,'章节')}${it(I.loop,'循环')}
+  </div>`;
+}
+function variantT(){
+  const t = state.t, lp = state.locked.p, ll = state.locked.l, sc = t.iconScale/100;
+  const ic = px => `--ic:${Math.round(px*sc)}px`;
+  const tk = (key, geo, inner, act, cls='') =>
+    `<button class="tk ${cls}" data-key="${key}" ${act?`data-act="${act}"`:''} style="${geo};${cssFor(key)}" aria-label="${LABELS[key]}">${inner}</button>`;
+  const circ = (d, rad) => `width:${d}px;height:${d}px;border-radius:${rad}%`;
+  const at = (d, x, y) => `left:${x-d/2}px;top:${y-d/2}px`;
+  // ---- portrait (393×852): title, 16:9 video, ONE row ‹ · −10 · play · +30 · ⋯. Lock lives in the ⋯ menu. ----
+  const vTop = 120, vH = Math.round(393*9/16), cx = 196.5;
+  const rowH = Math.max(t.play, t.seek, 44), y0 = vTop + vH + t.gapVideo, rc = y0 + rowH/2;
+  const portrait = `${statusBar}
+    <div class="a hideable" style="left:20px;right:20px;top:62px"><div class="title">All Code Is Slop (Except Mine) — Lauren Tan</div><div class="sub">AI Engineer</div></div>
+    ${embed('p', `left:0;top:${vTop}px;width:393px;height:${vH}px`, false)}
+    <div class="hideable">
+      ${tk('p.back', `${at(44, t.edgeInset, rc)};${circ(44, t.circRadius)};${ic(22)}`, I.back)}
+      ${tk('p.seekBack', `${at(t.seek, cx-t.seekOffset, rc)};${circ(t.seek, t.circRadius)};${ic(24)}`, I.back10)}
+      ${tk('p.play', `${at(t.play, cx, rc)};${circ(t.play, t.circRadius)};${ic(26)}`, I.pause)}
+      ${tk('p.seekFwd', `${at(t.seek, cx+t.seekOffset, rc)};${circ(t.seek, t.circRadius)};${ic(24)}`, I.fwd30)}
+      ${tk('p.more', `${at(44, 393-t.edgeInset, rc)};${circ(44, t.circRadius)};${ic(24)}`, I.more, 'menu-p')}
+    </div>
+    ${state.menu === 'p' && !lp ? moreMenu('p', `right:${Math.max(8, t.edgeInset-22)}px;top:${rc+28}px`) : ''}
+    ${lp ? tk('p.unlock', `left:${cx+t.lockX}px;top:${rc-t.lockH/2+t.lockY}px;transform:translateX(-50%);height:${t.lockH}px;max-width:150px;padding:0 12px;border-radius:${t.pillRadius}px;font-size:${t.lockFont}px;${ic(18)}`,
+        I.unlock+'解锁控制', 'toggle-p') : ''}
+    <div class="toast" id="t-p" style="top:${rc+40}px"></div>`;
+  // ---- landscape (852×393): video, rail right of it. Rail = ‹ · [−10 · play · +30 · lock] · ⋯, group centred. ----
+  const rb = (key, icon, act='', d=t.railIcon) =>
+    tk(key, `position:relative;flex:none;${circ(d, t.railRadius)};${ic(22)}`, icon, act);
+  const railCx = 772 + 32, screenCy = 393/2;
+  const group = `<div class="hideable" style="display:flex;flex-direction:column;align-items:center;gap:${t.railGap}px">
+      ${rb('l.seekBack', I.back10)}${rb('l.play', I.pause)}${rb('l.seekFwd', I.fwd30)}
+      ${ll ? `<div style="width:${t.railIcon}px;height:${t.railIcon}px;flex:none"></div>` : rb('l.lock', I.lock, 'toggle-l')}</div>`;
+  const sp = '<div style="flex:1"></div>';
+  const landscape = `<div class="homebar"></div>
+    ${embed('l', 'left:56px;top:0;width:699px;height:393px', false)}
+    <div class="a" style="left:772px;top:14px;width:64px;height:365px;display:flex;flex-direction:column;align-items:center">
+      <div class="hideable">${rb('l.return', I.back, '', 44)}</div>${sp}${group}${sp}<div class="hideable">${rb('l.more', I.more, 'menu-l', 44)}</div></div>
+    ${state.menu === 'l' && !ll ? moreMenu('l', 'right:76px;bottom:14px') : ''}
+    ${ll ? tk('l.unlock', `${at(t.railIcon, railCx, screenCy + t.lockLY)};${circ(t.railIcon, t.railRadius)};${ic(22)}`, I.unlock, 'toggle-l') : ''}`;
+  return {
+    head:`<h2>T · Figma 修订 · 调参</h2><ul>
+      <li><b>竖屏：</b>视频下面只有一行 <b>‹ 返回 · −10 · 播放 · +30 · ⋯</b>。原来的第二行（返回胶囊 · 锁定控制 · ⋯）删掉了；‹ 和 ⋯ 是没有底色的纯图标，点击区域仍是 44pt。</li>
+      <li><b>竖屏怎么锁：</b>点 ⋯ → 菜单第一项 <b>锁定控制</b>（在 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环 之前，下面一条分隔线）。锁定后整行隐藏，原位置居中出现 <b>解锁控制</b> 胶囊。</li>
+      <li><b>横屏：</b>右侧栏 ‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯。中间四个按钮间距 ${t.railGap}pt，整组在屏幕竖直居中；‹ 和 ⋯ 是纯图标，锁定前后都没有圆圈和描边。</li>
+      <li><b>横屏锁定后：</b>除解锁按钮外全部隐藏（包括 ‹ 和 ⋯），解锁按钮移到右侧栏的<b>屏幕竖直正中</b>。</li>
+      <li><b>解锁按钮颜色：</b>两个方向统一为 <b>${state.t.unlockAlpha}% 白底 + 纯白图标/文字</b>，不再用品牌红；品牌红本身不变。</li>
+      <li><b>和 Figma 稿的差别：</b>竖屏解锁胶囊放在播放行中心（Figma 里留在旧的第二行，已确认改到播放行）；‹ / ⋯ 左右对称离边 ${t.edgeInset}pt（Figma 里 ⋯ 往里多了约 15pt）；横屏原来预留给 SponsorBlock 跳过提示的 44pt 空位去掉了，以便整组居中；跳过/撤销提示出现的那几秒<b>暂时占用 ⋯ 的位置</b>，提示消失后 ⋯ 回来，其他按钮都不动（视频上不画东西，栏里也放不下第 7 个按钮）。都可以在右侧面板调。</li></ul>`,
+    portrait, landscape,
+  };
+}
+
+// ---- tweak panel ----
+function buildPanel(){
+  const p = document.getElementById('tweak');
+  let h = `<h3>点击模式</h3>
+    <div class="seg" id="modeSeg"><button data-mode="pick">点击 = 选中按钮</button><button data-mode="act">点击 = 操作</button></div>
+    <div class="seg" style="margin-top:6px"><button data-lockt="p">竖屏 锁定</button><button data-lockt="l">横屏 锁定</button></div>
+    <h3>选中的按钮</h3><div class="sel" id="selBox"></div>`;
+  for (const [group, rows] of SLIDERS) {
+    h += `<h3>${group}</h3>`;
+    if (group === '颜色') h += `<div class="row"><span>中性填充颜色</span><input type="color" data-k="neutral"><output></output></div>`;
+    for (const [k, label, min, max, step, unit] of rows)
+      h += `<div class="row"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"><output data-o="${k}" data-u="${unit}"></output></div>`;
+    if (group === '颜色') h += `<div class="muted" id="redContrast"></div>`;
+  }
+  h += `<h3>导出</h3><div class="btns"><button id="copySwift">复制 Swift 对照</button><button id="copyJson">复制 JSON</button><button id="resetAll">全部恢复默认</button></div>
+    <textarea id="exportBox" readonly></textarea>`;
+  p.innerHTML = h;
+  p.addEventListener('input', e => {
+    const el = e.target, k = el.dataset.k, pk = el.dataset.pk;
+    if (k) { state.t[k] = el.type === 'range' ? Number(el.value) : el.value; }
+    if (pk && state.pick) {
+      const cur = state.t.per[state.pick] = {...(state.t.per[state.pick]||{})};
+      cur[pk] = el.type === 'range' ? Number(el.value) : el.value;
+    }
+    saveTweak(); render();
+  });
+  p.addEventListener('change', e => { if (e.target.tagName === 'SELECT') { state.t[e.target.dataset.k] = e.target.value; saveTweak(); render(); } });
+  p.addEventListener('click', e => {
+    const m = e.target.closest('[data-mode]'); if (m) { state.tmode = m.dataset.mode; render(); return; }
+    const lt = e.target.closest('[data-lockt]'); if (lt) { const o = lt.dataset.lockt; setLocked(o, !state.locked[o]); return; }
+    if (e.target.id === 'pickReset' && state.pick) { delete state.t.per[state.pick]; saveTweak(); render(); return; }
+    if (e.target.id === 'resetAll') { if (confirm('把所有参数和单个按钮的改动恢复成 App 当前的默认值？')) { state.t = {...TWEAK_DEFAULTS, per:{}}; saveTweak(); render(); } return; }
+    if (e.target.id === 'copySwift' || e.target.id === 'copyJson') {
+      const txt = e.target.id === 'copyJson' ? JSON.stringify(state.t, null, 2) : swiftText();
+      navigator.clipboard?.writeText(txt).then(() => { e.target.textContent = '已复制 ✓'; setTimeout(() => buildPanelLabels(), 1200); },
+        () => { const box = document.getElementById('exportBox'); box.value = txt; box.select(); });
+    }
+  });
+}
+function buildPanelLabels(){ const s = document.getElementById('copySwift'), j = document.getElementById('copyJson'); if (s) s.textContent = '复制 Swift 对照'; if (j) j.textContent = '复制 JSON'; }
+function syncPanel(){
+  const p = document.getElementById('tweak'), t = state.t;
+  p.querySelectorAll('[data-k]').forEach(el => { if (document.activeElement !== el) el.value = t[el.dataset.k]; });
+  p.querySelectorAll('output[data-o]').forEach(o => { o.textContent = t[o.dataset.o] + o.dataset.u; });
+  const cr = contrast('#ffffff', t.neutral, t.unlockAlpha);
+  document.getElementById('redContrast').innerHTML =
+    `白字 / 解锁底色 对比度 <b class="${cr>=4.5?'ok':'bad'}">${cr.toFixed(2)}:1</b>（小字需 ≥ 4.5:1）`;
+  p.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.tmode));
+  p.querySelectorAll('[data-lockt]').forEach(b => b.setAttribute('aria-pressed', !!state.locked[b.dataset.lockt]));
+  const box = document.getElementById('selBox');
+  if (!state.pick) {
+    box.innerHTML = '<span class="muted">在"点击 = 选中按钮"模式下，点任意按钮来单独调它的颜色和透明度。</span>';
+  } else if (!box.dataset.for || box.dataset.for !== state.pick || !box.contains(document.activeElement)) {
+    const s = effStyle(state.pick), over = !!state.t.per[state.pick];
+    box.dataset.for = state.pick;
+    box.innerHTML = `<b>${LABELS[state.pick]}</b> <span class="muted">${over ? '· 已单独修改' : '· 跟随全局'}</span>
+      <div class="row"><span>填充颜色</span><input type="color" data-pk="fill" value="${s.fill}"><output>${s.fill.toUpperCase()}</output></div>
+      <div class="row"><span>填充透明度</span><input type="range" data-pk="alpha" min="0" max="100" value="${s.alpha}"><output>${s.alpha}%</output></div>
+      <div class="row"><span>图标/文字颜色</span><input type="color" data-pk="icon" value="${s.icon}"><output>${s.icon.toUpperCase()}</output></div>
+      <div class="row"><span>整体透明度</span><input type="range" data-pk="opacity" min="10" max="100" value="${s.opacity}"><output>${s.opacity}%</output></div>
+      <div class="muted" id="pickContrast"></div>
+      <div class="btns"><button id="pickReset">恢复这个按钮</button></div>`;
+  }
+  if (state.pick) {
+    const s = effStyle(state.pick), outs = box.querySelectorAll('output');
+    if (outs.length === 4) { outs[0].textContent = s.fill.toUpperCase(); outs[1].textContent = s.alpha+'%'; outs[2].textContent = s.icon.toUpperCase(); outs[3].textContent = s.opacity+'%'; }
+    const c = contrast(s.icon, s.fill, s.alpha);
+    const pc = document.getElementById('pickContrast');
+    if (pc) pc.innerHTML = `图标 / 填充 对比度 <b class="${c>=3?'ok':'bad'}">${c.toFixed(2)}:1</b>（图标需 ≥ 3:1，小字 ≥ 4.5:1）`;
+  }
+  const ex = document.getElementById('exportBox'); if (document.activeElement !== ex) ex.value = swiftText();
+}
+function swiftText(){
+  const t = state.t, ch = (k) => SHIPPED[k] !== undefined && t[k] !== SHIPPED[k] ? '   // 改，App 现在是 ' + SHIPPED[k] : '';
+  const white = (a) => t.neutral.toLowerCase() === '#ffffff'
+    ? `Color.white.opacity(${(a/100).toFixed(2)})` : `Color(hex: 0x${t.neutral.slice(1).toUpperCase()}).opacity(${(a/100).toFixed(2)})`;
+  const per = Object.entries(t.per).map(([k, v]) => {
+    const s = effStyle(k);
+    return `//   ${k.padEnd(10)} ${LABELS[k]}: 填充 ${s.fill.toUpperCase()} @ ${s.alpha}%，图标 ${s.icon.toUpperCase()}，整体 ${s.opacity}%`;
+  });
+  return [
+    '// PROTOTYPE 调参结果 → Swift 对照（player-lock-prototype.html · T · Figma 修订）',
+    '// PlayerDMetrics (PlayerView+VariantD.swift)',
+    `static let transportDiameter: CGFloat = ${t.play}${ch('play')}`,
+    `static let seekDiameter: CGFloat = ${t.seek}${ch('seek')}`,
+    `static let neutralFill = ${white(t.neutralAlpha)}${ch('neutralAlpha')}`,
+    `static let unlockFill = ${white(t.unlockAlpha)}   // 新增，替换原来的 AppColor.brandRed`,
+    '// TOSDMetrics (TOSPlayerView+VariantD.swift)',
+    `static let bandIconDiameter: CGFloat = ${t.railIcon}`,
+    `static let railSpacing: CGFloat = ${t.railGap}${ch('railGap')}`,
+    '// AppPalette.brandRed: unchanged (#FF0033) — just no longer used by the unlock button',
+    '// Layout notes (the developer maps these):',
+    `//   portrait: one row ‹ · −10 · play · +30 · ⋯ · padding(.top, ${t.gapVideo})${ch('gapVideo')}`,
+    `//   seek centres ±${t.seekOffset} pt from play${ch('seekOffset')} · ‹ / ⋯ plain icons, centres ${t.edgeInset} pt from the edges, 44 pt hit area`,
+    '//   portrait lock: moved into the ⋯ menu as the FIRST row "锁定控制" (divider below it, above Like)',
+    `//   portrait unlock (locked): capsule centred on the hidden row · height ${t.lockH} · font ${t.lockFont} · offset x ${t.lockX} y ${t.lockY}`,
+    '//   landscape: ‹ return-to-list and ⋯ are plain icons in both states (no ring, no fill)',
+    `//   landscape rail: −10 · play · +30 · lock spaced ${t.railGap} (visual gap between ${t.railIcon} pt circles), group centred; SponsorBlock 44 pt slot removed`,
+    '//   landscape SponsorBlock skip/undo prompt (controls visible): takes the ⋯ position while on offer, ⋯ returns after',
+    `//   landscape unlock (locked): only visible control, centred vertically on screen, offset y ${t.lockLY}`,
+    `//   unlock: white icon/text on ${t.unlockAlpha}% fill, portrait and landscape`,
+    `//   corners: circles ${t.circRadius}% · capsules ${t.pillRadius} pt · rail ${t.railRadius}%`,
+    per.length ? '// Per-button overrides:' : '// Per-button overrides: none',
+    ...per,
+  ].join('\n');
+}
+function pickButton(key){ state.pick = key; state.last = '选中 ' + LABELS[key]; render(); }
+
+// ---------- render ----------
+function render(){
+  const tweaking = state.variant === 'T';
+  document.body.classList.toggle('tweaking', tweaking);
+  document.body.classList.toggle('pickmode', tweaking && state.tmode === 'pick');
+  const v = {T:variantT,A:variantA,B:variantB,C:variantC}[state.variant]();
+  document.getElementById('variantHost').innerHTML = `
+    <div class="vhead">${v.head}</div>
+    <div class="frames">
+      <div><div class="phone p ${state.locked.p?'locked':''}" data-o="p">${v.portrait}</div><p class="cap">竖屏 · iPhone 16e 尺寸（393×852）</p></div>
+      <div><div class="phone l ${state.locked.l?'locked':''}" data-o="l">${v.landscape}<div class="toast" id="t-l" style="top:20px"></div></div><p class="cap">横屏 · 由系统旋转进入（没有旋转按钮）</p></div>
+    </div>`;
+  if (tweaking) {
+    const el = state.pick && document.querySelector(`[data-key="${state.pick}"]`);
+    if (el) el.classList.add('picked');
+    syncPanel();
+  }
+  renderState();
+}
+
+// ---------- interactions ----------
+document.addEventListener('click', e => {
+  if (state.variant === 'T' && state.tmode === 'pick' && e.target.closest('.phone')) {
+    const k = e.target.closest('[data-key]');
+    if (k) { pickButton(k.dataset.key); return; }
+  }
+  const act = e.target.closest('[data-act]');
+  const phone = e.target.closest('.phone');
+  if (act) {
+    const a = act.dataset.act;
+    if (a.startsWith('menu-')) { const o = a.slice(-1); state.menu = state.menu === o ? null : o; state.last = (o==='p'?'竖屏':'横屏') + (state.menu ? ' 打开 ⋯ 菜单' : ' 关闭 ⋯ 菜单'); render(); return; }
+    if (a === 'menulock-p') { setLocked('p', true); return; }
+    if (a.startsWith('noop-')) { state.menu = null; state.last = '菜单项（原型里不做事）'; render(); return; }
+    if (a.startsWith('toggle-')) { const o = a.slice(-1); if (state.variant==='B' && state.locked[o]) return; setLocked(o, !state.locked[o]); return; }
+    if (a.startsWith('arm-')) {
+      const o = a.slice(-1); state.armed = state.armed || {};
+      if (state.armed[o]) { state.armed[o] = false; setLocked(o, false); return; }
+      state.armed[o] = true; state.last = (o==='p'?'竖屏':'横屏') + ' 第一步：再点一次解锁'; render();
+      clearTimeout(state['armT'+o]); state['armT'+o] = setTimeout(()=>{ state.armed[o]=false; render(); }, 2000);
+      return;
+    }
+  }
+  if (state.menu) { state.menu = null; render(); return; }
+  if (phone && !e.target.closest('.holdpad')) {
+    const o = phone.dataset.o;
+    if (state.locked[o]) { state.last = (o==='p'?'竖屏':'横屏') + ' 锁定中，触摸被拦截'; renderState(); toast('t-'+o, '已锁定 · ' + ({T:'点"解锁"',A:'点红色"解锁"',B:'按住锁 1 秒',C:'点两次"已锁定"'}[state.variant]) + '来解锁'); }
+    else if (e.target.closest('.embed')) { state.last = (o==='p'?'竖屏':'横屏') + ' 触摸到达 YouTube 嵌入控件'; renderState(); toast('t-'+o, 'YouTube 自带控件响应（未锁定）'); }
+  }
+});
+// Hold-to-unlock (variant B)
+let holdTimer = null;
+document.addEventListener('pointerdown', e => {
+  const pad = e.target.closest('.holdpad'); if (!pad) return;
+  pad.classList.add('holding');
+  holdTimer = setTimeout(()=>{ holdTimer = null; setLocked(pad.dataset.hold, false); }, 1000);
+});
+['pointerup','pointerleave','pointercancel'].forEach(t => document.addEventListener(t, e => {
+  const pad = document.querySelector('.holdpad.holding'); if (!pad) return;
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; pad.classList.remove('holding'); toast('t-'+pad.dataset.hold, '没按满 1 秒，仍然锁定'); }
+}, true));
+
+// ---------- switcher ----------
+function go(d){
+  const i = (keys.indexOf(state.variant) + d + keys.length) % keys.length;
+  state.variant = keys[i]; state.armed = {};
+  const u = new URL(location.href); u.searchParams.set('variant', state.variant); history.replaceState(null,'',u);
+  render();
+}
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('resetBtn').onclick = () => { state.locked = {p:false,l:false}; state.armed = {}; state.last = '全部解锁'; render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1);
+});
+buildPanel();
+render();
+</script>
+</body>
+</html>
