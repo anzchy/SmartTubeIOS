@@ -104,7 +104,7 @@ extension TOSPlayerView {
         PromptVisibility(
             session: ObjectIdentifier(vm), isLocked: variantDLocked,
             isCovered: usesVariantD
-                && (variantDHoldsPanels || pendingLockSession != nil || scenePhase != .active
+                && (variantDHoldsPanels || pendingLockSession != nil || !appIsActive
                     || (layoutIsLandscape && moreIsHeld))
         )
     }

@@ -1048,6 +1048,34 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertFalse(skipRow.exists, "Reopened outside the segment, More has no Skip row")
     }
 
+    /// Leaving the app: the lock stays and Unlock shows again on return; an offer's time stands still.
+    func testTOSPlayerBackgroundKeepsTheLockAndTheOffersTime() throws {
+        try openPlayer(segments: "12-190:intro")
+        rewind(before: 11)
+        XCTAssertTrue(skipOffer.waitForExistence(timeout: 30))
+        /// Goes to the Home Screen for longer than an offer lasts, then comes back.
+        func leaveAndReturn() {
+            XCUIDevice.shared.press(.home)
+            let away = XCTNSPredicateExpectation(
+                predicate: NSPredicate { [self] _, _ in app.state != .runningForeground }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [away], timeout: 5), .completed)
+            let never = expectation(description: "Time away")
+            never.isInverted = true
+            _ = XCTWaiter().wait(for: [never], timeout: 6)
+            app.activate()
+        }
+        leaveAndReturn()
+        XCTAssertTrue(skipOffer.waitForExistence(timeout: 2), "Time away does not count")
+
+        lockFromMore()
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilGone(unlock, timeout: 6))
+        leaveAndReturn()
+        XCTAssertTrue(unlock.waitForExistence(timeout: 2), "Unlock shows on return, and the lock is still on")
+        XCTAssertFalse(button("tosPlayer.backButton").exists)
+        XCTAssertTrue(waitUntilGone(unlock, timeout: 6), "And hides again")
+    }
+
     /// The outcome of a report appears below the video, never as an alert over it. The injected segment has no
     /// SponsorBlock ID, so nothing is sent and the report fails.
     func testTOSPlayerReportFeedbackIsOutsideTheVideo() throws {

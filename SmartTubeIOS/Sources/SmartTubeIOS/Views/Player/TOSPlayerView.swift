@@ -48,7 +48,7 @@ public struct TOSPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
-    @Environment(\.scenePhase) var scenePhase
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(BrowseViewModel.self) private var browseVM
     /// On macOS, the view owns the view model directly (no store — the player
@@ -116,6 +116,9 @@ public struct TOSPlayerView: View {
     @State var moreSheet: TOSDSheet?
     /// Set by Lock Controls while the More sheet closes: the session to lock once the sheet is gone.
     @State var pendingLockSession: ObjectIdentifier?
+    /// Follows UIKit's notifications: on iPhone the player lives in a `UIHostingController` of its own
+    /// (`LandscapeAwareHostingController`), where `scenePhase` is never `.active`.
+    @State var appIsActive = true
     /// A finger is on More, or on a SponsorBlock prompt (#41).
     @State var moreIsPressed = false
     @State var promptIsPressed = false
@@ -605,7 +608,21 @@ public struct TOSPlayerView: View {
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 vm.handleForeground()
-                if variantDLocked { unlockVisibility.reveal() }
+            }
+            .task {
+                for await _ in NotificationCenter.default.notifications(
+                    named: UIApplication.willResignActiveNotification
+                ).map({ _ in }) {
+                    appIsActive = false
+                }
+            }
+            .task {
+                for await _ in NotificationCenter.default.notifications(
+                    named: UIApplication.didBecomeActiveNotification
+                ).map({ _ in }) {
+                    appIsActive = true
+                    if variantDLocked { unlockVisibility.reveal() }
+                }
             }
             // Variant D (#13): feed engine state into the chrome and run its inactivity timer.
             .onChange(of: variantDIsPlaying(vm), initial: true) { _, playing in chrome.setPlaying(playing) }
