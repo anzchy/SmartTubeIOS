@@ -235,7 +235,7 @@ Two engines, two layouts:
 | Player | Spec | Prototype |
 | --- | --- | --- |
 | Native (AVPlayer) | Variant D, described here; feasibility in [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) | [variant D prototype](prototypes/player-controls-variants-prototype.html) |
-| Embed (TOS, iPhone) | [#34](https://github.com/anzchy/SmartTubeIOS/issues/34) and the [Figma revision](https://www.figma.com/design/E1JfuvnHY2Ibxi8FikbEYr) of 2026-12-21. **Target design**: the app still ships the earlier lock layout until #37–#41 land | [player-lock prototype](prototypes/player-lock-prototype.html); journeys [J6 and J7](user-journey/index.html#J6); [screens S18, S22–S34](prototypes/journey-b.html) |
+| Embed (TOS, iPhone) | [#34](https://github.com/anzchy/SmartTubeIOS/issues/34) and the [Figma revision](https://www.figma.com/design/E1JfuvnHY2Ibxi8FikbEYr) of 2026-12-21, implemented in #37–#41 | [player-lock prototype](prototypes/player-lock-prototype.html); journeys [J6 and J7](user-journey/index.html#J6); [screens S18, S22–S34](prototypes/journey-b.html) |
 
 Rules for both:
 
@@ -248,14 +248,14 @@ Rules for both:
 | Orientation | Layout |
 | --- | --- |
 | Portrait | Title and channel above the video. One row, 24 pt below it: **‹ Back · −10 · play/pause · +30 · ⋯ More**. Seek and play are 48 pt circles, white on 18 % white, with the seek centres 90 pt either side of play (closer below 375 pt width). ‹ and ⋯ are plain icons. |
-| Landscape | A band right of the video: **‹ Return to list** at the top, **−10 · play/pause · +30 · lock** centred vertically, **⋯ More** at the bottom. The four are 38 pt circles with 31 pt visual gaps, which shrink on shorter bands. ‹ and ⋯ are plain icons. |
+| Landscape | A band right of the video: **‹ Return to list** at the top, **−10 · play/pause · +30 · lock** centred vertically, **⋯ More** at the bottom. The four are 38 pt circles with 31 pt visual gaps, which shrink on shorter bands; below 280 pt the band scrolls. ‹ and ⋯ are plain icons at the band's ends. |
 
 Nothing is drawn over the embed. There is no app CC button: captions are chosen in the embed's own controls, because the documented IFrame API has no command to turn captions on or off or to pick a track.
 
 **More** opens a bottom sheet below the video in portrait and an opaque full-screen cover in landscape, never a popover. Sections, in order:
 
 1. Lock Controls (portrait only; landscape has the lock in the band). The sheet closes first, then the lock engages. Closing the sheet any other way never locks.
-2. Skip ‹category›, while playback is inside a segment whose category shows a skip button.
+2. Skip ‹category›, while playback is inside a segment whose category shows a skip button. It is disabled in place if that segment ends while More is open.
 3. Playback speed, Previous video, Next video.
 4. Like, Dislike (signed in only).
 5. Sleep Timer, Share, Comments, Chapters (when the video has them), Loop.
@@ -269,24 +269,24 @@ Nothing is drawn over the embed. There is no app CC button: captions are chosen 
 | Play / Pause | `play.fill` / `pause.fill` | `play`, `pause` |
 | Lock / Unlock | `lock.fill` / `lock.open.fill` | `touchLock`, `touchUnlock` |
 | More | `ellipsis` | `more` |
-| Skip segment | `chevron.forward.to.line` | `skipSegment`, **to change** from `forward.fill`. Not `forward.end.fill`, which means Next video |
+| Skip segment | `chevron.forward.to.line` | `skipSegment`. Not `forward.end.fill`, which means Next video. The native player keeps `skipSegmentNative` (`forward.fill`) |
 | Undo skip | `arrow.uturn.backward` | `undoSkip` |
 | Report segment | `flag` | `reportSegment` |
-| Loop | `repeat`, with a trailing checkmark when on | `loop`, **to add** |
+| Loop | `repeat`, with a trailing checkmark when on | `loop` |
 
 ### Embed player touch lock
 
 - Locking hides the title and every control and stops the embed from taking touches. Playback, position and the video's place on screen do not change.
 - **Unlock** is white on 40 % white (5.74:1): a labelled 44 pt capsule centred on the hidden row in portrait, a 38 pt circle centred vertically on the band in landscape.
-- Unlock fades out after 2 s. A tap anywhere brings it back for another 2 s; that tap never reaches the embed and does not unlock. Whether a tap on the video itself can do this must be verified on a device; if not, only the area outside the video reveals it.
-- Unlock never hides while VoiceOver or Switch Control is on or while it has focus. While it is hidden, a focusable **Show unlock** control sits outside the embed.
+- Unlock fades out after 2 s. A tap anywhere brings it back for another 2 s; that tap never reaches the embed and does not unlock. This includes a tap on the video, with nothing drawn over it: the locked embed is out of hit testing, so the tap lands on the player's own black background behind it. Verified by UI tests in the simulator (iOS 26, both orientations, #40); **not yet checked by hand on a device**. If a device ever fails it, only the area outside the video reveals Unlock.
+- Unlock never hides while VoiceOver or Switch Control is on or while it has focus, nor after assistive input (Voice Control, Full Keyboard Access) brought it back. While it is hidden, a focusable **Show unlock** control sits outside the embed.
 - The lock survives rotation and background/foreground, and media remote commands keep working. Ending the session clears it, and the mini player never inherits it.
 
 ### Embed player SponsorBlock prompts
 
-- **Skip** is offered for 5 s of time on screen. The count pauses while locked, covered by a panel, or displaced by Undo. Leaving the segment ends it. After the 5 s, Skip stays in More until the segment ends.
-- **Undo** is offered for 5 s from the automatic skip; nothing extends it except accessibility focus. After Undo, that segment is not skipped again until playback leaves it. Undo comes before Skip.
-- Portrait: a labelled capsule and a report button, right-aligned, 12 pt below the row. Landscape: a light circle that takes the place of ⋯; nothing else moves, and there is no report button.
+- **Skip** is offered for 5 s of time on screen. The count pauses while locked, covered by a panel, displaced by Undo, or while the player is minimized or the app inactive. Leaving the segment ends it. After the 5 s, Skip stays in More until the segment ends.
+- **Undo** is offered for 5 s from the automatic skip; nothing extends it except a press or accessibility focus. After Undo, that segment is not skipped again until playback leaves it. Undo comes before Skip.
+- Portrait: a labelled capsule and a report button, right-aligned, 12 pt below the row; the outcome of a report is a line of text under them, not an alert. Landscape: a light circle that takes the place of ⋯; nothing else moves, and there is no report button. The prompt waits while ⋯ is pressed or focused.
 - During clean viewing the prompt appears alone. While locked there is no prompt.
 
 ### Native player layout
@@ -302,7 +302,7 @@ Nothing is drawn over the embed. There is no app CC button: captions are chosen 
 
 | State | What the viewer sees | What the viewer can do |
 | --- | --- | --- |
-| Controls visible | Video and the engine's landscape controls. | Use playback controls, open settings, or enable the touch lock (below CC on the native player, below +30 on the embed). Tap the unobstructed video area to hide the controls. |
+| Controls visible | Video and the engine's landscape controls. | Use playback controls, open settings, or enable the touch lock (below CC on the native player, the last of the centred group on the embed). Tap the unobstructed video area to hide the controls. |
 | Clean viewing | Only the video, plus a SponsorBlock prompt when one is due. Captions already enabled can remain. | Tap the video area to reveal the full set of controls. While playing, about three seconds of inactivity returns to clean viewing. Keep controls available while paused, while a panel is open, or while keyboard focus is on a player control. |
 | Touch locked | Native player: video with only a centered open-lock button. Embed player: video plus Unlock in the band, which hides after 2 s. | Tap Unlock to restore the controls. Other taps, double taps, presses, scrubbing, and playback gestures do not invoke player actions; on the embed a tap only reveals Unlock. Locking while paused preserves the paused state. |
 

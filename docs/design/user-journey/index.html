@@ -203,19 +203,19 @@ body.dark-shots .fallback-note{display:inline}
     </div>
   </div>
   <div class="journey" id="J6">
-    <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器，目标设计）</h3>
+    <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器）</h3>
     <p class="goal">按 2026-12-21 的 Figma 修订稿和 <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a>。所有按钮都在视频外，视频上不画任何东西（YouTube 政策不允许覆盖嵌入）。播放器始终是黑底；⋯ 面板跟随 App 的浅色 / 深色。</p>
     <ol>
       <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和旋转按钮。</li>
       <li>点 ⋯ → <a href="../prototypes/journey-b.html#S22">S22 · ⋯ 面板</a>。从视频下沿弹出，第一项是「锁定控制」，然后是跳过赞助（仅在片段内）、播放速度、上一个、下一个、赞 / 踩（仅登录后）、睡眠定时器、分享、评论、章节、循环播放。点「完成」回到 S18，不锁定。</li>
       <li>在 S22 点「锁定控制」，面板收起后 → <a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。标题和整行隐藏，原位置居中显示白色「解锁控制」；视频继续播放但不接收触摸。点它回到 S18。</li>
-      <li>S27 停 2 秒 → <a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。点屏幕任意处回到 S27 并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。点视频画面能否唤出要先在真机上验证；不行就只有视频以外的区域能唤出。</li>
+      <li>S27 停 2 秒 → <a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。点屏幕任意处回到 S27 并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。点视频画面同样能唤出（模拟器 UI 测试已验证，真机待人工确认）。</li>
       <li>S18 播放进入可跳过的片段 → <a href="../prototypes/journey-b.html#S31">S31 · 跳过提示</a>，在播放行下方累计显示 5 秒，点它跳到片段末尾。离开片段立即消失；之后 S22 里仍可跳过。</li>
       <li>S18 自动跳过一段 → <a href="../prototypes/journey-b.html#S32">S32 · 撤销提示</a>，从跳过起算 5 秒。点它回到片段开头，本次不再自动跳过。</li>
     </ol>
   </div>
   <div class="journey" id="J7">
-    <h3>J7 · 横屏观看与锁定（目标设计）</h3>
+    <h3>J7 · 横屏观看与锁定</h3>
     <p class="goal">系统旋转进入横屏（没有旋转按钮），锁定状态和 J6 相互保持。右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯，中间四个按钮整组竖直居中。</p>
     <ol>
       <li><a href="../prototypes/journey-b.html#S24">S24 · 横屏控件</a>。约 3 秒无操作，或点视频画面 → <a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>，只留视频；再点画面回到 S24。</li>
