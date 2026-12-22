@@ -203,7 +203,7 @@ const LV={vL:56,vW:693,rx:798};
 const dLandscape=(mode)=>{   // mode: 'clean' | 'controls' | 'menu' | 'locked' | 'skip'
  const cy=195, g=69, top=cy-1.5*g;   // −10 · play · +30 · lock: 38 pt circles, 31 pt gaps, centred
  let h='<div class="pv" style="position:absolute;inset:0;background:#000;color:#f1f1f1">'+SVGCSS+embedPic(LV.vL,0,LV.vW,390);
- if(mode==='controls'||mode==='menu'||mode==='skip') h+=pc(LV.rx,36,0,PI.back,22)+pc(LV.rx,top,38,PI.b10,22)+pc(LV.rx,top+g,38,PI.pause,22)+pc(LV.rx,top+2*g,38,PI.f30,22)+pc(LV.rx,top+3*g,38,PI.lock,22)+(mode==='skip'?'<span style="color:#111">'+pc(LV.rx,354,38,PI.skip,20,'#f1f1f1').replace('color:#fff','color:#111')+'</span><span style="position:absolute;right:70px;top:340px;font:600 12px system-ui;background:#2c2c30;border-radius:12px;padding:5px 10px">跳过赞助片段 · 5 秒</span>':pc(LV.rx,354,0,PI.more,22));
+ if(mode==='controls'||mode==='menu'||mode==='skip') h+=pc(LV.rx,36,0,PI.back,22)+pc(LV.rx,top,38,PI.b10,22)+pc(LV.rx,top+g,38,PI.pause,22)+pc(LV.rx,top+2*g,38,PI.f30,22)+pc(LV.rx,top+3*g,38,PI.lock,22)+(mode==='skip'?'<span style="color:#111">'+pc(LV.rx,354,38,PI.skip,20,'#f1f1f1').replace('color:#fff','color:#111')+'</span>':pc(LV.rx,354,0,PI.more,22));
  if(mode==='menu') h+=pMenu(false,'right:76px;bottom:14px');
  if(mode==='locked') h+=pc(LV.rx,cy,38,PI.unlock,22,'rgba(255,255,255,.4)');
  return h+'</div>';
@@ -213,7 +213,7 @@ S.S23={g:'Player',land:true,t:'播放器 · 横屏干净观看',enter:'播放中
  chg:['只保留视频，右侧栏一起隐藏。点一下画面恢复 S24。','SponsorBlock 跳过/撤销提示在这个状态下仍单独出现在右侧栏（视频外），不会因此唤出整条栏。']};
 S.S28={g:'Player',land:true,t:'播放器 · 横屏 SponsorBlock 跳过提示',enter:'播放进入赞助/片头等片段时，控件正在显示',
  html:dLandscape('skip'),
- chg:['提示<b>暂时占用 ⋯ 的位置</b>：同一个 44pt 槽位，其他按钮都不动。实心浅色圆 + 「跳到片段末尾」图标，和中性的 +30 区分开。','最多显示 5 秒或到片段结束（先到为准），之后 ⋯ 立即回来；仍可跳过时，⋯ 菜单第一项提供「跳过」。自动跳过后同一位置显示 5 秒「撤销」（↶）。','按住 ⋯ 或菜单打开时不替换；替换瞬间按下不会误触另一个动作。VoiceOver 播报一次，焦点在提示上时不消失。锁定时不出提示。视频上不画任何东西。示意气泡只为说明，不是实际 UI。']};
+ chg:['提示<b>暂时占用 ⋯ 的位置</b>：同一个 44pt 槽位，其他按钮都不动。实心浅色圆 + 「跳到片段末尾」图标，和中性的 +30 区分开。','最多显示 5 秒或到片段结束（先到为准），之后 ⋯ 立即回来；仍可跳过时，⋯ 菜单第一项提供「跳过」。自动跳过后同一位置显示 5 秒「撤销」（↶）。','按住 ⋯ 或菜单打开时不替换；替换瞬间按下不会误触另一个动作。VoiceOver 播报一次，焦点在提示上时不消失。锁定时不出提示。视频上不画任何东西。']};
 S.S24={g:'Player',land:true,t:'播放器 · 横屏控件显示',enter:'系统旋转进入横屏，或 S23 点视频画面',
  html:dLandscape('controls'),
  chg:['右侧栏从上到下：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯。中间四个 38pt 圆按钮间距 31pt，整组在屏幕竖直居中。','‹ 和 ⋯ 是没有底色、没有描边的纯图标。没有旋转按钮，也没有 App 自己的 CC。','点锁进入 S26；点 ⋯ 打开 S25。'+playerLink]};
