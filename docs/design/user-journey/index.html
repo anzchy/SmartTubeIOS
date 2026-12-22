@@ -112,7 +112,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== JOURNEYS -->
 <section id="journeys">
   <h2>1 · 用户旅程</h2>
-  <p class="sub">J1–J5 是从冷启动开始的现状旅程。J6 是播放器 D 的目标旅程。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
+  <p class="sub">J1–J5 是从冷启动开始的现状旅程。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
 
   <div class="journey">
     <h3>J1 · 游客首次打开并浏览</h3>
@@ -188,14 +188,24 @@ body.dark-shots .fallback-note{display:inline}
     </div>
   </div>
   <div class="journey" id="J6">
-    <h3>J6 · 横屏观看与口袋防误触（D 版目标）</h3>
-    <p class="goal">从竖屏画面下方点「横屏」。横屏顶部是返回列表和竖屏入口，右侧是跳转、CC、触控锁和设置。</p>
+    <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器）</h3>
+    <p class="goal">按 2026-12-21 的 Figma 修订稿。锁和所有按钮都在视频外，视频上不画任何东西（YouTube 政策不允许覆盖嵌入）。</p>
     <ol>
-      <li><a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>。播放约 3 秒无操作后只留画面，轻点视频显示控件。</li>
-      <li><a href="../prototypes/journey-b.html#S24">S24 · 显示控件</a>。再次轻点画面可隐藏。右下 … 打开 <a href="../prototypes/journey-b.html#S25">S25 · 播放设置</a>。</li>
-      <li><a href="../prototypes/journey-b.html#S26">S26 · 防误触已锁定</a>。点右侧 CC 下方的闭锁。画面中央只留开锁键，其他区域的触摸或手势不改变播放。点中央开锁回到 S24。</li>
+      <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面只有一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和横屏按钮。</li>
+      <li><a href="../prototypes/journey-b.html#S22">S22 · ⋯ 菜单</a>。第一项是「锁定控制」，下面是 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环。</li>
+      <li><a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。整行隐藏，原位置居中出现白色「解锁控制」胶囊；视频继续播放但不接收触摸。点它回到 S18。</li>
     </ol>
-    <p class="goal">这是设计目标。<a href="../prototypes/player-controls-variants-prototype.html?variant=D&amp;view=both">打开 D 交互原型</a> · <a href="../player-controls-spec.md">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/13">真机验证 #13</a></p>
+  </div>
+  <div class="journey" id="J7">
+    <h3>J7 · 横屏观看与锁定</h3>
+    <p class="goal">系统旋转进入横屏（没有旋转按钮）。右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯，中间四个按钮整组竖直居中。</p>
+    <ol>
+      <li><a href="../prototypes/journey-b.html#S24">S24 · 显示控件</a>。轻点画面可隐藏；右下 ⋯ 打开 <a href="../prototypes/journey-b.html#S25">S25 · 菜单</a>（同竖屏，但没有锁定项）。</li>
+      <li><a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>。约 3 秒无操作后只留画面，轻点视频显示控件。</li>
+      <li><a href="../prototypes/journey-b.html#S26">S26 · 已锁定</a>。点 +30 下方的锁。除解锁按钮外全部隐藏，解锁按钮在右侧栏、屏幕竖直正中，白色半透明底。点它回到 S24。</li>
+      <li><a href="../prototypes/journey-b.html#S28">S28 · SponsorBlock 跳过提示</a>。进入赞助等片段时，提示最多 5 秒暂时占用 ⋯ 的位置，其他按钮不动；之后 ⋯ 回来。自动跳过后同一位置显示「撤销」。</li>
+    </ol>
+    <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html?variant=T">打开播放器锁定原型（T，可调参）</a> · <a href="../player-controls-spec.md">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/13">#13</a></p>
   </div>
 </section>
 
@@ -442,7 +452,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S18</span>Player · 模拟器黑屏</h4>
         <dl>
           <dt>进入</dt><dd>S02 / S08 点任一视频</dd>
-          <dt>D 版目标</dt><dd>标题贴近画面上方；跳转键在画面下方，底行依次为返回、CC、横屏和 …。横屏后的状态见 <a href="#J6">J6</a>。</dd>
+          <dt>目标设计</dt><dd>标题在视频上方；视频下面一行 ‹ 返回 · −10 · 播放 · +30 · ⋯，锁在 ⋯ 菜单第一项。竖屏见 <a href="#J6">J6</a>，横屏见 <a href="#J7">J7</a>。</dd>
           <dt>状态</dt><dd><span class="tag bad">未能截到播放界面</span>全屏纯黑,仅状态栏;等待 25 秒、点击画面均无变化</dd>
           <dt>说明</dt><dd>项目文档已记录模拟器不能解码 VP9/AV1 且不能 PiP,这很可能是环境限制而非应用缺陷,<b>但我没有验证原因</b>。播放器控件、迷你播放器、全屏、Shorts 都需要在真机或能播放的环境下重拍。</dd>
         </dl>
