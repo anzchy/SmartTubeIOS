@@ -202,10 +202,6 @@ enum AuditRules {
             types: .contrast,
             element: .labels(["Auto"]), requiresDisabled: true,
             reason: "Quality chip dimmed while no formats are loaded: inactive component (WCAG 1.4.3)."),
-        AuditRule(
-            id: "N10b", kind: .nonDefect, screens: ["tos-portrait"], size: .defaultOnly, types: .contrast,
-            element: .labels(["CC"]), requiresDisabled: true,
-            reason: "Captions button dimmed while the embed has no caption tracks: inactive component (WCAG 1.4.3)."),
     ]
 
     // MARK: Known defects in our UI, not fixed yet (docs/verification/ios-sim-verification.md)
@@ -248,9 +244,9 @@ enum AuditRules {
             reason: "White time labels drawn over the live video frame: contrast depends on the frame (intermittent)."),
         AuditRule(
             id: "D8b", kind: .knownDefect, screens: ["native-landscape"], size: .any, types: .contrast,
-            element: .labels(["Portrait", "Off"]),
+            element: .labels(["Off"]),
             reason:
-                "White Portrait button and Sleep Timer pill (label Off) drawn over the live video frame: contrast depends on the frame (intermittent)."
+                "White Sleep Timer pill (label Off) drawn over the live video frame: contrast depends on the frame (intermittent)."
         ),
         AuditRule(
             id: "D7d", kind: .knownDefect, screens: ["home"], size: .axOnly, types: .contrast, element: .feedCard,
