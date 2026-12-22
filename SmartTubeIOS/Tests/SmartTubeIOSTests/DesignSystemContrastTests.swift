@@ -17,6 +17,15 @@ struct DesignSystemContrastTests {
         #expect(abs(WCAG.contrastRatio(PaletteColor(hex: 0x606060), white) - 6.29) < 0.01)
     }
 
+    #if os(iOS)
+    @Test("White Unlock on its translucent fill reads on the player's black (#40)")
+    func unlockFill() {
+        let fill = PaletteColor(hex: 0xFFFFFF, alpha: TOSDMetrics.unlockFillOpacity)
+            .composited(over: PaletteColor(hex: 0x000000))
+        #expect(abs(WCAG.contrastRatio(PaletteColor(hex: 0xFFFFFF), fill) - 5.74) < 0.01)
+    }
+    #endif
+
     /// A documented pair: foreground and background tokens, the appearance, and the ratio published in the
     /// "Checked ratios" table of docs/design/smarttube-ios-design-style.md §2.
     struct DocumentedPair: CustomTestStringConvertible, Sendable {

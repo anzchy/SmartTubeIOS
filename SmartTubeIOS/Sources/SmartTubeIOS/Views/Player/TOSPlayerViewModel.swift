@@ -90,15 +90,13 @@ final class TOSPlayerViewModel: NSObject {
     // MARK: - SponsorBlock
 
     var sponsorSegments: [SponsorSegment] = []
-    /// The segment currently showing a skip toast, if any.
-    var currentToastSegment: SponsorSegment? = nil
-    /// The segment an auto-skip most recently jumped past, while its "Skipped — Undo"
-    /// toast is still visible (#20). Cleared by `undoAutoSkipDismissTask` after a few
-    /// seconds, or immediately by `undoAutoSkip()`. Distinct from `currentToastSegment`
-    /// (the manual "tap to skip" toast for showToast-configured categories) — this one
-    /// is for the opposite direction: undoing a skip that already happened automatically.
-    var recentAutoSkip: SponsorSegment? = nil
-    var undoAutoSkipDismissTask: Task<Void, Never>? = nil
+    /// Which prompt to offer and which segment to leave alone (#37). Views read it through the properties in
+    /// TOSPlayerViewModel+SponsorBlock.swift and change it only through that file's methods.
+    var sponsorPrompt: SponsorPromptMachine
+    /// Wakes the machine when an offer runs out, so expiry never depends on a tick arriving.
+    var sponsorPromptTask: Task<Void, Never>?
+    /// The last offer VoiceOver was told about.
+    var announcedSponsorOffer: Int?
 
     // MARK: - Like / Dislike / Sleep Timer
     //
@@ -190,9 +188,6 @@ final class TOSPlayerViewModel: NSObject {
     /// next via swipe navigation (a different video the user didn't explicitly mark
     /// incognito reverts to normal recording).
     let isIncognito: Bool
-    /// Guards against re-triggering a skip within the same segment.
-    /// Mutated by `checkSponsorSkip(at:)` in TOSPlayerViewModel+SponsorBlock.swift.
-    var activeSkipEnd: Double? = nil
     /// Set when an auto-skip seek is fired; cleared once a subsequent "tick" confirms
     /// where playback landed (or times out). `seekTo` is a fire-and-forget JS eval with
     /// no completion callback, so the "after" time can only be observed asynchronously
@@ -283,8 +278,9 @@ final class TOSPlayerViewModel: NSObject {
     init(
         videoId: String, title: String = "", channelId: String? = nil, channelTitle: String = "",
         thumbnailURL: URL? = nil, playlistId: String? = nil, playlistIndex: Int? = nil, startTime: Double = 0,
-        isIncognito: Bool = false, api: InnerTubeAPI
+        isIncognito: Bool = false, sponsorPromptRules: SponsorPromptRules = .current, api: InnerTubeAPI
     ) {
+        sponsorPrompt = SponsorPromptMachine(rules: sponsorPromptRules)
         self.videoId = videoId
         self.videoTitle = title
         self.channelId = channelId
@@ -515,6 +511,7 @@ final class TOSPlayerViewModel: NSObject {
     /// is torn down — which would trigger a SwiftUI body re-evaluation crash (a013be1c).
     func cancel() {
         sponsorTask?.cancel()
+        sponsorPromptTask?.cancel()
         navigationTask?.cancel()
     }
 

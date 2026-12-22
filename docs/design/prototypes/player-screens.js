@@ -17,7 +17,7 @@ const I = {
   fwd30:   s('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15">30</text>'),      // goforward.30 (seekForward)
   lock:    s('<rect class="f" x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'),   // lock.fill (touchLock)
   unlock:  s('<rect class="f" x="5" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>'),    // lock.open.fill (touchUnlock)
-  skip:    s('<path d="M6 5l7 7-7 7"/><path d="M18 5v14"/>'),                                                // chevron.forward.to.line (skipSegment, to change)
+  skip:    s('<path d="M6 5l7 7-7 7"/><path d="M18 5v14"/>'),                                                // chevron.forward.to.line (skipSegment)
   undo:    s('<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),                             // arrow.uturn.backward (undoSkip)
   flag:    s('<path d="M5 21V4h11l-2 4 2 4H5"/>'),                                                           // flag (reportSegment)
   speed:   s('<path d="M4 17a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/>'),                                      // speedometer (speed)
@@ -29,7 +29,7 @@ const I = {
   share:   s('<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>'),                                               // square.and.arrow.up (share)
   chat:    s('<path d="M4 5h16v11H9l-5 4z"/>'),                                                              // bubble.left.and.bubble.right (comments)
   list:    s('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),                               // list.bullet.rectangle (chapters)
-  loop:    s('<path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/>'),      // repeat (loop, to add)
+  loop:    s('<path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/>'),      // repeat (loop)
   check:   s('<path d="M5 12.5l4.5 4.5L19 7"/>'),                                                            // checkmark
   chev:    s('<path d="M9 5l7 7-7 7"/>'),                                                                    // chevron.right
 };

@@ -23,6 +23,9 @@ struct TOSPlayerMoreSheet: View {
     /// shown as the landscape full-screen cover.
     let detentHeight: CGFloat?
     let speedLabel: (Double) -> String
+    let skipLabel: (SponsorSegment.Category) -> String
+    /// Lock Controls. Nil in landscape, where the lock is in the control band.
+    let onLock: (() -> Void)?
     let onComments: () -> Void
     let onChapters: () -> Void
     let onClose: () -> Void
@@ -30,6 +33,9 @@ struct TOSPlayerMoreSheet: View {
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var authService
     @State private var page = Page.root
+    /// The segment the Skip row is about. Kept when the segment ends, so the row is disabled instead of the list
+    /// jumping under a finger, and never changed to another segment while the sheet is open.
+    @State private var skipRowSegment: SponsorSegment?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,6 +52,11 @@ struct TOSPlayerMoreSheet: View {
         .presentationDetents([.height(detentHeight ?? 320)])
         .presentationBackgroundInteraction(.enabled)
         .presentationDragIndicator(.visible)
+        // Opaque: over the black player the system's translucent sheet leaves its blue rows unreadable.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .onChange(of: vm.skippableSponsorSegment, initial: true) { _, segment in
+            if skipRowSegment == nil { skipRowSegment = segment }
+        }
     }
 
     // MARK: Header
@@ -79,6 +90,32 @@ struct TOSPlayerMoreSheet: View {
 
     @ViewBuilder
     private var rootRows: some View {
+        if let onLock {
+            Section {
+                Button {
+                    onLock()
+                } label: {
+                    Label {
+                        Text("Lock controls", bundle: .module)
+                    } icon: {
+                        Image(systemName: AppSymbol.touchLock)
+                    }
+                }
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetLock)
+            }
+        }
+        if let skipRowSegment {
+            Section {
+                Button {
+                    onClose()
+                    vm.skipSponsorSegment(skipRowSegment)
+                } label: {
+                    Label(skipLabel(skipRowSegment.category), systemImage: AppSymbol.skipSegment)
+                }
+                .moreRowDisabled(vm.skippableSponsorSegment?.isSame(as: skipRowSegment) != true)
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetSkip)
+            }
+        }
         Section {
             Button {
                 page = .speed
@@ -92,7 +129,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label(String(localized: "Previous video", bundle: .module), systemImage: AppSymbol.previousTrack)
             }
-            .disabled(!vm.hasPrevious)
+            .moreRowDisabled(!vm.hasPrevious)
             .accessibilityIdentifier("tosPlayer.previousButton")
             Button {
                 onClose()
@@ -100,7 +137,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label(String(localized: "Next video", bundle: .module), systemImage: AppSymbol.nextTrack)
             }
-            .disabled(!vm.hasNext)
+            .moreRowDisabled(!vm.hasNext)
             .accessibilityIdentifier("tosPlayer.nextButton")
         }
         if authService.isSignedIn {
@@ -141,7 +178,7 @@ struct TOSPlayerMoreSheet: View {
             } label: {
                 Label("Comments", systemImage: AppSymbol.comments)
             }
-            .disabled(!panelsEnabled)
+            .moreRowDisabled(!panelsEnabled)
             .accessibilityHint(
                 panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
             )
@@ -152,7 +189,7 @@ struct TOSPlayerMoreSheet: View {
                 } label: {
                     Label("Chapters", systemImage: AppSymbol.chapters)
                 }
-                .disabled(!panelsEnabled)
+                .moreRowDisabled(!panelsEnabled)
                 .accessibilityHint(
                     panelsEnabled ? Text("") : Text("Unavailable while Landscape Always Play is on", bundle: .module)
                 )
@@ -161,12 +198,15 @@ struct TOSPlayerMoreSheet: View {
             Button {
                 store.settings.loopEnabled.toggle()
             } label: {
-                if store.settings.loopEnabled {
-                    Label("Loop", systemImage: AppSymbol.checkmark)
-                } else {
-                    Text("Loop")
+                HStack {
+                    Label("Loop", systemImage: AppSymbol.loop)
+                    if store.settings.loopEnabled {
+                        Spacer()
+                        Image(systemName: AppSymbol.checkmark)
+                    }
                 }
             }
+            .accessibilityAddTraits(store.settings.loopEnabled ? .isSelected : [])
             .accessibilityIdentifier("tosPlayer.moreMenu.loopRow")
         }
     }
@@ -217,6 +257,13 @@ struct TOSPlayerMoreSheet: View {
     private var sleepTimerLabel: String {
         guard let minutes = vm.sleepTimerMinutes else { return "Sleep Timer" }
         return "Sleep Timer (\(minutes)m)"
+    }
+}
+
+extension View {
+    /// Disables a row and dims all of it. The system only turns the text from blue to black, which reads as active.
+    fileprivate func moreRowDisabled(_ isDisabled: Bool) -> some View {
+        disabled(isDisabled).opacity(isDisabled ? AppMetrics.disabledOpacity : 1)
     }
 }
 #endif

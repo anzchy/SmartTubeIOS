@@ -20338,6 +20338,16 @@
         }
       }
     },
+    "Show unlock" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示解锁按钮"
+          }
+        }
+      }
+    },
     "Show Toast" : {
       "comment" : "SponsorBlock action option — show a skip button toast",
       "extractionState" : "manual",

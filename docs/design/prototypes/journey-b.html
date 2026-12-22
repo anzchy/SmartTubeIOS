@@ -45,13 +45,13 @@ footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
 <body>
 <header>
  <h1>SmartTube iOS · 旅程界面图</h1>
- <p>这一页只有<b>播放器</b>（J6 竖屏、J7 横屏）是当前目标设计。J1–J5 的界面以 <a href="../user-journey/index.html">用户旅程</a> 里的真实截图和 <a href="../smarttube-ios-design-style.md">设计文档</a> 为准；页面最下方保留的早期 B 方案仅供参考。</p>
+ <p>这一页只有<b>播放器</b>（J6 竖屏、J7 横屏）是当前设计。J1–J5 的界面以 <a href="../user-journey/index.html">用户旅程</a> 里的真实截图和 <a href="../smarttube-ios-design-style.md">设计文档</a> 为准；页面最下方保留的早期 B 方案仅供参考。</p>
  <p>播放器画面始终是黑底，不随下面的按钮变化；⋯ 面板（S22、S25）会跟着切换浅色 / 深色。</p>
  <div class="mode"><button data-m="dark" class="on">深色</button><button data-m="light">浅色</button></div>
 </header>
 <nav class="toc"><a href="#journeys">播放器旅程</a><a href="#screens">播放器界面</a><a href="#notes">说明与局限</a><a href="#archive">J1–J5 早期 B 方案（仅供参考）</a></nav>
 <main>
- <section id="journeys"><h2>1 · 播放器旅程（目标设计）</h2><p class="sub">缩略图和下面的界面卡是同一份代码画的，点击跳到对应界面。</p><div id="jr"></div></section>
+ <section id="journeys"><h2>1 · 播放器旅程</h2><p class="sub">缩略图和下面的界面卡是同一份代码画的，点击跳到对应界面。</p><div id="jr"></div></section>
  <section id="screens"><h2>2 · 播放器界面</h2><p class="sub">S18、S22–S34。每张卡：画面、进入方式、规则。</p><div id="sc"></div></section>
  <section id="notes"><h2>3 · 说明与局限</h2>
   <div class="nt">稿件是静态 HTML:渐变色代替真实封面,CSS 画的底栏代替 Liquid Glass,没有 Dynamic Type。它回答"布局和层级对不对",不回答"真机上渲染得怎样"。</div>
@@ -167,7 +167,7 @@ const playerLink='<a href="player-lock-prototype.html">打开可点击的锁定�
 const playerSpec='<a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a>';
 const P=(o,st)=>'<div class="'+(o==='p'?'plp':'pll')+'">'+PlayerScreens[o==='p'?'portrait':'landscape'](st)+'</div>';
 const reveal='点屏幕任意处，解锁按钮再出现并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。';
-const verify='点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。';
+const verify='点视频画面同样能唤出，视频上没有盖任何东西（模拟器 UI 测试已验证，真机待人工确认）。';
 const a11y='VoiceOver 或切换控制开启时不自动隐藏；隐藏期间，键盘和辅助功能仍能找到「显示解锁按钮」。';
 const pl=(id,o,t,enter,st,chg)=>{S[id]={g:o==='p'?'Player · 竖屏':'Player · 横屏',player:o,t:'播放器 · '+t,enter,html:P(o,st),chg}};
 pl('S18','p','竖屏','点视频的缩略图或标题',{},['视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。三个圆按钮 48pt，快退 / 快进离播放键中心 90pt，视频到这一行 24pt。','‹ 和 ⋯ 是没有底色的纯图标，点击区域 44pt。没有 CC（用 YouTube 嵌入自带的）、没有旋转按钮（系统自动旋转）。','锁在 ⋯ 面板第一项（S22）。视频上不画任何东西。'+playerLink]);

@@ -49,8 +49,36 @@ public struct EmbedPlayerLayout: Equatable, Sendable {
     }
 }
 
-/// The four columns the portrait transport row and action row share (variant D, #13), so each seek
-/// button sits over the control below it: seek back over CC and seek forward over Landscape.
+/// Spacing of the TOS player's own controls around the embed (#34 §1, §3). Pure, so narrow and short screens
+/// are covered by unit tests.
+enum TOSControlSpacing {
+    static let seekOffset: CGFloat = 90
+    /// Below this width the seek buttons move in, so they never crowd Back and More.
+    static let fullSeekOffsetWidth: CGFloat = 375
+
+    /// Distance from the centre of play or pause to the centre of each seek button in the portrait row.
+    static func portraitSeekOffset(width: CGFloat) -> CGFloat {
+        seekOffset * min(1, max(0, width) / fullSeekOffsetWidth)
+    }
+
+    static let bandTarget: CGFloat = AppMetrics.minTouchTarget
+    /// Between 44 pt targets, which leaves 31 pt between the 38 pt circles.
+    static let bandGroupSpacing: CGFloat = 25
+    /// Least room between the centred group and the controls at the band's ends.
+    static let bandEndGap: CGFloat = 8
+
+    /// Shortest band that holds six targets without scrolling: return, seek, play, seek, lock, More.
+    static let minimumBandHeight = 6 * bandTarget + 2 * bandEndGap
+
+    /// Spacing inside the four-button group. Shrinks evenly on short bands; nil when the band must scroll.
+    static func bandGroupSpacing(height: CGFloat) -> CGFloat? {
+        guard height >= minimumBandHeight else { return nil }
+        return min(bandGroupSpacing, (height - minimumBandHeight) / 3)
+    }
+}
+
+/// The four columns the native player's portrait transport row and action row share (variant D, #13), so each
+/// seek button sits over the control below it.
 ///
 /// The inner columns are wider than the outer ones so the seek buttons keep clear of the centred
 /// play button on a 375 pt phone, where four equal columns would put them within 2 pt of it.

@@ -11,16 +11,17 @@ import UIKit
 // touch-blocking layers over the embedded player, so every control the app draws sits OUTSIDE
 // the video rectangle (`EmbedPlayerLayout.video`):
 //
-//  - Portrait: title and channel above the 16:9 video; transport and action rows below it.
+//  - Portrait: title and channel above the 16:9 video; one control row below it, then the SponsorBlock prompt.
 //  - Landscape: the video at full height against the leading edge; a control band on the right
 //    holds return to list, seek, play or pause, the touch lock and More. `PlayerChrome` drives
 //    controls, clean viewing and the lock, as in the native player.
 //  - No orientation button: the system rotates the player. No app CC: captions live in the embed's
 //    own controls (the IFrame API has no captions command).
 //
-// Touch lock: the lock control sits outside the video (portrait action row, landscape rail under +30).
+// Touch lock: Lock Controls is the first row of More in portrait and a button in the landscape band.
 // While locked the embed's container stops taking touches (`YouTubeWebPlayerView.touchesEnabled`) and
-// every other app control and swipe is off; nothing is drawn over the video. This disables YouTube's
+// every other app control and swipe is off; nothing is drawn over the video. Unlock hides after 2 s and any tap
+// brings it back: with the embed out of hit testing, a tap on it reaches the black background behind. This disables YouTube's
 // own controls for as long as the user keeps the lock on, a deliberate, user-initiated exception
 // recorded in docs/design/smarttube-ios-design-style.md §11.
 //
@@ -40,12 +41,17 @@ enum TOSDMetrics {
     static let bandWidth: CGFloat = PlayerDMetrics.target + 2 * AppMetrics.Spacing.small
     /// Visible diameter of a band button; the hit area stays 44 pt.
     static let bandIconDiameter: CGFloat = 38
-    static let railSpacing: CGFloat = 4
-    static let tightRailSpacing: CGFloat = 2
-    /// The portrait lock's label width cap: keeps it between Back and More.
-    static let portraitLockMaxWidth: CGFloat = 150
-    /// Scroll anchor on the lock, so a scrolling control column can keep Unlock in view.
-    static let lockScrollAnchor = "tosPlayer.lockScrollAnchor"
+    static let reportFlagDiameter: CGFloat = 32
+    /// Behind the white Unlock icon and text: 5.74:1 on the player's black.
+    static let unlockFillOpacity = 0.4
+    static let unlockFill = Color.white.opacity(unlockFillOpacity)
+    static let unlockFadeDuration = 0.2
+    static let reportFeedbackDuration = 4.0
+    /// Portrait: video to transport row, and transport row to SponsorBlock prompt.
+    static let rowGap: CGFloat = AppMetrics.Spacing.xLarge
+    static let promptGap: CGFloat = AppMetrics.Spacing.medium
+    /// Portrait play and seek circles, which also set the row's height.
+    static let portraitDiameter: CGFloat = PlayerDMetrics.transportDiameter
 }
 
 extension TOSPlayerView {
@@ -71,13 +77,37 @@ extension TOSPlayerView {
         vm.playerState == .playing || vm.playerState == .buffering
     }
 
-    /// A sheet, panel or VoiceOver holds the landscape controls on screen.
+    /// A sheet, panel, focus or VoiceOver holds the landscape controls on screen. So does a finger on More or on a
+    /// prompt, which would lose the press if the band changed; in clean viewing a pressed prompt stays alone.
     var variantDHoldsControls: Bool {
         moreSheetPresented || voiceOverEnabled || showCommentsSheet || showChaptersSheet || chromeControlFocused
+            || (chrome.mode == .controls && (moreIsHeld || sponsorOfferIsHeld))
     }
 
     /// A sheet or panel is open: the window-level swipe pan must not act on drags inside it.
     var variantDHoldsPanels: Bool { moreSheetPresented || showCommentsSheet || showChaptersSheet }
+
+    /// What hides a SponsorBlock prompt. Includes the session, so a new one is told too, even for the same video.
+    struct PromptVisibility: Equatable {
+        var session: ObjectIdentifier
+        var isLocked: Bool
+        var isCovered: Bool
+    }
+
+    /// More is under a finger or has focus. In landscape an offer takes its place, so the offer has to wait.
+    private var moreIsHeld: Bool {
+        moreIsPressed || focusedControl == AccessibilityID.TOSPlayer.moreButton
+            || accessibilityFocusedControl == AccessibilityID.TOSPlayer.moreButton
+    }
+
+    func variantDPromptVisibility(_ vm: TOSPlayerViewModel) -> PromptVisibility {
+        PromptVisibility(
+            session: ObjectIdentifier(vm), isLocked: variantDLocked,
+            isCovered: usesVariantD
+                && (variantDHoldsPanels || pendingLockSession != nil || !appIsActive
+                    || (layoutIsLandscape && moreIsHeld))
+        )
+    }
 
     var variantDTimerKey: PlayerDTimerKey {
         PlayerDTimerKey(
@@ -100,6 +130,7 @@ extension TOSPlayerView {
         guard usesVariantD else { return }
         let wasLandscape = layoutIsLandscape
         layoutIsLandscape = isLandscape
+        if wasLandscape != isLandscape { unlockVisibility.rotate() }
         if isLandscape && !wasLandscape {
             // The panels are not mounted in landscape and the more sheet changes presentation; leaving any
             // of them set would hold the band on screen for good.
@@ -122,6 +153,10 @@ extension TOSPlayerView {
     /// A tap on the black band: reveals the controls from clean viewing, hides them again while playing.
     func variantDBandTap() {
         guard layoutIsLandscape else { return }
+        if variantDLocked {
+            unlockVisibility.reveal()
+            return
+        }
         chromeActivity += 1
         chrome.tapVideo()
     }
@@ -136,6 +171,7 @@ extension TOSPlayerView {
 
     /// Back and Return to list: minimize to the mini player, or stop when it is disabled (as the native player).
     func variantDBack() {
+        cancelPendingLock()
         if store.settings.miniPlayerEnabled { tosState.minimize() } else { tosState.stop() }
     }
 
@@ -156,11 +192,78 @@ extension TOSPlayerView {
         moreSheet = nil
         focusedControl = nil
         chrome.lock()
+        unlockVisibility.lock()
     }
+
+    /// Lock Controls in the portrait More sheet: closes the sheet and locks once it is gone, so the lock never
+    /// engages behind a sheet that is still closing. `cancelPendingLock` calls it off.
+    func variantDRequestLock(vm: TOSPlayerViewModel) {
+        pendingLockSession = ObjectIdentifier(vm)
+        moreSheet = nil
+    }
+
+    /// The portrait More sheet has gone. Locks only after an explicit Lock Controls tap in this session.
+    func variantDMoreSheetDismissed(vm: TOSPlayerViewModel?) {
+        defer { cancelPendingLock() }
+        guard let vm, pendingLockSession == ObjectIdentifier(vm) else { return }
+        variantDLock()
+    }
+
+    func cancelPendingLock() { pendingLockSession = nil }
 
     func variantDUnlock() {
         chrome.unlock()
         chromeActivity += 1
+    }
+
+    struct UnlockTimerKey: Equatable {
+        var isLocked: Bool
+        var autoHides: Bool
+        var activity: Int
+    }
+
+    var unlockTimerKey: UnlockTimerKey {
+        UnlockTimerKey(
+            isLocked: variantDLocked, autoHides: unlockVisibility.autoHides, activity: unlockVisibility.activity)
+    }
+
+    /// Hides Unlock after `UnlockVisibility.hideDelay` without a tap.
+    func runUnlockTimer() async {
+        guard variantDLocked, unlockVisibility.autoHides else { return }
+        try? await Task.sleep(for: .seconds(UnlockVisibility.hideDelay))
+        guard !Task.isCancelled else { return }
+        unlockVisibility.timeElapsed()
+    }
+
+    var unlockHasFocus: Bool {
+        focusedControl == AccessibilityID.TOSPlayer.touchUnlock
+            || accessibilityFocusedControl == AccessibilityID.TOSPlayer.touchUnlock
+    }
+
+    /// Unlock, or in its place, while it is hidden, an invisible "Show unlock" button. Voice Control and Full
+    /// Keyboard Access need a real element to act on; a touch on it reveals Unlock like any other tap.
+    private func unlockOrReveal(@ViewBuilder unlock: () -> some View) -> some View {
+        ZStack {
+            if unlockVisibility.isVisible {
+                unlock().transition(.opacity)
+            } else {
+                Button {
+                    unlockVisibility.reveal()
+                } label: {
+                    Color.clear
+                        .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Show unlock", bundle: .module))
+                .accessibilityAction {
+                    unlockVisibility.revealByAssistiveInput()
+                    accessibilityFocusedControl = AccessibilityID.TOSPlayer.touchUnlock
+                }
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.showUnlock)
+            }
+        }
+        .animation(.easeInOut(duration: TOSDMetrics.unlockFadeDuration), value: unlockVisibility.isVisible)
     }
 
     // MARK: Orientation
@@ -197,17 +300,22 @@ extension TOSPlayerView {
     private func portraitHeader(vm: TOSPlayerViewModel, region: CGRect) -> some View {
         // A deep link can arrive with the video ID as its title; show nothing rather than the ID.
         let title = vm.videoTitle == vm.videoId ? "" : vm.videoTitle
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(.white)
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                .accessibilityIdentifier("tosPlayer.titleLabel")
-            Text(vm.channelTitle)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.8))
-                .lineLimit(1)
-                .accessibilityIdentifier("tosPlayer.channelLabel")
+        return ZStack {
+            // Gone while locked; the frame keeps its height, so the video does not move.
+            if !variantDLocked {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .accessibilityIdentifier("tosPlayer.titleLabel")
+                    Text(vm.channelTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                        .accessibilityIdentifier("tosPlayer.channelLabel")
+                }
+            }
         }
         .padding(.horizontal, AppMetrics.Spacing.large)
         .frame(width: region.width, height: region.height, alignment: .leading)
@@ -216,16 +324,24 @@ extension TOSPlayerView {
 
     private func portraitControls(vm: TOSPlayerViewModel, region: CGRect) -> some View {
         ZStack(alignment: .top) {
-            ViewThatFits(in: .vertical) {
-                portraitRows(vm: vm)
-                lockSafeScroll { portraitRows(vm: vm) }
+            if variantDLocked {
+                // Unlock takes the hidden row's place; nothing here can scroll, so it cannot move.
+                unlockOrReveal { portraitUnlockButton }
+                    .frame(minHeight: TOSDMetrics.portraitDiameter)
+                    .padding(.top, TOSDMetrics.rowGap)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    portraitRows(vm: vm, width: region.width)
+                    ScrollView(showsIndicators: false) { portraitRows(vm: vm, width: region.width) }
+                }
             }
 
             if let gestureHUD {
+                // Below the transport row, so a brightness or volume drag never hides the controls.
                 GestureAdjustmentHUD(info: gestureHUD)
                     .transition(.opacity)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .padding(.top, AppMetrics.Spacing.small)
+                    .padding(
+                        .top, TOSDMetrics.rowGap + TOSDMetrics.portraitDiameter + TOSDMetrics.promptGap)
             }
             if showCommentsSheet { commentsOverlay(vm: vm).transition(.move(edge: .bottom).combined(with: .opacity)) }
             if showChaptersSheet { chaptersOverlay(vm: vm).transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -238,126 +354,58 @@ extension TOSPlayerView {
         .offset(x: region.minX, y: region.minY)
     }
 
-    private func portraitRows(vm: TOSPlayerViewModel) -> some View {
-        VStack(spacing: AppMetrics.Spacing.medium) {
-            // The prompt slot keeps its height when empty, so a prompt coming or going never moves the rows
-            // below it (Unlock stays put while locked).
+    /// The control row, then the SponsorBlock prompt. The prompt sits last, so it never moves the row.
+    private func portraitRows(vm: TOSPlayerViewModel, width: CGFloat) -> some View {
+        VStack(spacing: TOSDMetrics.promptGap) {
+            portraitControlRow(vm: vm, width: width)
             promptRow(vm: vm)
-                .frame(minHeight: PlayerDMetrics.target)
-                .hiddenWhileLocked(variantDLocked)
-            portraitTransportRow(vm: vm).hiddenWhileLocked(variantDLocked)
-            portraitActionRow(vm: vm)
+            reportFeedbackRow
             Spacer(minLength: 0)
         }
-        .padding(.top, AppMetrics.Spacing.medium)
+        .padding(.top, TOSDMetrics.rowGap)
     }
 
-    /// Row 1: back N seconds, play or pause, forward N seconds, on `PlayerGridRow`'s four columns.
-    private func portraitTransportRow(vm: TOSPlayerViewModel) -> some View {
-        ZStack {
-            PlayerGridRow {
-                Color.clear.frame(width: 1, height: 1)
-                seekButton(vm: vm, forward: false)
-                seekButton(vm: vm, forward: true)
-                Color.clear.frame(width: 1, height: 1)
-            }
-            playPauseButton(vm: vm, diameter: PlayerDMetrics.transportDiameter)
-        }
-        .padding(.horizontal, AppMetrics.Spacing.small)
-    }
-
-    /// Row 2: Back, the touch lock (centred under play or pause), More. Locked, only the lock stays, as Unlock.
-    private func portraitActionRow(vm: TOSPlayerViewModel) -> some View {
-        ZStack {
-            PlayerGridRow {
-                labelledButton(
-                    symbol: AppSymbol.chevronLeft, title: String(localized: "Back", bundle: .module),
+    /// Back, seek back, play or pause, seek forward, More.
+    private func portraitControlRow(vm: TOSPlayerViewModel, width: CGFloat) -> some View {
+        let seekOffset = TOSControlSpacing.portraitSeekOffset(width: width)
+        return ZStack {
+            HStack {
+                plainButton(
+                    symbol: AppSymbol.chevronLeft, label: String(localized: "Back", bundle: .module),
                     id: "tosPlayer.backButton"
                 ) { variantDBack() }
-                Color.clear.frame(width: 1, height: 1)
-                Color.clear.frame(width: 1, height: 1)
-                variantDMoreButton(diameter: PlayerDMetrics.target)
+                .buttonStyle(.plain)
+                Spacer(minLength: 0)
+                variantDMoreButton
             }
-            .hiddenWhileLocked(variantDLocked)
-            portraitLockButton
+            seekButton(vm: vm, forward: false).offset(x: -seekOffset)
+            playPauseButton(vm: vm, diameter: TOSDMetrics.portraitDiameter)
+            seekButton(vm: vm, forward: true).offset(x: seekOffset)
         }
-        .padding(.horizontal, AppMetrics.Spacing.small)
+        .frame(width: width, height: TOSDMetrics.portraitDiameter)
     }
 
-    /// Lock, or Unlock in brand red while locked. Outside the video, so it always takes the tap.
-    private var portraitLockButton: some View {
-        let locked = variantDLocked
-        let title =
-            locked
-            ? String(localized: "Unlock controls", bundle: .module)
-            : String(localized: "Lock controls", bundle: .module)
-        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
-        return Button {
-            if locked { variantDUnlock() } else { variantDLock() }
+    /// Unlock, centred where the control row was. Outside the video, so it always takes the tap.
+    private var portraitUnlockButton: some View {
+        Button {
+            variantDUnlock()
         } label: {
-            HStack(spacing: AppMetrics.Spacing.xSmall) {
-                Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
-                if !typeSize.isAccessibilitySize {
-                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                }
+            Label {
+                Text("Unlock controls", bundle: .module)
+            } icon: {
+                Image(systemName: AppSymbol.touchUnlock)
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, AppMetrics.Spacing.medium)
+            .padding(.horizontal, AppMetrics.Spacing.large)
             .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
-            .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Capsule())
+            .background(TOSDMetrics.unlockFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        // Capped so the centred lock never reaches Back or More at large text sizes; the capsule hugs its label.
-        .frame(maxWidth: TOSDMetrics.portraitLockMaxWidth)
-        .id(TOSDMetrics.lockScrollAnchor)
-        .focused($focusedControl, equals: id)
-        .accessibilityLabel(title)
-        .accessibilityIdentifier(id)
-    }
-
-    /// The one SponsorBlock prompt slot (portrait): the skip prompt, else the undo prompt, never both.
-    @ViewBuilder
-    private func promptRow(vm: TOSPlayerViewModel) -> some View {
-        if let seg = vm.currentToastSegment {
-            HStack(spacing: AppMetrics.Spacing.small) {
-                Spacer()
-                reportSegmentButton(seg, vm: vm)
-                Button {
-                    vm.seekTo(seg.end)
-                    vm.currentToastSegment = nil
-                } label: {
-                    Label(skipLabel(for: seg.category), systemImage: AppSymbol.skipSegment)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: PlayerDMetrics.target)
-                        .background(.thinMaterial, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, AppMetrics.Spacing.large)
-            .accessibilityIdentifier("tosPlayer.skipToast")
-        } else if let seg = vm.recentAutoSkip {
-            HStack(spacing: AppMetrics.Spacing.small) {
-                Spacer()
-                reportSegmentButton(seg, vm: vm)
-                Button {
-                    vm.undoAutoSkip()
-                } label: {
-                    Label("\(skippedLabel(for: seg.category)) — Undo", systemImage: AppSymbol.undoSkip)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: PlayerDMetrics.target)
-                        .background(.thinMaterial, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, AppMetrics.Spacing.large)
-            .accessibilityIdentifier("tosPlayer.undoAutoSkipToast")
-        }
+        .focused($focusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityFocused($accessibilityFocusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityIdentifier(AccessibilityID.TOSPlayer.touchUnlock)
     }
 
     // MARK: Landscape
@@ -375,13 +423,13 @@ extension TOSPlayerView {
                 .accessibilityAction { variantDBandTap() }
                 .accessibilityIdentifier("tosPlayer.revealControlsButton")
                 .accessibilityHidden(chrome.mode != .clean)
-            // Locked, the rail stays so Unlock keeps its place under +30; everything else on it hides.
-            if chrome.mode == .controls || variantDLocked {
-                bandRail(vm: vm)
-            } else if bandPrompt(vm: vm) {
-                // Clean viewing hides the rail, but a time-limited SponsorBlock prompt is still offered
-                // here: the band is outside the embed.
-                bandPromptView(vm: vm)
+            if variantDLocked {
+                unlockOrReveal { bandUnlockButton }
+            } else if chrome.mode == .controls {
+                bandControls(vm: vm, height: region.height).transition(.opacity)
+            } else {
+                // Clean viewing: a SponsorBlock prompt appears alone, in the place it always has.
+                bandPrompt(vm: vm).frame(height: region.height, alignment: .bottom)
             }
             if let gestureHUD {
                 GestureAdjustmentHUD(info: gestureHUD)
@@ -393,137 +441,96 @@ extension TOSPlayerView {
         .offset(x: region.minX, y: region.minY)
     }
 
-    /// The rail fits the shortest safe height by tightening its spacing, then by scrolling.
-    private func bandRail(vm: TOSPlayerViewModel) -> some View {
-        ViewThatFits(in: .vertical) {
-            bandRailContent(vm: vm, spacing: TOSDMetrics.railSpacing, flexible: true)
-            bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: true)
-            lockSafeScroll {
-                bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: false)
-            }
-        }
-        .transition(.opacity)
-    }
-
-    /// The scroll fallback for controls that don't fit. While locked a swipe must not move Unlock, so the
-    /// scroll view stops scrolling and brings Unlock into view (also after a rotation rebuilds it).
-    private func lockSafeScroll(@ViewBuilder content: () -> some View) -> some View {
-        let locked = variantDLocked
-        let rows = content()
-        return ScrollViewReader { proxy in
-            ScrollView(showsIndicators: false) { rows }
-                .scrollDisabled(locked)
-                .onAppear { if locked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) } }
-                .onChange(of: locked) { _, nowLocked in
-                    if nowLocked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) }
-                }
-        }
-    }
-
-    private func bandRailContent(vm: TOSPlayerViewModel, spacing: CGFloat, flexible: Bool) -> some View {
-        VStack(spacing: spacing) {
-            bandButton(
-                symbol: AppSymbol.returnToList, label: String(localized: "Return to list", bundle: .module),
-                id: "tosPlayer.returnToListButton", filled: false
-            ) { variantDBack() }
-            .hiddenWhileLocked(variantDLocked)
-            if flexible { Spacer(minLength: 0) }
-            Group {
-                railSeekButton(vm: vm, forward: false)
-                playPauseButton(vm: vm, diameter: PlayerDMetrics.target)
-                railSeekButton(vm: vm, forward: true)
-            }
-            .hiddenWhileLocked(variantDLocked)
-            railLockButton
-            // One prompt slot, under the lock: a SponsorBlock prompt while it is on offer. The slot is always
-            // reserved so a prompt coming or going never moves the lock (or Unlock while locked).
+    /// Return to list and More at the band's ends, the transport and lock group centred between them. The
+    /// spacing depends only on the band's height; a band too short for all six scrolls.
+    @ViewBuilder
+    private func bandControls(vm: TOSPlayerViewModel, height: CGFloat) -> some View {
+        if let spacing = TOSControlSpacing.bandGroupSpacing(height: height) {
             ZStack {
-                Color.clear.frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                if bandPrompt(vm: vm) {
-                    bandPromptView(vm: vm).hiddenWhileLocked(variantDLocked)
+                bandGroup(vm: vm, spacing: spacing)
+                VStack {
+                    returnToListButton
+                    Spacer(minLength: 0)
+                    bandEndSlot(vm: vm)
                 }
             }
-            if flexible { Spacer(minLength: 0) }
-            variantDMoreButton(diameter: PlayerDMetrics.target)
-                .hiddenWhileLocked(variantDLocked)
+            .frame(height: height)
+        } else {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    returnToListButton
+                    bandGroup(vm: vm, spacing: 0)
+                    bandEndSlot(vm: vm)
+                }
+            }
         }
     }
 
-    /// The rail's lock, under +30. Locked, it turns into the brand-red Unlock in the same place.
-    private var railLockButton: some View {
-        let locked = variantDLocked
-        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
-        return Button {
-            if locked { variantDUnlock() } else { variantDLock() }
+    private var returnToListButton: some View {
+        plainButton(
+            symbol: AppSymbol.chevronLeft, label: String(localized: "Return to list", bundle: .module),
+            id: "tosPlayer.returnToListButton"
+        ) { variantDBack() }
+        .buttonStyle(.plain)
+    }
+
+    private func bandGroup(vm: TOSPlayerViewModel, spacing: CGFloat) -> some View {
+        VStack(spacing: spacing) {
+            seekButton(vm: vm, forward: false, diameter: TOSDMetrics.bandIconDiameter)
+            playPauseButton(vm: vm, diameter: TOSDMetrics.bandIconDiameter)
+            seekButton(vm: vm, forward: true, diameter: TOSDMetrics.bandIconDiameter)
+            bandButton(
+                symbol: AppSymbol.touchLock, label: String(localized: "Lock controls", bundle: .module),
+                id: AccessibilityID.TOSPlayer.touchLock
+            ) { variantDLock() }
+        }
+    }
+
+    /// The band's bottom slot: a SponsorBlock prompt while one is offered, otherwise More. An offer waits while
+    /// More is pressed or focused (`variantDPromptVisibility`), so the slot never changes under a finger.
+    @ViewBuilder
+    private func bandEndSlot(vm: TOSPlayerViewModel) -> some View {
+        if vm.sponsorOffer != nil { bandPrompt(vm: vm) } else { variantDMoreButton }
+    }
+
+    /// Unlock, centred on the band while everything else on it is hidden.
+    private var bandUnlockButton: some View {
+        Button {
+            variantDUnlock()
         } label: {
-            Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: TOSDMetrics.bandIconDiameter, height: TOSDMetrics.bandIconDiameter)
-                .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Circle())
-                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                .contentShape(Rectangle())
+            iconCircle(AppSymbol.touchUnlock, diameter: TOSDMetrics.bandIconDiameter, fill: TOSDMetrics.unlockFill)
         }
         .buttonStyle(.plain)
-        .id(TOSDMetrics.lockScrollAnchor)
-        .focused($focusedControl, equals: id)
-        .accessibilityLabel(
-            locked ? Text("Unlock controls", bundle: .module) : Text("Lock controls", bundle: .module)
-        )
-        .accessibilityIdentifier(id)
-    }
-
-    /// Draws the active SponsorBlock prompt as an icon button; false when there is none.
-    @ViewBuilder
-    private func bandPromptView(vm: TOSPlayerViewModel) -> some View {
-        if let seg = vm.currentToastSegment {
-            bandButton(
-                symbol: AppSymbol.skipSegment, label: skipLabel(for: seg.category), id: "tosPlayer.skipToast",
-                filled: true
-            ) {
-                vm.seekTo(seg.end)
-                vm.currentToastSegment = nil
-            }
-        } else if let seg = vm.recentAutoSkip {
-            bandButton(
-                symbol: AppSymbol.undoSkip, label: "\(skippedLabel(for: seg.category)) — Undo",
-                id: "tosPlayer.undoAutoSkipToast", filled: true
-            ) { vm.undoAutoSkip() }
-        }
-    }
-
-    private func bandPrompt(vm: TOSPlayerViewModel) -> Bool {
-        vm.currentToastSegment != nil || vm.recentAutoSkip != nil
+        .focused($focusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityFocused($accessibilityFocusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityLabel(Text("Unlock controls", bundle: .module))
+        .accessibilityIdentifier(AccessibilityID.TOSPlayer.touchUnlock)
     }
 
     // MARK: Shared pieces
 
-    private func iconCircle(
-        _ symbol: String, diameter: CGFloat, filled: Bool = true, font: CGFloat = 17
-    )
-        -> some View
-    {
+    func iconCircle(
+        _ symbol: String, diameter: CGFloat, font: CGFloat = 17, fill: Color = PlayerDMetrics.neutralFill,
+        tint: Color = .white
+    ) -> some View {
         Image(systemName: symbol)
             .font(.system(size: font, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(tint)
             .frame(width: diameter, height: diameter)
-            .background(filled ? PlayerDMetrics.neutralFill : .clear, in: Circle())
-            .overlay(
-                Circle().stroke(.white.opacity(filled ? 0 : 0.8), lineWidth: AppMetrics.borderWidth)
-            )
+            .background(fill, in: Circle())
             .frame(width: max(diameter, PlayerDMetrics.target), height: max(diameter, PlayerDMetrics.target))
             .contentShape(Rectangle())
     }
 
     /// A 44 pt band control, icon only; the accessibility label carries the name.
     private func bandButton(
-        symbol: String, label: String, id: String, filled: Bool, action: @escaping () -> Void
+        symbol: String, label: String, id: String, action: @escaping () -> Void
     ) -> some View {
         Button {
             chromeActivity += 1
             action()
         } label: {
-            iconCircle(symbol, diameter: TOSDMetrics.bandIconDiameter, filled: filled)
+            iconCircle(symbol, diameter: TOSDMetrics.bandIconDiameter)
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: id)
@@ -531,28 +538,23 @@ extension TOSPlayerView {
         .accessibilityIdentifier(id)
     }
 
-    private func labelledButton(
-        symbol: String, title: String, id: String, action: @escaping () -> Void
+    /// An icon with no fill and no ring, on a 44 pt target: Back, Return to list and More. The caller sets the style.
+    private func plainButton(
+        symbol: String, label: String, id: String, action: @escaping () -> Void
     ) -> some View {
         Button {
+            chromeActivity += 1
             action()
         } label: {
-            HStack(spacing: AppMetrics.Spacing.xSmall) {
-                Image(systemName: symbol)
-                if !typeSize.isAccessibilitySize {
-                    Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                }
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(minWidth: PlayerDMetrics.target, minHeight: PlayerDMetrics.target)
-            .background(PlayerDMetrics.neutralFill, in: Capsule())
-            .contentShape(Capsule())
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .focused($focusedControl, equals: id)
-        .accessibilityLabel(title)
+        .accessibilityFocused($accessibilityFocusedControl, equals: id)
+        .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }
 
@@ -566,7 +568,7 @@ extension TOSPlayerView {
         } label: {
             iconCircle(
                 playing ? AppSymbol.pause : AppSymbol.play,
-                diameter: max(diameter - (diameter > PlayerDMetrics.target ? 0 : 6), TOSDMetrics.bandIconDiameter),
+                diameter: diameter,
                 font: diameter > PlayerDMetrics.target ? 24 : 17
             )
         }
@@ -587,8 +589,10 @@ extension TOSPlayerView {
             : String(localized: "Back \(seconds) seconds", bundle: .module)
     }
 
-    /// Portrait seek: the numbered SF Symbol glyph.
-    private func seekButton(vm: TOSPlayerViewModel, forward: Bool) -> some View {
+    /// Seek by the configured interval, with the numbered glyph.
+    private func seekButton(
+        vm: TOSPlayerViewModel, forward: Bool, diameter: CGFloat = TOSDMetrics.portraitDiameter
+    ) -> some View {
         let seconds = seekSeconds(forward: forward)
         return Button {
             chromeActivity += 1
@@ -596,29 +600,7 @@ extension TOSPlayerView {
         } label: {
             iconCircle(
                 forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds),
-                diameter: PlayerDMetrics.seekDiameter, font: 24)
-        }
-        .buttonStyle(.plain)
-        .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
-        .accessibilityLabel(seekLabel(forward: forward))
-        .accessibilityIdentifier(forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
-    }
-
-    /// Landscape seek: the explicit signed value on the rail.
-    private func railSeekButton(vm: TOSPlayerViewModel, forward: Bool) -> some View {
-        let seconds = seekSeconds(forward: forward)
-        return Button {
-            chromeActivity += 1
-            vm.seekRelative(forward ? Double(seconds) : -Double(seconds))
-        } label: {
-            Text(forward ? "+\(seconds)" : "\u{2212}\(seconds)")
-                .font(.callout.weight(.bold).monospacedDigit())
-                .foregroundStyle(.white)
-                .minimumScaleFactor(0.6)
-                .frame(width: TOSDMetrics.bandIconDiameter, height: TOSDMetrics.bandIconDiameter)
-                .background(PlayerDMetrics.neutralFill, in: Circle())
-                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                .contentShape(Rectangle())
+                diameter: diameter, font: diameter > PlayerDMetrics.target ? 24 : 20)
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
@@ -628,34 +610,12 @@ extension TOSPlayerView {
 
     /// More opens a sheet (speed, previous and next video, then the more-menu rows). A sheet is modal, so
     /// it never extends over the embed the way a menu popover can.
-    private func variantDMoreButton(diameter: CGFloat) -> some View {
-        Button {
-            chromeActivity += 1
-            moreSheet = .more
-        } label: {
-            iconCircle(
-                AppSymbol.more,
-                diameter: layoutIsLandscape ? TOSDMetrics.bandIconDiameter : diameter - 4)
-        }
-        .buttonStyle(.plain)
-        .focused($focusedControl, equals: "tosPlayer.moreButton")
-        .accessibilityLabel(Text("More", bundle: .module))
-        .accessibilityIdentifier("tosPlayer.moreButton")
-    }
-}
-
-extension View {
-    /// Hides a player control in place while the touch lock is on: invisible, untappable and out of VoiceOver,
-    /// without moving the controls that stay (the lock keeps its position).
-    @ViewBuilder
-    fileprivate func hiddenWhileLocked(_ locked: Bool) -> some View {
-        if locked {
-            // `hidden()` keeps the layout slot but takes the view out of rendering, hit testing and the
-            // accessibility tree (opacity 0 alone leaves the element queryable).
-            hidden().disabled(true).accessibilityHidden(true)
-        } else {
-            self
-        }
+    private var variantDMoreButton: some View {
+        plainButton(
+            symbol: AppSymbol.more, label: String(localized: "More", bundle: .module),
+            id: AccessibilityID.TOSPlayer.moreButton
+        ) { moreSheet = .more }
+        .buttonStyle(PressReportingButtonStyle(isPressed: $moreIsPressed))
     }
 }
 

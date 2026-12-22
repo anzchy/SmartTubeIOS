@@ -18,6 +18,11 @@ public enum SponsorSkipDecision: Equatable {
 }
 
 public enum SponsorBlockDecisionEngine {
+    /// Whether the segment runs into the last 2 s of the video, where a seek would overshoot the end.
+    public static func reachesEnd(_ segment: SponsorSegment, duration: Double) -> Bool {
+        duration > 0 && segment.end >= duration - 2.0
+    }
+
     /// Pure function: given the current time, loaded segments, settings, and
     /// whether a skip is already in flight, decide what should happen.
     /// `duration <= 0` disables the end-of-video special case (treated as
@@ -36,7 +41,7 @@ public enum SponsorBlockDecisionEngine {
         switch settings.sponsorAction(for: seg.category) {
         case .skip:
             guard !isSkipInProgress else { return .none }
-            if duration > 0 && seg.end >= duration - 2.0 {
+            if reachesEnd(seg, duration: duration) {
                 return .skipToPlaybackEnd(segment: seg)
             }
             return .skip(to: seg.end, segment: seg)
