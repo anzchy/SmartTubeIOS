@@ -36,5 +36,6 @@ Architecture map: docs/architecture.md · Glossary: CONTEXT.md · Decisions: doc
 - `swift test` (and `just test-unit`) currently fails to build: `TOSPlayerView.swift`/`TOSPlayerViewModel+WebBridge.swift` have a native-macOS-only compile break (missing `onWindowReady` param, `NSImage.pngData()` doesn't exist) — pre-existing, tracked in `docs/modernization/workstreams/WS1-entry-point-and-gates.md` Discovered. Fix is WS4/WS5 scope.
 
 ## Where things are
+- UI and visual design: docs/design/smarttube-ios-design-style.md (read before any UI work; tokens in `DesignSystem/` win on conflict)
 - Playback: docs/architecture.md#playback · Tests how-to: docs/how-to/run-tests.md · Device logs: docs/how-to/device-logs.md
 - Tasks: tasks/README.md (open items) · Modernization program: docs/modernization/PLAN.md

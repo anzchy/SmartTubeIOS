@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · 播放器锁定与控件 · YouTube 嵌入播放器</title>
+<!--
+  PROTOTYPE — throwaway. The agreed iPhone embed-player controls and touch lock (Figma "SmartTube Player Lock",
+  2026-12-21; spec: issue #34). Nothing is drawn over the embed. Both frames are the same player, so they share
+  one state. Screens come from player-screens.js. ?locked=1 starts locked, ?mode=light starts in light mode.
+-->
+<style>
+:root{--bg:#f4f4f6;--fg:#1b1b1f;--sub:#62626b;--card:#fff;--line:#d8d8de}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 auto 0 0}
+header button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+header button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:#fff}
+main{padding:20px;max-width:1400px;margin:0 auto}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+.notes ul{margin:0;padding-left:18px;color:var(--sub)}
+.notes b{color:var(--fg)}
+.frames{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.bezel{border:6px solid #2a2a2e;border-radius:44px;overflow:hidden}
+.cap{font-size:12px;color:var(--sub);margin:6px 0 0}
+#log{margin:12px 0 0;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px;max-width:864px}
+</style>
+<script src="player-screens.js"></script>
+</head>
+<body>
+<header>
+  <h1>PROTOTYPE · 播放器锁定与控件（YouTube 嵌入播放器）</h1>
+  <button data-set="mode">浅色面板</button>
+  <button data-set="signedIn">已登录</button>
+  <button data-set="voiceOver">VoiceOver 开启</button>
+  <button data-set="segment">进入赞助片段</button>
+  <button data-set="autoskip">自动跳过一次</button>
+  <button data-set="reset">重置</button>
+</header>
+<main>
+  <div class="notes"><ul>
+    <li><b>竖屏：</b>视频下面一行 <b>‹ · −10 · 播放 · +30 · ⋯</b>。点 ⋯ 从视频下沿弹出面板，第一项是 <b>锁定控制</b>；面板完全收起后才锁定。</li>
+    <li><b>横屏：</b>右侧栏 <b>‹ · −10 · 播放 · +30 · 锁 · ⋯</b>。⋯ 打开全屏面板，没有锁定项。点视频画面可隐藏或显示控件。</li>
+    <li><b>锁定后：</b>只留解锁按钮，<b>2 秒</b>后淡出；点屏幕任意处再出现，这一下不会解锁。点视频画面能否唤出要在真机上验证，不行就只有视频以外的区域能唤出。VoiceOver 开启或键盘焦点在按钮上时不隐藏。</li>
+    <li><b>SponsorBlock：</b>「跳过」累计显示 5 秒，锁定或打开面板时暂停计时，之后在 ⋯ 里仍可跳过；「撤销」从自动跳过起算 5 秒。竖屏在播放行下方，横屏暂时占用 ⋯ 的位置。</li>
+    <li><b>颜色：</b>播放器画面始终是黑底，⋯ 面板跟随 App 的浅色 / 深色。</li>
+  </ul></div>
+  <div class="frames">
+    <div><div class="bezel"><div class="plp" data-o="p"></div></div><p class="cap">竖屏 · 393×852</p></div>
+    <div><div class="bezel"><div class="pll" data-o="l"></div></div><p class="cap">横屏 · 852×393，由系统旋转进入（和左边是同一个播放器，状态共用）</p>
+      <p id="log" aria-live="polite">点按钮试试。</p></div>
+  </div>
+</main>
+
+<script>
+const UNLOCK_HIDE_MS = 2000, OFFER_MS = 5000, SHEET_MS = 250, TICK_MS = 100;
+const q = new URLSearchParams(location.search);
+const fresh = () => ({ playing:true, time:45, locked:false, unlockHidden:false, clean:false, menuIn:null, menu:null, menuSkip:false,
+  inSegment:false, skipLeft:0, undoUntil:0, signedIn:false, voiceOver:false, like:null, loop:false, speed:1, sleep:null });
+let st = fresh(), unlockTimer = null, lockTimer = null;
+const frame = o => document.querySelector(`[data-o="${o}"]`);
+const log = t => { document.getElementById('log').textContent = t; };
+
+// What may be on screen right now. Priority: lock / cover → Undo → Skip.
+function offer(){
+  if (st.locked || st.menu) return null;
+  if (st.undoUntil > Date.now()) return 'undo';
+  return st.inSegment && st.skipLeft > 0 ? 'skip' : null;
+}
+let shown = null;
+function render(){
+  const focus = document.activeElement?.closest('[data-o]') && [document.activeElement.closest('[data-o]').dataset.o, document.activeElement.dataset.act];
+  shown = offer();
+  const view = o => ({ ...st, offer: shown, menu: st.menuIn === o ? st.menu : null, skipRow: st.menuSkip ? (st.inSegment ? 'on' : 'off') : null });
+  frame('p').innerHTML = PlayerScreens.portrait(view('p'));
+  frame('l').innerHTML = PlayerScreens.landscape(view('l'));
+  if (focus) frame(focus[0]).querySelector(`[data-act="${focus[1]}"]`)?.focus();
+  const on = { mode: document.documentElement.dataset.mode === 'light', signedIn: st.signedIn, voiceOver: st.voiceOver, segment: st.inSegment };
+  for (const k in on) document.querySelector(`[data-set="${k}"]`).setAttribute('aria-pressed', on[k]);
+}
+
+// ---------- lock ----------
+function showUnlock(){
+  clearTimeout(unlockTimer);
+  if (st.unlockHidden) { st.unlockHidden = false; render(); }
+  if (st.locked) unlockTimer = setTimeout(hideUnlock, UNLOCK_HIDE_MS);
+}
+function hideUnlock(){
+  if (!st.locked || st.voiceOver) return;
+  if (document.activeElement?.matches('[data-act="unlock"]:focus-visible')) { unlockTimer = setTimeout(hideUnlock, UNLOCK_HIDE_MS); return; }
+  st.unlockHidden = true;
+  document.querySelectorAll('.pl-unlock').forEach(b => b.classList.add('gone'));   // fade first, then redraw with "Show unlock"
+  setTimeout(() => { if (st.unlockHidden) render(); }, 220);
+}
+function setLocked(v){ st.locked = v; st.unlockHidden = false; st.clean = false; log(v ? '已锁定。解锁按钮 2 秒后淡出。' : '已解锁。'); render(); showUnlock(); }
+function closeMenu(){ st.menu = st.menuIn = null; st.menuSkip = false; }
+
+// ---------- actions ----------
+function act(name, o){
+  const [a, v] = name.split(':');
+  if (st.locked) {            // the lock is checked before anything else
+    if (a === 'unlock') setLocked(false);
+    else { showUnlock(); if (a === 'show') frame(o).querySelector('[data-act="unlock"]').focus({ focusVisible:true }); }
+    return;
+  }
+  clearTimeout(lockTimer);
+  switch (a) {
+    case 'play': st.playing = !st.playing; log(st.playing ? '继续播放' : '已暂停'); break;
+    case 'seek': st.time = Math.min(1122, Math.max(0, st.time + Number(v))); log((v > 0 ? '前进 ' : '后退 ') + Math.abs(v) + ' 秒'); break;
+    case 'back': log(o === 'p' ? '返回：收起为迷你播放器（原型不演示）' : '返回列表（原型不演示）'); break;
+    case 'more': st.menuIn = o; st.menu = 'root'; st.menuSkip = st.inSegment; log('打开 ⋯ 面板'); break;
+    case 'done': closeMenu(); log('关闭面板（普通关闭不会锁定）'); break;
+    case 'page': st.menu = v; break;
+    case 'speed': st.speed = Number(v); closeMenu(); log('播放速度 ' + v + '×'); break;
+    case 'sleep': st.sleep = v === 'null' ? null : Number(v); closeMenu(); log(st.sleep ? '睡眠定时 ' + v + ' 分钟' : '睡眠定时已关闭'); break;
+    case 'like': case 'dislike': st.like = st.like === a ? null : a; break;
+    case 'loop': st.loop = !st.loop; break;
+    case 'lock':
+      if (st.menu) { closeMenu(); lockTimer = setTimeout(() => setLocked(true), SHEET_MS); log('面板收起后锁定…'); break; }
+      setLocked(true); return;
+    case 'skip': st.inSegment = false; st.skipLeft = 0; st.time += 40; closeMenu(); log('已跳到片段末尾'); break;
+    case 'undo': st.undoUntil = 0; st.time -= 40; log('已撤销：回到片段开头，本次不再自动跳过'); break;
+    case 'report': log('报告片段有误（原型不演示）'); break;
+    case 'visual': closeMenu(); log(v + '（原型不演示）'); break;
+  }
+  render();
+}
+function set(k){
+  if (k === 'mode') document.documentElement.dataset.mode = document.documentElement.dataset.mode === 'light' ? 'dark' : 'light';
+  if (k === 'signedIn') st.signedIn = !st.signedIn;
+  if (k === 'voiceOver') { st.voiceOver = !st.voiceOver; showUnlock(); }
+  if (k === 'segment') { st.inSegment = !st.inSegment; st.skipLeft = st.inSegment ? OFFER_MS : 0; log(st.inSegment ? '进入赞助片段：显示「跳过」' : '离开片段：提示立即消失'); }
+  if (k === 'autoskip') { st.inSegment = false; st.time += 40; st.undoUntil = Date.now() + OFFER_MS; log('自动跳过了一段：显示「撤销」'); }
+  if (k === 'reset') { clearTimeout(unlockTimer); clearTimeout(lockTimer); st = fresh(); log('已重置'); }
+  render();
+}
+
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-set]')?.dataset.set; if (k) { set(k); return; }
+  const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
+  const b = e.target.closest('[data-act]'); if (b) { act(b.dataset.act, o); return; }
+  if (st.locked) { log('点屏幕：显示解锁按钮（不解锁）'); showUnlock(); return; }
+  if (o === 'l' && !st.menu && e.target.closest('[data-embed]')) { st.clean = !st.clean; log(st.clean ? '干净观看：只留视频' : '显示控件'); render(); }
+});
+// Offer clock: Skip spends its budget only while it is on screen; a focused offer does not expire.
+setInterval(() => {
+  const focused = document.activeElement?.matches('[data-act="skip"]:focus-visible,[data-act="undo"]:focus-visible,[data-act="report"]:focus-visible');
+  if (shown === 'skip' && !focused) st.skipLeft -= TICK_MS;
+  if (shown === 'undo' && focused) st.undoUntil = Math.max(st.undoUntil, Date.now() + TICK_MS*2);
+  if (offer() !== shown) render();
+}, TICK_MS);
+
+if (q.get('mode') === 'light') document.documentElement.dataset.mode = 'light';
+render();
+if (q.get('locked') === '1') setLocked(true);
+</script>
+</body>
+</html>

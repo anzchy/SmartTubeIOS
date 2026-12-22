@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the iPhone player shows around the video (variant D, docs/design/player-controls-spec.md, #13).
+/// What the iPhone player shows around the video (variant D, docs/design/smarttube-ios-design-style.md §11, #13).
 public enum PlayerChromeMode: Equatable, Sendable {
     /// Navigation, transport and settings are on screen.
     case controls

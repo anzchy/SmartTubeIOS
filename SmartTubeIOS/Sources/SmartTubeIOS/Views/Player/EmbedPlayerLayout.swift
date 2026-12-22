@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Frame math for the iPhone YouTube embed player (variant D, docs/design/player-controls-spec.md, #13).
+/// Frame math for the iPhone YouTube embed player (variant D, docs/design/smarttube-ios-design-style.md §11, #13).
 ///
 /// YouTube's embedded-player requirements forbid app drawn controls over the embed, so the video is a
 /// 16:9 rectangle and every app control lives in the regions around it:

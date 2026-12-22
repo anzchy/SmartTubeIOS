@@ -2,7 +2,7 @@ import Testing
 
 @testable import SmartTubeIOSCore
 
-/// Variant D player states (docs/design/player-controls-spec.md, #13): controls visible, clean viewing, touch locked.
+/// Variant D player states (docs/design/smarttube-ios-design-style.md §11, #13): controls visible, clean viewing, touch locked.
 @Suite("Player chrome states")
 struct PlayerChromeTests {
     private func playing() -> PlayerChrome {

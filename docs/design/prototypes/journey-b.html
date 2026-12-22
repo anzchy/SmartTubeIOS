@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PROTOTYPE · SmartTube iOS 用户旅程(B 方案重绘)</title>
+<title>PROTOTYPE · SmartTube iOS 旅程界面图</title>
 <link rel="stylesheet" href="proto.css">
-<!-- PROTOTYPE (throwaway): every journey screen redrawn in the "B" direction. Structure mirrors ../user-journey/index.html -->
+<script src="player-screens.js"></script>
+<!-- PROTOTYPE (throwaway): the target player screens (J6, J7), plus the archived early "B" redraw of J1–J5 -->
 <style>
 body{display:block;padding:0}
 header,main,nav.toc,footer{max-width:1500px;margin:0 auto;padding-left:40px;padding-right:40px}
@@ -31,29 +32,36 @@ code{background:var(--chip);padding:0 5px;border-radius:5px;font-size:12px}
 footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
 .phone.notab .scroll{bottom:0}
 
-.phone.land{width:844px;height:390px;border-radius:44px;background:#000}
-.phone.land .lbody{position:absolute;inset:0;overflow:hidden;background:#000;color:#fff}
-.mini.l{zoom:.15;width:864px}.big.l{zoom:.5}
+.bezel{display:inline-block;border:8px solid #000;outline:1px solid var(--sep);border-radius:44px;overflow:hidden;text-align:left;background:#000}
+.mini.l{zoom:.17;width:868px}.step.l{width:150px}.big.l{zoom:.46}
+.lane{display:flex;gap:12px;align-items:center;border-top:1px solid var(--sep);padding:10px 0}.lane>b{flex:0 0 118px;font-size:13px}.lane .flow{flex:1;align-items:center}
+.lane .arrow{flex:0 0 84px;margin-top:-30px}.lane .arrow small{display:block;font-size:11px;line-height:1.3}
+.journey a,.card a,.nt a,header a{color:var(--acc)}
+.archive{border:2px dashed #c77700;border-radius:14px;padding:14px 18px;margin:44px 0 0}.archive>h2{margin-top:0}
+.old{margin-left:8px;font:600 11px system-ui;color:#0f0f0f;background:#ffb300;border-radius:6px;padding:1px 6px}
 .sheet{position:absolute;inset:0;background:#0009}.sheet .sp2{position:absolute;left:0;right:0;bottom:0;top:46px;background:var(--bg);border-radius:20px 20px 0 0;overflow:hidden}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:6px auto 0}
 </style>
 <body>
 <header>
- <h1>SmartTube iOS · 用户旅程(B 方案重绘)</h1>
- <p>结构与 <code>../user-journey/index.html</code> 一一对应(J1–J5 旅程、S01–S20 界面),但每个界面都按 B 方向重画:密集的双列卡片 / 紧凑列表行、卡片带边框的分层、外置 Filter、统一空状态、"You"式设置页。依据:<code>../ui-review/</code> 的 Codex + Agy 评审,色彩与组件见 <code>../smarttube-ios-design-style.md</code>。</p>
+ <h1>SmartTube iOS · 旅程界面图</h1>
+ <p>这一页只有<b>播放器</b>（J6 竖屏、J7 横屏）是当前目标设计。J1–J5 的界面以 <a href="../user-journey/index.html">用户旅程</a> 里的真实截图和 <a href="../smarttube-ios-design-style.md">设计文档</a> 为准；页面最下方保留的早期 B 方案仅供参考。</p>
+ <p>播放器画面始终是黑底，不随下面的按钮变化；⋯ 面板（S22、S25）会跟着切换浅色 / 深色。</p>
  <div class="mode"><button data-m="dark" class="on">深色</button><button data-m="light">浅色</button></div>
 </header>
-<nav class="toc"><a href="#journeys">旅程</a><a href="#screens">界面索引</a><a href="#notes">说明与局限</a></nav>
+<nav class="toc"><a href="#journeys">播放器旅程</a><a href="#screens">播放器界面</a><a href="#notes">说明与局限</a><a href="#archive">J1–J5 早期 B 方案（仅供参考）</a></nav>
 <main>
- <section id="journeys"><h2>1 · 用户旅程</h2><p class="sub">与现状相同的五条旅程;缩略图是实时渲染的稿,点击跳到对应界面卡。</p><div id="jr"></div></section>
- <section id="screens"><h2>2 · 界面索引</h2><p class="sub">每张卡:重绘稿、进入方式、相对现状改了什么(括号里是评审依据)。</p><div id="sc"></div></section>
+ <section id="journeys"><h2>1 · 播放器旅程（目标设计）</h2><p class="sub">缩略图和下面的界面卡是同一份代码画的，点击跳到对应界面。</p><div id="jr"></div></section>
+ <section id="screens"><h2>2 · 播放器界面</h2><p class="sub">S18、S22–S34。每张卡：画面、进入方式、规则。</p><div id="sc"></div></section>
  <section id="notes"><h2>3 · 说明与局限</h2>
   <div class="nt">稿件是静态 HTML:渐变色代替真实封面,CSS 画的底栏代替 Liquid Glass,没有 Dynamic Type。它回答"布局和层级对不对",不回答"真机上渲染得怎样"。</div>
-  <div class="nt">B 方案在 Home/Search/Settings 之外的页面(Library、sheet、PIN、播放器等)是我按 B 的原则推演的,评审里没有对应的 A/B/C 对比,请当作建议稿。</div>
-  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18、S22–S26 展示播放器 D 的目标流程。现状模拟器黑屏；D 是静帧原型，真机与嵌入播放器行为待验证。</div>
+  <div class="nt">播放器画面由 <code>player-screens.js</code> 绘制，和可点击的 <a href="player-lock-prototype.html">锁定原型</a> 用的是同一份代码。规格见 <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a>，只针对 iPhone 上的 YouTube 嵌入播放器。</div>
  </section>
+ <section id="archive" class="archive"><h2>J1–J5 · 早期 B 方案，仅供参考</h2>
+  <p class="sub">这是改版前的方向稿，<b>不要照着实现</b>。它和最终决定不同：首页改为单列，设置页保留原生表单且没有快捷方块，标签是胶囊形，搜索没有 Shorts 筛选。当前界面看 <a href="../user-journey/index.html">用户旅程的真实截图</a>。下面的缩略图只是列出界面，不代表操作顺序；设备码是占位文字。</p>
+  <div id="oldj"></div><div id="olds"></div></section>
 </main>
-<footer>PROTOTYPE — throwaway · 色彩 token 见 smarttube-ios-design-style.md · 登录态、iPad、横屏未覆盖</footer>
+<footer>PROTOTYPE — throwaway · 色彩 token 见 smarttube-ios-design-style.md · iPad、原生播放器、小屏和大字号未覆盖</footer>
 
 <script>
 /* ---------- helpers ---------- */
@@ -143,64 +151,74 @@ S.S17={g:'Settings',t:'Settings · Set PIN',tab:null,enter:'S14 › Parental con
 
 const sheetBottom=(behind,body)=>`<div style="position:absolute;inset:0;overflow:hidden"><div style="filter:brightness(.45);pointer-events:none">${behind}</div><div style="position:absolute;left:0;right:0;bottom:0;background:var(--elev);border-radius:16px 16px 0 0;padding-bottom:24px">${body}</div></div>`;
 const shRow=(ic,l,v)=>`<div style="display:flex;align-items:center;gap:18px;min-height:50px;padding:0 18px"><span style="width:22px;text-align:center;font-size:18px">${ic}</span><span style="flex:1">${l}${v?`<span style="color:var(--t2)"> · ${v}</span>`:''}</span></div>`;
-const playerDLink='<a href="player-controls-variants-prototype.html?variant=D&amp;view=both">打开 D 交互原型</a>';
-const playerDSpec='<a href="../player-controls-spec.md">播放器规格</a>';
-const dPicture=(height)=>'<div style="min-height:'+height+'px;background:linear-gradient(135deg,#2b5876,#283b49)" aria-label="视频画面示意"></div>';
-const dButtons=(names)=>names.map(label=>'<span style="min-width:44px;min-height:44px;display:inline-grid;place-items:center;border-radius:22px;background:#3c3c3f;color:#fff;padding:0 6px">'+label+'</span>').join('');
-const dPortrait='<div style="background:#08090a;color:#fff;padding:24px 12px">'+
- '<div style="margin:35px 0 8px;color:#fff">'+VID[0][0]+'<div style="font-size:12px;color:#ccc">@swiftweekly</div></div>'+
- dPicture(185)+'<div style="display:flex;justify-content:center;gap:15px;margin:10px 0">'+dButtons(['−10','▶','+30'])+'</div>'+
- '<div style="display:flex;justify-content:space-between;gap:4px">'+dButtons(['返回','CC','横屏','…'])+'</div></div>';
-S.S18={g:'Player',t:'播放器 D · 竖屏',tab:null,enter:'从 Home 或 Search 点视频卡',
- html:dPortrait,
- chg:['标题和频道贴在视频画面上方。播放操作在画面下方，后退和快进到播放键等距。','底行从左到右为返回、CC、横屏、…。后退与 CC 对齐，快进与横屏对齐。','点横屏进入 J6。'+playerDLink]};
-S.S21={g:'Player',t:'视频 ··· 菜单',tab:null,enter:'任意视频卡右侧的 ···(替代只有长按才出现的 contextMenu)',
- html:sheetBottom(S.S02.html,`<div style="display:flex;gap:10px;padding:14px 18px 10px;align-items:center"><div style="width:96px;flex:none">${th(VID[0],'aspect-ratio:16/9;border-radius:8px')}</div><div class="vt" style="font-weight:600">${VID[0][0]}</div></div><div style="height:.5px;background:var(--sep)"></div>`+shRow('⏭','Play next')+shRow('☰','Add to queue')+shRow('◷','Save to Watch later')+shRow('↗','Share')+shRow('◉','Open channel')+shRow('⊘','Hide this channel')+`<div style="height:.5px;background:var(--sep);margin:4px 0"></div>`+shRow('✕','Cancel')),
+S.S21={g:'Home',t:'视频 ··· 菜单',tab:null,enter:'任意视频卡右侧的 ···(替代只有长按才出现的 contextMenu)',
+ html:sheetBottom(S.S02.html,`<div style="display:flex;gap:10px;padding:14px 18px 10px;align-items:center"><div style="width:96px;flex:none">${th(VID[0],'aspect-ratio:16/9;border-radius:8px')}</div><div class="vt" style="font-weight:600">${VID[0][0]}</div></div><div style="height:.5px;background:var(--sep)"></div>`+shRow('⏭','Play next')+shRow('☰','Add to queue')+shRow('◷','Save to Watch later')+shRow('↗','Share')+shRow('◉','Open channel')+shRow('⊘','Don’t Recommend Channel')+`<div style="height:.5px;background:var(--sep);margin:4px 0"></div>`+shRow('✕','Cancel')),
  tab2:0,
- chg:['卡片上的 ··· 打开底部弹窗,动作就是现有 contextMenu 的那几项(Play next/Queue/Watch later/Share/Open channel/Hide channel)','格式照官方:顶部视频预览 + 带图标的行 + 分割线 + 明确的 Cancel 行;背景 #212121(surfaceElevated)','"Hide this channel" 对应现有 Excluded Channels,不是新功能']};
-const dSettings=shRow('▶','播放速度','1×')+shRow('◖','静音')+shRow('‹','上一条')+shRow('›','下一条')+shRow('✕','关闭');
-S.S22={g:'Player',t:'播放器 D · 竖屏设置',tab:null,enter:'S18 底部右侧点 …',
- html:sheetBottom(dPortrait,dSettings),
- chg:['… 打开应用播放设置，倍速在其中。CC 保留一键切换入口。','浏览器模拟面板。两种播放器实际可用的功能由 #13 验证。'+playerDSpec]};
-const dLandscape=(controls='',locked=false)=>'<div style="position:absolute;inset:0;background:#08090a;color:#fff;display:flex;align-items:stretch;flex-direction:column">'+
- (controls?'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 24px"><span>视频标题 · @swiftweekly</span><span>返回列表　 ↙ 竖屏</span></div>':'')+
- '<div style="display:flex;flex:1;min-height:0;align-items:stretch;justify-content:center"><div style="position:relative;width:75%;background:linear-gradient(135deg,#2b5876,#283b49)">'+
- (locked?'<span aria-label="中央解锁键" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#252527;border-radius:50%;font-size:28px;padding:7px 12px">🔓</span>':'')+
- (controls?'<div style="position:absolute;left:8%;right:8%;bottom:15px;height:3px;background:#fff5;border-left:48px solid #f55" aria-label="模拟进度条"></div>':'')+'</div>'+
- (controls?'<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 18px">'+dButtons(['−10','+30','CC','🔒','…'])+'</div>':'')+'</div></div>';
-S.S23={g:'Player',land:true,t:'播放器 D · 横屏干净观看',enter:'播放中约 3 秒无操作，或在 S24 点视频画面',
- html:dLandscape(),
- chg:['只保留视频。顶部、右栏和进度 UI 一起隐藏，没有「收起控件」或展开把手。','点一下画面恢复 S24。已开启的字幕可以随视频保留。']};
-S.S24={g:'Player',land:true,t:'播放器 D · 横屏控件显示',enter:'S18 点横屏，或 S23 点视频画面',
- html:dLandscape(true),
- chg:['左上标题与频道。右上是返回列表和 ↙ 竖屏。右栏有带方向的短跳转、CC、CC 下方的闭锁和底部 …。','应用控件与嵌入区域分开。原型按模拟的嵌入显隐避免双播放键，实际能力按引擎验证。'+playerDLink]};
-S.S25={g:'Player',land:true,t:'播放器 D · 横屏设置',enter:'S24 点右下 …',
- html:'<div style="position:absolute;inset:0;background:#0a0a0a;color:#fff;display:grid;grid-template-columns:1fr 280px"><div style="background:linear-gradient(135deg,#2b5876,#283b49)"></div><div style="padding:5px 12px"><strong>播放设置</strong>'+dSettings+'</div></div>',
- chg:['… 在右栏底部，原型中与进度条同高。面板示意应用可提供的操作。','#13 在真机验证进度条旁的误触、设置显隐和播放器支持范围。'+playerDSpec]};
-S.S26={g:'Player',land:true,t:'播放器 D · 口袋防误触',enter:'S24 点右侧 CC 下方的闭锁',
- html:dLandscape('',true),
- chg:['当时正在播放就继续播放，画面中央只留开锁键。其他触摸或手势不会暂停、跳转、拖进度或唤出控件。','点中央开锁回到 S24。这个状态是播放器触控锁。真机是否能在嵌入播放器里支持相同体验，由 #13 验证。']};
-S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › Feed layout › Excluded channels',
- html:nav('‹ Feed layout','Excluded Channels')+empty('⊘','No excluded channels','Hide a channel from its ··· menu on any video card.'),
- chg:['空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
+ chg:['卡片上的 ··· 打开底部弹窗,这里只是示例；实际有哪些动作由 App 的 VideoActionPolicy 决定，游客和登录后不同','格式照官方:顶部视频预览 + 带图标的行 + 分割线 + 明确的 Cancel 行;背景 #212121(surfaceElevated)','"Don’t Recommend Channel" 会从推荐里去掉这个频道，和 S19 的 Excluded Channels（不跳过赞助）是两回事']};
+S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › SponsorBlock › Excluded Channels',
+ html:nav('‹ SponsorBlock','Excluded Channels')+empty('⊘','No Excluded Channels','Open a channel and tap “Exclude from SponsorBlock” to add it here.','Find channels'),
+ chg:['这里的频道不自动跳过赞助片段，不影响推荐','空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
 S.S20={g:'Settings',t:'Settings · Accent Color',tab:'Settings',enter:'S14 › Appearance › Accent Color',
  html:nav('‹ Appearance','Accent Color')+grp('',[['YouTube Blue','var(--acc)',1],['Red','#ff3b30'],['Orange','#ff9500'],['Green','#34c759'],['Teal','#30b0c7'],['Purple','#af52de'],['Pink','#ff2d55']].map(([n,c,s])=>`<div style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-top:.5px solid var(--sep)"><i style="width:18px;height:18px;border-radius:9px;background:${c}"></i><span style="flex:1">${n}</span>${s?'<span style="color:var(--acc)">✓</span>':''}</div>`).join(''),'The accent applies to links and toggles. Buttons and chips keep fixed high-contrast colours.'),
  chg:['11 项长弹窗菜单改为原生选择列表,保留色点与勾选','Default 与 Blue 重复的问题消失:默认就是 YouTube Blue','脚注说明主按钮/chip 不跟随 accent(保证对比度)']};
 
+/* ---------- player (YouTube embed, issue #34): drawn by player-screens.js, shared with player-lock-prototype.html ---------- */
+const playerLink='<a href="player-lock-prototype.html">打开可点击的锁定原型</a>';
+const playerSpec='<a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a>';
+const P=(o,st)=>'<div class="'+(o==='p'?'plp':'pll')+'">'+PlayerScreens[o==='p'?'portrait':'landscape'](st)+'</div>';
+const reveal='点屏幕任意处，解锁按钮再出现并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。';
+const verify='点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。';
+const a11y='VoiceOver 或切换控制开启时不自动隐藏；隐藏期间，键盘和辅助功能仍能找到「显示解锁按钮」。';
+const pl=(id,o,t,enter,st,chg)=>{S[id]={g:o==='p'?'Player · 竖屏':'Player · 横屏',player:o,t:'播放器 · '+t,enter,html:P(o,st),chg}};
+pl('S18','p','竖屏','点视频的缩略图或标题',{},['视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。三个圆按钮 48pt，快退 / 快进离播放键中心 90pt，视频到这一行 24pt。','‹ 和 ⋯ 是没有底色的纯图标，点击区域 44pt。没有 CC（用 YouTube 嵌入自带的）、没有旋转按钮（系统自动旋转）。','锁在 ⋯ 面板第一项（S22）。视频上不画任何东西。'+playerLink]);
+pl('S22','p','竖屏 ⋯ 面板','S18 点 ⋯',{menu:'root'},['从视频下沿弹出的底部面板，不盖住视频。跟随 App 的浅色 / 深色。','顺序：锁定控制 → 跳过赞助（仅在片段内）→ 播放速度、上一个、下一个 → 赞、踩（仅登录后）→ 睡眠定时器、分享、评论、章节、循环播放。面板可滚动。','点「锁定控制」：面板完全收起后才锁定，进入 S27。点「完成」或下滑：回到 S18，不锁定。'+playerSpec]);
+pl('S31','p','竖屏 SponsorBlock 跳过','S18 播放进入「显示跳过按钮」类片段',{offer:'skip'},['播放行下方 12pt，靠右：报告按钮（44pt 点击区域）+「跳过赞助」。播放行不动。','累计<b>显示</b> 5 秒后消失；锁定、打开面板或被「撤销」占用时暂停计时，离开片段立即消失。之后在 S22 仍可跳过。']);
+pl('S32','p','竖屏 SponsorBlock 撤销','S18 自动跳过了一段',{offer:'undo',time:85},['同一位置显示「已跳过赞助 — 撤销」。从自动跳过起算 5 秒，暂停、锁定或打开面板都不延长。','点撤销回到片段开头，本次播完前不再自动跳过。撤销优先于跳过。']);
+pl('S27','p','竖屏已锁定','S22 点「锁定控制」',{locked:true},['标题和整行控件隐藏，视频位置不变。原播放行的位置居中显示「解锁控制」：40% 白底 + 纯白图标和文字（对比度 5.74:1）。','视频继续播放，嵌入画面不接收触摸。点「解锁控制」回到 S18。锁定时不出 SponsorBlock 提示。','2 秒后淡出，进入 S29。'+a11y]);
+pl('S29','p','竖屏锁定，解锁已隐藏','S27 停留 2 秒没有操作',{locked:true,unlockHidden:true},['只剩视频，继续播放。',reveal+'回到 S27。',verify]);
+pl('S24','l','横屏控件','系统旋转进入横屏，或 S23 点视频画面',{},['右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯。中间四个 38pt 圆按钮（点击区域 44pt）间距 31pt，整组竖直居中。','‹ 和 ⋯ 是没有底色、没有描边的纯图标。返回列表用 ‹，和竖屏一致。','点锁进入 S26；点 ⋯ 打开 S25；点视频画面进入 S23。'+playerLink]);
+pl('S25','l','横屏 ⋯ 面板','S24 点 ⋯',{menu:'root'},['不透明的全屏面板，视频不会露在下面，播放继续。跟随 App 的浅色 / 深色。','内容和竖屏相同，但没有「锁定控制」（锁在右侧栏）。点「完成」回到 S24。'+playerSpec]);
+pl('S23','l','横屏干净观看','S24 播放中约 3 秒无操作，或点视频画面',{clean:true},['只保留视频，右侧栏一起隐藏。点画面回到 S24。']);
+pl('S28','l','横屏 SponsorBlock 跳过','S24 播放进入「显示跳过按钮」类片段',{offer:'skip'},['提示<b>暂时占用 ⋯ 的位置</b>，其他按钮都不动。浅色实心圆 +「跳到末尾」图标 ›|，和「下一个视频」▶| 区分开。','计时规则同 S31。提示消失后 ⋯ 立即回来，⋯ 面板里仍可跳过。','按住 ⋯ 或面板打开时不替换，按下的动作不会变成另一个。横屏没有报告按钮。']);
+pl('S33','l','横屏 SponsorBlock 撤销','S24 自动跳过了一段',{offer:'undo',time:85},['同一位置显示撤销图标（向左回转的箭头）。计时规则同 S32。']);
+pl('S34','l','横屏干净观看 + 提示','S23 播放进入片段',{clean:true,offer:'skip'},['提示单独出现在原来的位置，不会唤出整条右侧栏。撤销同理。']);
+pl('S26','l','横屏已锁定','S24 点 +30 下方的锁',{locked:true},['除解锁按钮外全部隐藏（包括 ‹ 和 ⋯）。解锁按钮在右侧栏竖直正中：40% 白底 + 纯白图标。点它回到 S24。','2 秒后淡出，进入 S30。'+a11y,'旋转、切到后台再回来都保持锁定；耳机和锁屏控制仍可用。']);
+pl('S30','l','横屏锁定，解锁已隐藏','S26 停留 2 秒没有操作',{locked:true,unlockHidden:true},['画面和 S23 一样只有视频，但仍是锁定状态，不会唤出整条右侧栏，也不出 SponsorBlock 提示。',reveal+'回到 S26。',verify]);
+
 /* ---------- journeys ---------- */
-const J=[
- ['J1 · 游客首次打开并浏览','目标:不登录也能看到内容。现在默认就是 Recommended。',['S01','S02','S03','S21','S18']],
- ['J2 · 搜索并播放','目标:找到一个视频并打开。',['S07','S08','S09','S18','S22']],
- ['J3 · 登录(设备码)','目标:用 Google 账号登录。入口:Home 横幅、Settings 头部、Library 空态,全部同一个 sheet。',['S01','S04','S05','S06']],
- ['J4 · 资料库(Library)','目标:管理订阅、历史、播放列表和 RSS。',['S10','S11','S12','S13']],
- ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']],
- ['J6 · 横屏观看与口袋防误触（D 版）','进入横屏后，可在显示与隐藏控件之间切换，或点 CC 下方的锁进入防误触。解锁后回到显示控件。',['S18','S24','S23','S25','S26']]];
-const ph=(k)=>{const s=S[k];if(s.land)return `<div class="phone land"><div class="lbody">${s.html}</div></div>`;return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
+// Player journeys: each lane is one real path; a string is the action on the arrow. S01–S17 and S19–S21 are archived.
+const PJ=[
+ ['J6','J6 · 竖屏观看与锁定','视频下方一行控件；锁在 ⋯ 面板第一项。每一行是一条可以真实走通的路径。',[
+  ['锁定',['S18','点 ⋯','S22','点「锁定控制」','S27','2 秒','S29','点屏幕','S27','点「解锁控制」','S18']],
+  ['⋯ 面板',['S18','点 ⋯','S22','点「完成」','S18']],
+  ['SponsorBlock 跳过',['S18','进入片段','S31','跳过 / 5 秒 / 离开片段','S18']],
+  ['SponsorBlock 撤销',['S18','自动跳过','S32','撤销 / 5 秒','S18']]]],
+ ['J7','J7 · 横屏观看与锁定','系统旋转进入横屏，锁定状态和 J6 相互保持。',[
+  ['进入与干净观看',['S18','旋转','S24','约 3 秒 / 点画面','S23','点画面','S24']],
+  ['锁定',['S24','点锁','S26','2 秒','S30','点屏幕','S26','点解锁','S24']],
+  ['⋯ 面板',['S24','点 ⋯','S25','点「完成」','S24']],
+  ['SponsorBlock 跳过',['S24','进入片段','S28','跳过 / 5 秒 / 离开片段','S24']],
+  ['SponsorBlock 撤销',['S24','自动跳过','S33','撤销 / 5 秒','S24']],
+  ['干净观看时的提示',['S23','进入片段','S34','跳过 / 5 秒 / 离开片段','S23']]]]];
+const OLD=[
+ ['J1 · 游客首次打开并浏览',['S01','S02','S03','S21']],
+ ['J2 · 搜索',['S07','S08','S09']],
+ ['J3 · 登录(设备码)',['S04','S05','S06']],
+ ['J4 · 资料库(Library)',['S10','S11','S12','S13']],
+ ['J5 · 设置',['S14','S15','S16','S17','S19','S20']]];
+const ph=(k)=>{const s=S[k];if(s.player)return `<div class="bezel">${s.html}</div>`;return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
 window.tabbar=function(on){return '<div class="tabbar">'+[['Home','⌂'],['Search','⌕'],['Library','▤'],['Settings','⚙']].map(t=>'<div class="tab '+(t[0]===on?'on':'')+'"><i>'+t[1]+'</i>'+t[0]+'</div>').join('')+'</div>'};
+const land=k=>S[k].player==='l'?'l':'';
+// Thumbnails are links, so the drawn buttons inside them must not be focusable.
+const thumb=k=>`<div class="step ${land(k)}"><a href="#${k}"><div class="mini ${land(k)}" inert>${ph(k)}</div><div class="cap">${k} ${S[k].t.replace('播放器 · ','').split(' · ').pop()}</div></a></div>`;
+const card=k=>{const s=S[k];return `<article class="card" id="${k}"><div class="shot"><div class="big ${land(k)}" inert>${ph(k)}</div></div><div class="body"><h4><span class="id">${k}</span>${s.t}${s.player?'':'<span class="old">早期 B 方案</span>'}</h4><dl><dt>进入</dt><dd>${s.enter}</dd><dt>${s.player?'说明':'改动'}</dt><dd><ul>${s.chg.map(c=>`<li>${c}</li>`).join('')}</ul></dd></dl></div></article>`};
+const group=(g,ids)=>`<div class="grp">${g}</div><div class="grid">${ids.map(card).join('')}</div>`;
 function build(){
- document.getElementById('jr').innerHTML=J.map(([t,g,ids])=>`<div class="journey"><h3>${t}</h3><p class="goal">${g}</p><div class="flow">${ids.map((id,i)=>`${i?'<div class="arrow">→</div>':''}<div class="step"><a href="#${id}"><div class="mini ${S[id].land?'l':''}">${ph(id)}</div><div class="cap">${id} ${S[id].t.split(' · ').pop()}</div></a></div>`).join('')}</div></div>`).join('');
- const groups=['Home','Search','Library','Settings','Player'];
- document.getElementById('sc').innerHTML=groups.map(g=>`<div class="grp">${g}</div><div class="grid">${Object.keys(S).filter(k=>S[k].g===g).sort().map(k=>{const s=S[k];return `<article class="card" id="${k}"><div class="shot"><div class="big ${s.land?'l':''}">${ph(k)}</div></div><div class="body"><h4><span class="id">${k}</span>${s.t}</h4><dl><dt>进入</dt><dd>${s.enter}</dd><dt>改动</dt><dd><ul>${s.chg.map(c=>`<li>${c}</li>`).join('')}</ul></dd></dl></div></article>`}).join('')}</div>`).join('');
+ document.getElementById('jr').innerHTML=PJ.map(([id,t,g,lanes])=>`<div class="journey" id="${id}"><h3>${t}</h3><p class="goal">${g}</p>${lanes.map(([name,path])=>`<div class="lane"><b>${name}</b><div class="flow">${path.map(x=>S[x]?thumb(x):`<div class="arrow"><small>${x}</small>→</div>`).join('')}</div></div>`).join('')}</div>`).join('');
+ const of=o=>Object.keys(S).filter(k=>S[k].player===o);
+ document.getElementById('sc').innerHTML=group('竖屏',of('p'))+group('横屏',of('l'));
+ document.getElementById('oldj').innerHTML=OLD.map(([t,ids])=>`<div class="journey"><h3>${t}</h3><div class="flow">${ids.map(thumb).join('')}</div></div>`).join('');
+ document.getElementById('olds').innerHTML=['Home','Search','Library','Settings'].map(g=>group(g,Object.keys(S).filter(k=>S[k].g===g).sort())).join('');
 }
 function mode(m){document.documentElement.dataset.mode=m;document.body.dataset.mode=m;document.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));history.replaceState(null,'','?mode='+m+location.hash)}
 document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>mode(b.dataset.m));

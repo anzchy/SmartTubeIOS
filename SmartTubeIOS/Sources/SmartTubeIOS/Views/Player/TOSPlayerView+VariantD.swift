@@ -5,7 +5,7 @@ import UIKit
 
 // MARK: - Variant D on the YouTube embed player (#13)
 //
-// iPhone control layout from docs/design/player-controls-spec.md, adapted to the embed.
+// iPhone control layout from docs/design/smarttube-ios-design-style.md §11, adapted to the embed.
 //
 // YouTube's embedded-player requirements forbid app drawn controls, overlays, toasts and
 // touch-blocking layers over the embedded player, so every control the app draws sits OUTSIDE
@@ -22,7 +22,7 @@ import UIKit
 // While locked the embed's container stops taking touches (`YouTubeWebPlayerView.touchesEnabled`) and
 // every other app control and swipe is off; nothing is drawn over the video. This disables YouTube's
 // own controls for as long as the user keeps the lock on, a deliberate, user-initiated exception
-// recorded in docs/design/player-controls-spec.md.
+// recorded in docs/design/smarttube-ios-design-style.md §11.
 //
 // Limits against the spec:
 //  - No app title over the landscape video (YouTube draws its own).

@@ -1,6 +1,6 @@
 # UI polish: implementation plan
 
-Source material: [Codex + Agy review](ui-review/README.md) · [design style](smarttube-ios-design-style.md) · [official YouTube reference](youtube-ios-reference.md) · [B-direction journey prototype](prototypes/journey-b.html).
+Source material: [Codex + Agy review](research/ui-review/README.md) · [design style](smarttube-ios-design-style.md) · [official YouTube reference](research/youtube-ios-reference.md) · [B-direction journey prototype](prototypes/journey-b.html).
 
 **Issues (created 2026-12-19 on `anzchy/SmartTubeIOS`):** epic #15; children in order: #2 design-system foundation · #3 Settings nav bar + confirmations · #4 video card · #5 thumbnail states · #6 Home · #7 Search · #8 overflow sheet · #9 empty state / Library / RSS / sign-in · #10 PIN keypad · #11 Settings restructure · #12 tab-bar spike · #13 watch-page and landscape-player spike · #14 accessibility pass. The `#A1…#A13` markers in the text below are placeholders for these numbers (A1 = #2 … A13 = #14).
 
@@ -18,7 +18,7 @@ Line numbers below are from commit `5a0d5b1` of branch `worktree-ui-journey` and
 
 Goal: in dark mode, make it obvious what to tap to open a video; fix the button/layout problems found in the journey review; adopt a small design system derived from the official YouTube palette.
 
-Evidence: [review](ui-review/README.md), [design style](smarttube-ios-design-style.md), [official app reference](youtube-ios-reference.md) (dark values sampled from the official app), [redrawn journey](prototypes/journey-b.html).
+Evidence: [review](research/ui-review/README.md), [design style](smarttube-ios-design-style.md), [official app reference](research/youtube-ios-reference.md) (dark values sampled from the official app), [redrawn journey](prototypes/journey-b.html).
 
 Child issues (order = suggested delivery order):
 - [ ] #A1 Design-system foundation (colors, metrics, button styles)
