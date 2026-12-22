@@ -124,4 +124,34 @@ struct TOSControlSpacingTests {
         #expect(offset - radius >= radius, "Seek must not overlap play")
         #expect(width / 2 - offset - radius >= 44, "Seek must not reach the 44 pt Back target")
     }
+
+    @Test("Landscape: full spacing on a 16e-size band and taller", arguments: [355, 369, 372, 393, 440])
+    func bandFullSpacing(height: CGFloat) {
+        #expect(TOSControlSpacing.bandGroupSpacing(height: height) == 25)
+    }
+
+    @Test(
+        "Landscape: short bands shrink the spacing evenly",
+        arguments: [(340, 20), (320, 40.0 / 3), (295, 5), (280, 0)])
+    func bandShrinks(height: CGFloat, expected: CGFloat) throws {
+        let spacing = try #require(TOSControlSpacing.bandGroupSpacing(height: height))
+        #expect(abs(spacing - expected) < 0.001)
+    }
+
+    @Test("Landscape: the group and both ends always fit, with no jump in spacing")
+    func bandAlwaysFits() throws {
+        var previous: CGFloat = 0
+        for height in stride(from: CGFloat(280), through: 440, by: 1) {
+            let spacing = try #require(TOSControlSpacing.bandGroupSpacing(height: height))
+            let group = 4 * 44 + 3 * spacing
+            #expect((height - group) / 2 - 44 >= 8 - 0.001, "The centred group must clear both ends")
+            #expect(spacing >= previous && spacing - previous <= 0.34)
+            previous = spacing
+        }
+    }
+
+    @Test("Landscape: below 280 pt the band scrolls", arguments: [279, 200, 0])
+    func bandScrolls(height: CGFloat) {
+        #expect(TOSControlSpacing.bandGroupSpacing(height: height) == nil)
+    }
 }

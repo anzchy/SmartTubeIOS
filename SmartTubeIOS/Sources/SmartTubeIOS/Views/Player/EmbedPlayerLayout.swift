@@ -60,6 +60,21 @@ enum TOSControlSpacing {
     static func portraitSeekOffset(width: CGFloat) -> CGFloat {
         seekOffset * min(1, max(0, width) / fullSeekOffsetWidth)
     }
+
+    static let bandTarget: CGFloat = AppMetrics.minTouchTarget
+    /// Between 44 pt targets, which leaves 31 pt between the 38 pt circles.
+    static let bandGroupSpacing: CGFloat = 25
+    /// Least room between the centred group and the controls at the band's ends.
+    static let bandEndGap: CGFloat = 8
+
+    /// Shortest band that holds six targets without scrolling: return, seek, play, seek, lock, More.
+    static let minimumBandHeight = 6 * bandTarget + 2 * bandEndGap
+
+    /// Spacing inside the four-button group. Shrinks evenly on short bands; nil when the band must scroll.
+    static func bandGroupSpacing(height: CGFloat) -> CGFloat? {
+        guard height >= minimumBandHeight else { return nil }
+        return min(bandGroupSpacing, (height - minimumBandHeight) / 3)
+    }
 }
 
 /// The four columns the native player's portrait transport row and action row share (variant D, #13), so each

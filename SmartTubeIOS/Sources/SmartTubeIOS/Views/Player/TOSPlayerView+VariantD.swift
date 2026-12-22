@@ -40,15 +40,11 @@ enum TOSDMetrics {
     static let bandWidth: CGFloat = PlayerDMetrics.target + 2 * AppMetrics.Spacing.small
     /// Visible diameter of a band button; the hit area stays 44 pt.
     static let bandIconDiameter: CGFloat = 38
-    static let railSpacing: CGFloat = 4
-    static let tightRailSpacing: CGFloat = 2
     /// Portrait: video to transport row, and transport row to SponsorBlock prompt.
     static let rowGap: CGFloat = AppMetrics.Spacing.xLarge
     static let promptGap: CGFloat = AppMetrics.Spacing.medium
     /// Portrait play and seek circles, which also set the row's height.
     static let portraitDiameter: CGFloat = PlayerDMetrics.transportDiameter
-    /// Scroll anchor on the lock, so a scrolling control column can keep Unlock in view.
-    static let lockScrollAnchor = "tosPlayer.lockScrollAnchor"
 }
 
 extension TOSPlayerView {
@@ -386,9 +382,10 @@ extension TOSPlayerView {
                 .accessibilityAction { variantDBandTap() }
                 .accessibilityIdentifier("tosPlayer.revealControlsButton")
                 .accessibilityHidden(chrome.mode != .clean)
-            // Locked, the rail stays so Unlock keeps its place under +30; everything else on it hides.
-            if chrome.mode == .controls || variantDLocked {
-                bandRail(vm: vm)
+            if variantDLocked {
+                bandUnlockButton
+            } else if chrome.mode == .controls {
+                bandControls(vm: vm, height: region.height).transition(.opacity)
             } else if bandPrompt(vm: vm) {
                 // Clean viewing hides the rail, but a time-limited SponsorBlock prompt is still offered
                 // here: the band is outside the embed.
@@ -404,84 +401,68 @@ extension TOSPlayerView {
         .offset(x: region.minX, y: region.minY)
     }
 
-    /// The rail fits the shortest safe height by tightening its spacing, then by scrolling.
-    private func bandRail(vm: TOSPlayerViewModel) -> some View {
-        ViewThatFits(in: .vertical) {
-            bandRailContent(vm: vm, spacing: TOSDMetrics.railSpacing, flexible: true)
-            bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: true)
-            lockSafeScroll {
-                bandRailContent(vm: vm, spacing: TOSDMetrics.tightRailSpacing, flexible: false)
-            }
-        }
-        .transition(.opacity)
-    }
-
-    /// The scroll fallback for controls that don't fit. While locked a swipe must not move Unlock, so the
-    /// scroll view stops scrolling and brings Unlock into view (also after a rotation rebuilds it).
-    private func lockSafeScroll(@ViewBuilder content: () -> some View) -> some View {
-        let locked = variantDLocked
-        let rows = content()
-        return ScrollViewReader { proxy in
-            ScrollView(showsIndicators: false) { rows }
-                .scrollDisabled(locked)
-                .onAppear { if locked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) } }
-                .onChange(of: locked) { _, nowLocked in
-                    if nowLocked { proxy.scrollTo(TOSDMetrics.lockScrollAnchor, anchor: .center) }
-                }
-        }
-    }
-
-    private func bandRailContent(vm: TOSPlayerViewModel, spacing: CGFloat, flexible: Bool) -> some View {
-        VStack(spacing: spacing) {
-            bandButton(
-                symbol: AppSymbol.returnToList, label: String(localized: "Return to list", bundle: .module),
-                id: "tosPlayer.returnToListButton", filled: false
-            ) { variantDBack() }
-            .hiddenWhileLocked(variantDLocked)
-            if flexible { Spacer(minLength: 0) }
-            Group {
-                railSeekButton(vm: vm, forward: false)
-                playPauseButton(vm: vm, diameter: PlayerDMetrics.target)
-                railSeekButton(vm: vm, forward: true)
-            }
-            .hiddenWhileLocked(variantDLocked)
-            railLockButton
-            // One prompt slot, under the lock: a SponsorBlock prompt while it is on offer. The slot is always
-            // reserved so a prompt coming or going never moves the lock (or Unlock while locked).
+    /// Return to list and More at the band's ends, the transport and lock group centred between them. The
+    /// spacing depends only on the band's height; a band too short for all six scrolls.
+    @ViewBuilder
+    private func bandControls(vm: TOSPlayerViewModel, height: CGFloat) -> some View {
+        if let spacing = TOSControlSpacing.bandGroupSpacing(height: height) {
             ZStack {
-                Color.clear.frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                if bandPrompt(vm: vm) {
-                    bandPromptView(vm: vm).hiddenWhileLocked(variantDLocked)
+                bandGroup(vm: vm, spacing: spacing)
+                VStack {
+                    returnToListButton
+                    Spacer(minLength: 0)
+                    bandEndSlot(vm: vm)
                 }
             }
-            if flexible { Spacer(minLength: 0) }
-            variantDMoreButton
-                .hiddenWhileLocked(variantDLocked)
+            .frame(height: height)
+        } else {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    returnToListButton
+                    bandGroup(vm: vm, spacing: 0)
+                    bandEndSlot(vm: vm)
+                }
+            }
         }
     }
 
-    /// The rail's lock, under +30. Locked, it turns into the brand-red Unlock in the same place.
-    private var railLockButton: some View {
-        let locked = variantDLocked
-        let id = locked ? "tosPlayer.touchUnlockButton" : "tosPlayer.touchLockButton"
-        return Button {
-            if locked { variantDUnlock() } else { variantDLock() }
+    private var returnToListButton: some View {
+        plainButton(
+            symbol: AppSymbol.chevronLeft, label: String(localized: "Return to list", bundle: .module),
+            id: "tosPlayer.returnToListButton"
+        ) { variantDBack() }
+    }
+
+    private func bandGroup(vm: TOSPlayerViewModel, spacing: CGFloat) -> some View {
+        VStack(spacing: spacing) {
+            seekButton(vm: vm, forward: false, diameter: TOSDMetrics.bandIconDiameter)
+            playPauseButton(vm: vm, diameter: TOSDMetrics.bandIconDiameter)
+            seekButton(vm: vm, forward: true, diameter: TOSDMetrics.bandIconDiameter)
+            bandButton(
+                symbol: AppSymbol.touchLock, label: String(localized: "Lock controls", bundle: .module),
+                id: AccessibilityID.TOSPlayer.touchLock
+            ) { variantDLock() }
+        }
+    }
+
+    /// The band's bottom slot: a SponsorBlock prompt while one is offered, otherwise More. Until #41 this has no
+    /// protection against the prompt arriving under a finger.
+    @ViewBuilder
+    private func bandEndSlot(vm: TOSPlayerViewModel) -> some View {
+        if bandPrompt(vm: vm) { bandPromptView(vm: vm) } else { variantDMoreButton }
+    }
+
+    /// Unlock, centred on the band while everything else on it is hidden.
+    private var bandUnlockButton: some View {
+        Button {
+            variantDUnlock()
         } label: {
-            Image(systemName: locked ? AppSymbol.touchUnlock : AppSymbol.touchLock)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: TOSDMetrics.bandIconDiameter, height: TOSDMetrics.bandIconDiameter)
-                .background(locked ? AppColor.brandRed : PlayerDMetrics.neutralFill, in: Circle())
-                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                .contentShape(Rectangle())
+            iconCircle(AppSymbol.touchUnlock, diameter: TOSDMetrics.bandIconDiameter, fill: AppColor.brandRed)
         }
         .buttonStyle(.plain)
-        .id(TOSDMetrics.lockScrollAnchor)
-        .focused($focusedControl, equals: id)
-        .accessibilityLabel(
-            locked ? Text("Unlock controls", bundle: .module) : Text("Lock controls", bundle: .module)
-        )
-        .accessibilityIdentifier(id)
+        .focused($focusedControl, equals: AccessibilityID.TOSPlayer.touchUnlock)
+        .accessibilityLabel(Text("Unlock controls", bundle: .module))
+        .accessibilityIdentifier(AccessibilityID.TOSPlayer.touchUnlock)
     }
 
     /// Draws the active SponsorBlock prompt as an icon button; false when there is none.
@@ -489,15 +470,14 @@ extension TOSPlayerView {
     private func bandPromptView(vm: TOSPlayerViewModel) -> some View {
         if case .skip(let seg) = vm.sponsorOffer {
             bandButton(
-                symbol: AppSymbol.skipSegment, label: skipLabel(for: seg.category), id: "tosPlayer.skipToast",
-                filled: true
+                symbol: AppSymbol.skipSegment, label: skipLabel(for: seg.category), id: "tosPlayer.skipToast"
             ) {
                 vm.skipSponsorSegment()
             }
         } else if case .undo(let seg) = vm.sponsorOffer {
             bandButton(
                 symbol: AppSymbol.undoSkip, label: "\(skippedLabel(for: seg.category)) — Undo",
-                id: "tosPlayer.undoAutoSkipToast", filled: true
+                id: "tosPlayer.undoAutoSkipToast"
             ) { vm.undoAutoSkip() }
         }
     }
@@ -509,31 +489,26 @@ extension TOSPlayerView {
     // MARK: Shared pieces
 
     private func iconCircle(
-        _ symbol: String, diameter: CGFloat, filled: Bool = true, font: CGFloat = 17
-    )
-        -> some View
-    {
+        _ symbol: String, diameter: CGFloat, font: CGFloat = 17, fill: Color = PlayerDMetrics.neutralFill
+    ) -> some View {
         Image(systemName: symbol)
             .font(.system(size: font, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: diameter, height: diameter)
-            .background(filled ? PlayerDMetrics.neutralFill : .clear, in: Circle())
-            .overlay(
-                Circle().stroke(.white.opacity(filled ? 0 : 0.8), lineWidth: AppMetrics.borderWidth)
-            )
+            .background(fill, in: Circle())
             .frame(width: max(diameter, PlayerDMetrics.target), height: max(diameter, PlayerDMetrics.target))
             .contentShape(Rectangle())
     }
 
     /// A 44 pt band control, icon only; the accessibility label carries the name.
     private func bandButton(
-        symbol: String, label: String, id: String, filled: Bool, action: @escaping () -> Void
+        symbol: String, label: String, id: String, action: @escaping () -> Void
     ) -> some View {
         Button {
             chromeActivity += 1
             action()
         } label: {
-            iconCircle(symbol, diameter: TOSDMetrics.bandIconDiameter, filled: filled)
+            iconCircle(symbol, diameter: TOSDMetrics.bandIconDiameter)
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: id)
@@ -571,7 +546,7 @@ extension TOSPlayerView {
         } label: {
             iconCircle(
                 playing ? AppSymbol.pause : AppSymbol.play,
-                diameter: max(diameter - (diameter > PlayerDMetrics.target ? 0 : 6), TOSDMetrics.bandIconDiameter),
+                diameter: diameter,
                 font: diameter > PlayerDMetrics.target ? 24 : 17
             )
         }
@@ -592,8 +567,10 @@ extension TOSPlayerView {
             : String(localized: "Back \(seconds) seconds", bundle: .module)
     }
 
-    /// Portrait seek: the numbered SF Symbol glyph.
-    private func seekButton(vm: TOSPlayerViewModel, forward: Bool) -> some View {
+    /// Seek by the configured interval, with the numbered glyph.
+    private func seekButton(
+        vm: TOSPlayerViewModel, forward: Bool, diameter: CGFloat = TOSDMetrics.portraitDiameter
+    ) -> some View {
         let seconds = seekSeconds(forward: forward)
         return Button {
             chromeActivity += 1
@@ -601,29 +578,7 @@ extension TOSPlayerView {
         } label: {
             iconCircle(
                 forward ? AppSymbol.seekForward(seconds) : AppSymbol.seekBack(seconds),
-                diameter: TOSDMetrics.portraitDiameter, font: 24)
-        }
-        .buttonStyle(.plain)
-        .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
-        .accessibilityLabel(seekLabel(forward: forward))
-        .accessibilityIdentifier(forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
-    }
-
-    /// Landscape seek: the explicit signed value on the rail.
-    private func railSeekButton(vm: TOSPlayerViewModel, forward: Bool) -> some View {
-        let seconds = seekSeconds(forward: forward)
-        return Button {
-            chromeActivity += 1
-            vm.seekRelative(forward ? Double(seconds) : -Double(seconds))
-        } label: {
-            Text(forward ? "+\(seconds)" : "\u{2212}\(seconds)")
-                .font(.callout.weight(.bold).monospacedDigit())
-                .foregroundStyle(.white)
-                .minimumScaleFactor(0.6)
-                .frame(width: TOSDMetrics.bandIconDiameter, height: TOSDMetrics.bandIconDiameter)
-                .background(PlayerDMetrics.neutralFill, in: Circle())
-                .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)
-                .contentShape(Rectangle())
+                diameter: diameter, font: diameter > PlayerDMetrics.target ? 24 : 20)
         }
         .buttonStyle(.plain)
         .focused($focusedControl, equals: forward ? "tosPlayer.seekForwardButton" : "tosPlayer.seekBackButton")
@@ -637,21 +592,6 @@ extension TOSPlayerView {
         plainButton(
             symbol: AppSymbol.more, label: String(localized: "More", bundle: .module), id: "tosPlayer.moreButton"
         ) { moreSheet = .more }
-    }
-}
-
-extension View {
-    /// Hides a player control in place while the touch lock is on: invisible, untappable and out of VoiceOver,
-    /// without moving the controls that stay (the lock keeps its position).
-    @ViewBuilder
-    fileprivate func hiddenWhileLocked(_ locked: Bool) -> some View {
-        if locked {
-            // `hidden()` keeps the layout slot but takes the view out of rendering, hit testing and the
-            // accessibility tree (opacity 0 alone leaves the element queryable).
-            hidden().disabled(true).accessibilityHidden(true)
-        } else {
-            self
-        }
     }
 }
 
