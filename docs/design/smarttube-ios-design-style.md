@@ -18,9 +18,9 @@ Contents: [Principles](#1-principles) · [Color](#2-color-tokens) · [Typography
 
 ## 1. Principles
 
-1. **Tappable things look tappable.** A video card is one primary target (thumbnail + title). Channel and `⋮` are separate controls. Every target ≥ 44×44 pt and has a pressed state.
+1. **Tappable things look tappable.** A video card is one primary target (thumbnail + title). Channel and `···` are separate controls. Every target ≥ 44×44 pt and has a pressed state.
 2. **Neutral canvas, one accent.** Surfaces are neutral grays. Blue is the only interactive color. Red is a media accent, never a button or link color.
-3. **Surfaces separate by lightness, not by black.** Dark canvas is `#0F0F0F`, not `#000`; cards and placeholders sit one step above.
+3. **Surfaces separate by lightness, not by black.** Dark canvas is `#0F0F0F`, not `#000`; cards and placeholders sit one step above. The player is the exception: it is `#000` with white controls in both light and dark mode ([§11](#11-player-controls-variant-d)).
 4. **Text hierarchy has two levels only** (primary / secondary). No `.tertiary` for anything the user must read.
 5. **Native first.** Keep system `Form`, `Toggle`, `Picker`, sheets and `TabView`. Custom styling is limited to video cards, chips, CTAs, empty states.
 6. **One component per concept.** One empty-state, one primary button, one chip bar, one sign-in presentation (sheet).
@@ -44,7 +44,8 @@ Contrast computed with the WCAG relative-luminance formula (re-checked for this 
 | `ctaFill` / `ctaText` | `#0F0F0F` / `#FFFFFF` | `#F1F1F1` / `#0F0F0F` | Primary pill button (Sign In, Add RSS Feed, Find channels) |
 | `chipSelected` / text | `#0F0F0F` / `#FFFFFF` | `#F1F1F1` / `#0F0F0F` | Selected chip |
 | `chipUnselected` / text | `#F2F2F2` / `#0F0F0F` | `#272727` / `#F1F1F1` | Unselected chip |
-| `brandRed` | `#CC0000` (with white text) / `#FF0033` (graphics) | `#FF0033` | Watch-progress bar, LIVE badge, Shorts glyph |
+| `brandRed` | `#FF0033` | `#FF0033` | Watch-progress bar, Shorts glyph. Graphics only, never behind text |
+| `liveBadge` | `#CC0000` | `#CC0000` | LIVE badge fill behind white text (5.89:1) |
 | `destructive` | `#CC0000` | `#FF4E45` | Clear history, reset, PIN error |
 | `scrim` | `#000000CC` | `#000000D9` | Duration badge behind white text |
 
@@ -58,7 +59,7 @@ Checked ratios:
 | `textSecondary` on `surfaceElevated` (dark) | 6.93 |
 | `accent` on `canvas` | 5.84 light · 7.40 dark |
 | `accent` on `surfaceElevated` (dark) | 6.21 |
-| white on `accent` light / black on `accent` dark (filled blue button) | 5.84 / 7.40 |
+| white on `accent` light / black on `accent` dark (filled blue button) | 5.84 / 8.10 |
 | `ctaText` on `ctaFill` | 19.17 light · 16.97 dark |
 | `destructive` on `canvas` / `surfaceElevated` | 5.89 light · 4.93 dark on `#212121` |
 | `brandRed` `#FF0033` on white | **3.96, fails 4.5:1.** Graphics only, never text. |
@@ -102,6 +103,7 @@ At accessibility sizes cards switch to 1 column and chip bars to wrapping lists.
 | screen horizontal inset | 14 (cards/lists), 24–32 (empty states) |
 | radius: badge | 4 |
 | shape: chip | Capsule (Home and Search) |
+| radius: text field | 10 |
 | radius: card / thumbnail | 12 |
 | radius: sheet | system |
 | min touch target | 44×44 pt |
@@ -126,7 +128,7 @@ Selected = inverted (`chipSelected`), others `chipUnselected`. 24 pt trailing fa
 Pill, min height 44, horizontal padding 24, `ctaFill`/`ctaText`. Secondary: `surfaceContainer` + `textPrimary`. Destructive: `destructive` text on `surfaceContainer`. Confirm actions that clear history, reset settings, or exclude an entire channel.
 
 ### Search field
-`surfaceContainer`, 40 pt tall pill. Inside: magnifier, text, clear `✕`. **Filter is outside the field** as its own 44×44 control (badge dot when filters are active). Results page shows quick filter chips; the filter sheet opens at `.large` and Reset lives inside the form, not the bottom bar.
+`surfaceContainer`, at least 44 pt tall, corner radius 10 (`AppMetrics.Radius.field`). Inside: magnifier, text, clear `✕`. **Filter is outside the field** as its own 44×44 control (badge dot when filters are active). Results page shows quick filter chips; the filter sheet opens at `.large` and Reset lives inside the form, not the bottom bar.
 
 ### Shorts shelf
 Titled "Shorts" row inside the main scroll (not pinned). Cards 9:16, border, gradient only over the bottom 40 %.
@@ -140,14 +142,14 @@ Native grouped `Form` on `groupedCanvas`/`surfaceElevated`. Group as Account · 
 ### Overflow menu and bottom sheets
 - **Icon rule (ours):** horizontal `···` for the overflow of any video card or list row; vertical `⋮` only for a page-level menu in the navigation bar. The official app is not consistent about this (see the reference doc); we pick one rule so it is predictable.
 - Tapping `···` opens a **bottom sheet** (`surfaceElevated`, 16 pt top radius): video preview + title, rows of leading icon + label (`Play next`, `Add to queue`, `Save to Watch later`, `Share`, `Open channel`, `Hide this channel`), hairline divider, explicit `Cancel` row. These are the actions the current long-press `contextMenu` already offers; the sheet makes them discoverable.
-- Player settings use the same pattern: `Quality · Auto`, `Captions · Off`, `Playback speed · Normal`, `More`, `Cancel`.
+- The player's `⋯` opens its own panel, not this sheet; see [§11](#11-player-controls-variant-d). The rows above are an example: the actual actions and their availability come from `VideoActionPolicy`.
 
 ### iPhone player controls
 
 [§11](#11-player-controls-variant-d) defines portrait and landscape controls, clean viewing, and the player-session touch lock. [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) owns device and engine feasibility.
 
 ### Watch page
-Order, taken from the official app (observed 2026-12-18): player (16:9, overlay controls, thin red progress line) → title (bold, up to 2 lines) → one meta line (`@channel · views · age · more`) → horizontally scrolling action row (channel avatar, inverted **Subscribe** pill, like/dislike pill, share, save) → rounded `surfaceContainer` comments preview card → recommended videos as full-bleed 16:9 cards with avatar and `···`. No equivalent of the official AI button is planned.
+A concept, not the current embed player: on the YouTube embed nothing may be drawn over the video ([§11](#11-player-controls-variant-d)). Order, taken from the official app (observed 2026-12-18): player (16:9, overlay controls, thin red progress line) → title (bold, up to 2 lines) → one meta line (`@channel · views · age · more`) → horizontally scrolling action row (channel avatar, inverted **Subscribe** pill, like/dislike pill, share, save) → rounded `surfaceContainer` comments preview card → recommended videos as full-bleed 16:9 cards with avatar and `···`. No equivalent of the official AI button is planned.
 
 ### Tab bar
 Keep the system `TabView` (Home, Search, Library, Settings). Do not restyle `UITabBarAppearance` until the Settings hit-area bug (P01) has a device repro. Whether to go opaque is an open question below.
@@ -170,7 +172,9 @@ consolidation, guardrails, gallery and Figma round trip are planned in
 SmartTubeIOS/Sources/SmartTubeIOS/DesignSystem/
   AppColor.swift        // dynamic colors (UIColor/NSColor trait providers) per table in §2
   AppMetrics.swift      // spacing, radius, minTouchTarget
-  AppComponents.swift   // VideoCardButtonStyle, PrimaryPillButtonStyle, AppEmptyStateView, SectionChipBar
+  AppComponents.swift   // AppChipShape, VideoCardButtonStyle, PrimaryPillButtonStyle, AppEmptyStateView
+  ThumbnailPlaceholder.swift // loading, missing and failed covers
+  WCAG.swift            // contrast calculation used by the tests
 ```
 
 - Nothing goes into `SmartTubeIOSCore` (Foundation-only).
@@ -187,7 +191,7 @@ SmartTubeIOS/Sources/SmartTubeIOS/DesignSystem/
 | Search | 1-col, outside Filter, quick chips | Compact list rows, count + sort | Top-result hero + 2-col + active-filter pill |
 | Settings | Grouped list, large title, sub-page | Profile header + shortcut tiles | Search-first accordions |
 
-If B is adopted for all three, [`prototypes/journey-b.html`](prototypes/journey-b.html) redraws the full journey (J1–J5, S01–S20) in that direction, mirroring [`user-journey/index.html`](user-journey/index.html). Screens outside Home/Search/Settings in that file are extrapolated from B's principles, not compared against alternatives.
+These are early explorations, kept for reference. The decisions in [§9](#9-issue-15-design-decisions) and the real screenshots in [`user-journey/index.html`](user-journey/index.html) win over them. That includes the B redraw of J1–J5 archived at the bottom of [`prototypes/journey-b.html`](prototypes/journey-b.html); only the player screens in that file (J6, J7) are the current target.
 
 The prototypes use gradient thumbnails and a CSS-drawn tab bar; they say nothing about real cover art, Liquid Glass rendering, or Dynamic Type.
 
@@ -201,7 +205,7 @@ Agy decided Q1–Q15 at the user's request, and the user accepted Q16–Q18. The
 4. **Search filters.** Quick chips apply immediately. The sheet keeps a draft until Apply. All resets the entire search filter and leaves global preferences such as Hide Shorts intact. Videos composes with Today or This week. An active chip can be tapped again to clear that criterion. Add Shorts only after demonstrating a reliable Shorts query. ([#7](https://github.com/anzchy/SmartTubeIOS/issues/7))
 5. **Card actions and thumbnails.** Ship the visible More button with the working sheet and retain long press. Verify separate play, channel, and More targets. Preserve stable identifiers, live badges, and watch progress. Verify loading, missing, and failed thumbnails with controlled inputs while the live image diagnosis proceeds independently. ([#4](https://github.com/anzchy/SmartTubeIOS/issues/4), [#5](https://github.com/anzchy/SmartTubeIOS/issues/5), [#8](https://github.com/anzchy/SmartTubeIOS/issues/8))
 6. **Settings.** Keep the native grouped Form. Restore the iPhone navigation bar and add the reset and local-history confirmations before regrouping. Keep the tvOS navigation workaround. Use subpages for SponsorBlock, Visible Sections, and Accent Color, with no shortcut tiles. ([#3](https://github.com/anzchy/SmartTubeIOS/issues/3), [#11](https://github.com/anzchy/SmartTubeIOS/issues/11))
-7. **Tab bar and player.** Use real-device evidence to scope any follow-up. Test tab taps with Glass enabled and disabled, Reduce Transparency, and the mini-player active. Compare both player engines in portrait and fullscreen landscape, including rotation continuity and the D states S23–S26 in the [player controls spec](#11-player-controls-variant-d). The spike deliverable is a written scope decision. ([#12](https://github.com/anzchy/SmartTubeIOS/issues/12), [#13](https://github.com/anzchy/SmartTubeIOS/issues/13))
+7. **Tab bar and player.** Use real-device evidence to scope any follow-up. Test tab taps with Glass enabled and disabled, Reduce Transparency, and the mini-player active. Compare both player engines in portrait and fullscreen landscape, including rotation continuity and the states in the [player controls spec](#11-player-controls-variant-d). The spike deliverable is a written scope decision. ([#12](https://github.com/anzchy/SmartTubeIOS/issues/12), [#13](https://github.com/anzchy/SmartTubeIOS/issues/13))
 8. **Acceptance.** Verify each ticket's accessibility behavior as it lands. Evaluate screen-fit criteria at standard text size and require readable content and reachable controls at accessibility sizes. Run the final light/dark journey on the iPhone 17 simulator and a real device. The package supports iOS 17, macOS 14, and tvOS 17. The Apple TV app requires tvOS 17.6. The Mac app is native macOS with Catalyst disabled. `just build` and `just build-tvos` cover simulators. The existing native macOS package test compile failure still needs to be reported as a blocker when verifying that target. ([#2](https://github.com/anzchy/SmartTubeIOS/issues/2), [#14](https://github.com/anzchy/SmartTubeIOS/issues/14))
 9. **Guest Home and sign-in.** Start guests on Recommended using the public feed and its existing popular-results fallback. Reload the current section when signing in or out. If the section becomes unavailable, select the first enabled section for the new sign-in state. Preserve stored chip preferences. Hide the sign-in banner when signed in. Remember a dismissal on the device across launches and sign-in changes, and clear it on settings reset. Settings and account-required pages retain their sign-in entry points. ([#6](https://github.com/anzchy/SmartTubeIOS/issues/6))
 10. **Shorts placement.** Put the shelf after the first three ordinary videos, or after all ordinary videos when there are fewer. Put it first when the feed has only Shorts and omit it when empty. Keep its position stable during pagination, deduplicate by video ID, and verify progress when a page contains mostly one video type. Preserve the dedicated Shorts chip when enabled and the existing Hide Shorts exception for History. ([#6](https://github.com/anzchy/SmartTubeIOS/issues/6))
@@ -226,43 +230,96 @@ The user chose B in each section of the [interactive prototype](prototypes/issue
 
 ## 11. Player controls (variant D)
 
-Status: selected interaction design and browser prototype. [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) owns device feasibility and the implementation scope decision. The [interactive prototype](prototypes/player-controls-variants-prototype.html) opens on D. The [user journey](user-journey/index.html#J6) and [redrawn journey](prototypes/journey-b.html#S23) walk through the same states.
+Two engines, two layouts:
 
-### Visible controls
+| Player | Spec | Prototype |
+| --- | --- | --- |
+| Native (AVPlayer) | Variant D, described here; feasibility in [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) | [variant D prototype](prototypes/player-controls-variants-prototype.html) |
+| Embed (TOS, iPhone) | [#34](https://github.com/anzchy/SmartTubeIOS/issues/34) and the [Figma revision](https://www.figma.com/design/E1JfuvnHY2Ibxi8FikbEYr) of 2026-12-21. **Target design**: the app still ships the earlier lock layout until #37–#41 land | [player-lock prototype](prototypes/player-lock-prototype.html); journeys [J6 and J7](user-journey/index.html#J6); [screens S18, S22–S34](prototypes/journey-b.html) |
+
+Rules for both:
+
+- **The player is always dark.** Its background is black and its controls are white in light and dark mode. Panels opened from the player (More, Comments, Chapters) follow the app theme.
+- There is no orientation button: the system rotates the player when the phone turns ("Landscape Always Play" still pins landscape).
+- Seek controls show the configured intervals; −10 and +30 below are examples. Touch targets are at least 44 × 44 pt, even where the visible circle is smaller.
+
+### Embed player layout
 
 | Orientation | Layout |
 | --- | --- |
-| Portrait | Title and channel directly above the video. Below the video, rearward seek, play or pause when applicable, and forward seek are symmetric about the center. Native player: the second row reads **返回 · CC · …**, and rearward seek aligns with CC. Embed (TOS) player: the second row reads **返回 · 锁定 · …**, with the lock centered under play or pause. |
-| Landscape | Title and channel at top left. **返回列表** is outlined at top right. Native player: the right rail shows explicit negative and positive seek values, play or pause when applicable, then CC and the closed lock. **…** sits at the bottom of the rail, horizontally aligned with the prototype's progress bar. Embed player: the band right of the video reads **返回列表 · −N · play/pause · +N · lock · …**, the lock directly under +N. |
+| Portrait | Title and channel above the video. One row, 24 pt below it: **‹ Back · −10 · play/pause · +30 · ⋯ More**. Seek and play are 48 pt circles, white on 18 % white, with the seek centres 90 pt either side of play (closer below 375 pt width). ‹ and ⋯ are plain icons. |
+| Landscape | A band right of the video: **‹ Return to list** at the top, **−10 · play/pause · +30 · lock** centred vertically, **⋯ More** at the bottom. The four are 38 pt circles with 31 pt visual gaps, which shrink on shorter bands. ‹ and ⋯ are plain icons. |
 
-There is no orientation button on either player: the system rotates the player when the phone turns ("Landscape Always Play" still pins landscape). The embed player has no app CC button: captions are chosen in the embed's own controls, because the documented IFrame API has no command to turn captions on or off or to pick a track. Layout chosen from [the lock-placement prototype](https://github.com/anzchy/SmartTubeIOS/blob/prototype/player-lock/docs/design/prototypes/player-lock-prototype.html) (variant A, kept on the `prototype/player-lock` branch).
+Nothing is drawn over the embed. There is no app CC button: captions are chosen in the embed's own controls, because the documented IFrame API has no command to turn captions on or off or to pick a track.
 
-The prototype illustrates a 10-second rewind and 30-second advance. Preserve existing seek preferences in production and use the configured values in labels. **…** opens app playback settings. CC toggles captions when supported. Round neutral controls and white icons distinguish transport from navigation. Keep touch targets at least 44 × 44 pt on iOS with spacing between adjacent controls. Check the real scrubber edge and the system gesture area independently of the visual alignment.
+**More** opens a bottom sheet below the video in portrait and an opaque full-screen cover in landscape, never a popover. Sections, in order:
 
-The browser demo can show or hide its simulated embedded controls explicitly. In D, it draws one play/pause action when the simulated embedded controls are visible. Treat that as a presentation goal and verify capability per engine. Do not assume native code can observe YouTube's internal control visibility.
+1. Lock Controls (portrait only; landscape has the lock in the band). The sheet closes first, then the lock engages. Closing the sheet any other way never locks.
+2. Skip ‹category›, while playback is inside a segment whose category shows a skip button.
+3. Playback speed, Previous video, Next video.
+4. Like, Dislike (signed in only).
+5. Sleep Timer, Share, Comments, Chapters (when the video has them), Loop.
+
+### Embed player icons
+
+| Action | SF Symbol | `AppSymbol` |
+| --- | --- | --- |
+| Back, Return to list | `chevron.left` | `chevronLeft`. `returnToList` (`chevron.down`) stays for the native player |
+| Seek, both orientations | `gobackward.N` / `goforward.N` | `seekBack(_:)`, `seekForward(_:)`. Check on a device that the number is readable in the 38 pt circle |
+| Play / Pause | `play.fill` / `pause.fill` | `play`, `pause` |
+| Lock / Unlock | `lock.fill` / `lock.open.fill` | `touchLock`, `touchUnlock` |
+| More | `ellipsis` | `more` |
+| Skip segment | `chevron.forward.to.line` | `skipSegment`, **to change** from `forward.fill`. Not `forward.end.fill`, which means Next video |
+| Undo skip | `arrow.uturn.backward` | `undoSkip` |
+| Report segment | `flag` | `reportSegment` |
+| Loop | `repeat`, with a trailing checkmark when on | `loop`, **to add** |
+
+### Embed player touch lock
+
+- Locking hides the title and every control and stops the embed from taking touches. Playback, position and the video's place on screen do not change.
+- **Unlock** is white on 40 % white (5.74:1): a labelled 44 pt capsule centred on the hidden row in portrait, a 38 pt circle centred vertically on the band in landscape.
+- Unlock fades out after 2 s. A tap anywhere brings it back for another 2 s; that tap never reaches the embed and does not unlock. Whether a tap on the video itself can do this must be verified on a device; if not, only the area outside the video reveals it.
+- Unlock never hides while VoiceOver or Switch Control is on or while it has focus. While it is hidden, a focusable **Show unlock** control sits outside the embed.
+- The lock survives rotation and background/foreground, and media remote commands keep working. Ending the session clears it, and the mini player never inherits it.
+
+### Embed player SponsorBlock prompts
+
+- **Skip** is offered for 5 s of time on screen. The count pauses while locked, covered by a panel, or displaced by Undo. Leaving the segment ends it. After the 5 s, Skip stays in More until the segment ends.
+- **Undo** is offered for 5 s from the automatic skip; nothing extends it except accessibility focus. After Undo, that segment is not skipped again until playback leaves it. Undo comes before Skip.
+- Portrait: a labelled capsule and a report button, right-aligned, 12 pt below the row. Landscape: a light circle that takes the place of ⋯; nothing else moves, and there is no report button.
+- During clean viewing the prompt appears alone. While locked there is no prompt.
+
+### Native player layout
+
+| Orientation | Layout |
+| --- | --- |
+| Portrait | Title and channel directly above the video. Below the video, rearward seek, play or pause when applicable, and forward seek are symmetric about the center. The second row reads **返回 · CC · …**, and rearward seek aligns with CC. |
+| Landscape | Title and channel at top left. **返回列表** is outlined at top right. The right rail shows explicit negative and positive seek values, play or pause when applicable, then CC and the closed lock. **…** sits at the bottom of the rail, aligned with the progress bar. |
+
+**…** opens app playback settings, and CC toggles captions when supported. Check the real scrubber edge and the system gesture area independently of the visual alignment.
 
 ### Landscape playback states
 
 | State | What the viewer sees | What the viewer can do |
 | --- | --- | --- |
-| Controls visible | Video, title and navigation at the top, and the right rail. | Use playback controls, open settings, or enable the touch lock (below CC on the native player, below +N on the embed). Rotate the phone to change orientation. Tap the unobstructed video area to hide the controls. |
-| Clean viewing | Only the video presentation. Top navigation, right rail, progress UI, and the old collapse handle are absent. Captions already enabled can remain as part of video playback. | Tap the video area to reveal the full set of controls. While playing, about three seconds of inactivity returns to clean viewing. Keep controls available while paused, while the settings sheet is open, or while keyboard focus is on a player control. |
-| Touch locked | Native player: video with only a centered open-lock button. Embed player: video plus a red **Unlock** in the lock's own place, outside the video. | Tap Unlock to restore the controls. Other taps, double taps, presses, scrubbing, and playback gestures do not invoke player actions or reveal controls. Keep playback state and position continuous through lock and unlock. Enabling the lock while paused preserves the paused state. |
+| Controls visible | Video and the engine's landscape controls. | Use playback controls, open settings, or enable the touch lock (below CC on the native player, below +30 on the embed). Tap the unobstructed video area to hide the controls. |
+| Clean viewing | Only the video, plus a SponsorBlock prompt when one is due. Captions already enabled can remain. | Tap the video area to reveal the full set of controls. While playing, about three seconds of inactivity returns to clean viewing. Keep controls available while paused, while a panel is open, or while keyboard focus is on a player control. |
+| Touch locked | Native player: video with only a centered open-lock button. Embed player: video plus Unlock in the band, which hides after 2 s. | Tap Unlock to restore the controls. Other taps, double taps, presses, scrubbing, and playback gestures do not invoke player actions; on the embed a tap only reveals Unlock. Locking while paused preserves the paused state. |
 
-The touch lock is local to the player session. It prevents accidental interaction with the player while the device is in a pocket. System lock, screen-off playback, and background audio are separate capabilities. On the native player the entry is the closed lock below CC in landscape, and the centered unlock has a distinct open-lock icon and an accessible name. On the embed player the lock never sits on the video: it is in the portrait action row and under +N on the landscape band, and while locked it turns into a red **Unlock** in the same place (see the engine boundary below).
+The touch lock is local to the player session. It prevents accidental interaction with the player while the device is in a pocket. System lock, screen-off playback, and background audio are separate capabilities.
 
 ### Engine boundary and device acceptance
 
 - Run the spike on both native `PlayerView` and default `TOSPlayerView` / WKWebView. Record which rows of the state table can be delivered on each path. The browser prototype uses a still image and simulated playback state.
-- In the TOS path, keep app overlays, controls, and the touch-lock interaction outside prohibited embedded-player coverage. The browser's centered unlock and simulated suppression of YouTube controls describe the intended experience. Verify a supported approach before promising the same result for TOS. If the embed cannot support it, record the limitation and leave that feature unavailable on TOS until a supported design is agreed. [YouTube embedded player requirements](https://developers.google.com/youtube/terms/required-minimum-functionality#overlays-and-frames)
-- Recorded result for `TOSPlayerView`: the touch lock exists (decision below), no app cover while it starts (the web view's own black background is used), no popover menus (More and speed open a sheet), and app swipes start only outside the embed's rectangle. The landscape band answers only real input: a tap on the black band, or a tap the embed reports as user-initiated; the iframe script's own hide timer is ignored. Comments and Chapters are disabled with a hint while Landscape Always Play is on.
-- **Touch lock on the embed (decision, 2026-12-21).** The owner chose to offer the lock on the embed player. The lock and unlock controls sit outside the video, and nothing is drawn over the embed: while locked, the web view's container stops taking touches and leaves the accessibility tree, and every other app control and swipe is off. Unlocking restores everything; playback is never paused or changed. This does not place an element in front of the player, so it stays clear of the overlay rule in [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality#overlays-and-frames). It does temporarily block the player's own controls, which the [Developer Policies](https://developers.google.com/youtube/terms/developer-policies) §III.I (4, 6) prohibit ("block any portion or functionality of a YouTube player"). The risk is accepted: the block is started and ended only by the viewer, and this app already operates outside the official API terms (it signs in with the YouTube TV client and uses InnerTube). A shield drawn over the video was rejected because it would break the overlay rule outright.
+- In the TOS path, keep app overlays, controls, and the touch-lock interaction outside prohibited embedded-player coverage. Record any limitation found on a device here. [YouTube embedded player requirements](https://developers.google.com/youtube/terms/required-minimum-functionality#overlays-and-frames)
+- Recorded result for `TOSPlayerView`: the touch lock exists (decision below), no app cover while it starts (the web view's own black background is used), no popover menus (More opens a sheet in portrait and a full-screen cover in landscape; speed is a page inside it), and app swipes start only outside the embed's rectangle. The landscape band answers only real input: a tap on the black band, or a tap the embed reports as user-initiated; the iframe script's own hide timer is ignored. Comments and Chapters are disabled with a hint while Landscape Always Play is on.
+- **Touch lock on the embed (decision, 2026-12-21).** The owner chose to offer the lock on the embed player. The lock and unlock controls sit outside the video, and nothing is drawn over the embed: while locked, the web view's container stops taking touches and leaves the accessibility tree, and every app control and swipe except Unlock is off. Media remote commands still work. Unlocking restores everything; playback is never paused or changed. This does not place an element in front of the player, so it stays clear of the overlay rule in [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality#overlays-and-frames). It does temporarily block the player's own controls, which the [Developer Policies](https://developers.google.com/youtube/terms/developer-policies) §III.I (4, 6) prohibit ("block any portion or functionality of a YouTube player"). The risk is accepted: the block is started and ended only by the viewer, and this app already operates outside the official API terms (it signs in with the YouTube TV client and uses InnerTube). A shield drawn over the video was rejected because it would break the overlay rule outright.
 - Measure the actual IFrame viewport and safe-area clearance. Observe embedded controls independently from app controls and confirm the interaction does not double-trigger play or seek.
 - On iPhone, play a video, wait for controls to hide, and tap once to reveal them. Lock while playing, exercise taps, double taps, scrubbing, and gestures away from the lock, then unlock. Verify playback continues and verify that locking while paused does not start it.
 - Switch between portrait and landscape and verify that the active session, position, and play/pause state are preserved. Test on a small and a standard iPhone, with captions available and unavailable.
-- With VoiceOver and large text, verify that hidden controls leave the focus order, Unlock (centered on the native player, in the lock's place on the embed) is the only player action in the locked state, and navigation and settings regain focus once unlocked. Test for accidental opens of **…** during scrubbing.
+- With VoiceOver and large text, verify that hidden controls leave the focus order, Unlock (or Show unlock on the embed) is the only player action in the locked state, and navigation and settings regain focus once unlocked. Test for accidental opens of **…** during scrubbing.
 
-SponsorBlock timeline rendering, a broader watch-page redesign, and the tab bar's appearance are separate decisions. The spike may record feasibility for those concepts without carrying their older mockups into D. Tab-bar investigation remains in [#12](https://github.com/anzchy/SmartTubeIOS/issues/12).
+SponsorBlock timeline rendering (separate from the prompts above), a broader watch-page redesign, and the tab bar's appearance are separate decisions. The spike may record feasibility for those concepts without carrying their older mockups into D. Tab-bar investigation remains in [#12](https://github.com/anzchy/SmartTubeIOS/issues/12).
 
 ## 12. Sources and research
 
@@ -275,5 +332,4 @@ with this document, this document wins.
   the raw [Codex](research/ui-review/codex-critique.md) and [Agy](research/ui-review/agy-critique.md) critiques.
 - [ADR 0010](../adr/0010-design-system-code-first.md): code first, Figma mirror.
 - Prototypes: [`prototypes/`](prototypes/index.html), [`user-journey/`](user-journey/index.html), and the
-  [player-lock tweak prototype](https://github.com/anzchy/SmartTubeIOS/blob/prototype/player-lock/docs/design/prototypes/player-lock-prototype.html)
-  (on the `prototype/player-lock` branch).
+  [player-lock prototype](prototypes/player-lock-prototype.html).

@@ -131,5 +131,5 @@ Rules:
 ## Open decisions
 1. **Pixel-diff snapshots.** Option one is the `swift-snapshot-testing` package, which would be the first third-party test dependency. Option two is a small in-house `ImageRenderer` comparison. Decide before P4.
 2. **Separate SPM target for `DesignSystem`.** This gives clearer boundaries but means a Package.swift change and import churn. Revisit after P2.
-3. **Brand red on small white text.** It is 3.96:1, below 4.5:1 (PR #33 audit). The player-lock prototype's tweak panel shows that a 12 % darker shade (`#C20027`) reaches 6.32:1. Decide in P1 when `mediaAccent` is defined.
+3. **Brand red on small white text.** It is 3.96:1, below 4.5:1 (PR #33 audit). The LIVE badge already avoids it with `liveBadge` (`#CC0000`, 5.89:1), and the player's Unlock is no longer red (#34). Decide whether any other small text needs a red fill in P1 when `mediaAccent` is defined.
 4. ~~The maintainer's uncommitted edits to `smarttube-ios-design-style.md`~~: folded in with P0 (2026-12-21).

@@ -93,7 +93,7 @@ body.dark-shots .fallback-note{display:inline}
     <div><b>构建</b>Debug · Xcode 27.3 (27C47) · 分支 <code>worktree-ui-journey</code></div>
     <div><b>设备</b>iPhone 17 模拟器 · iOS 26.2 · 1206×2622 @3x</div>
     <div><b>账号状态</b>游客(未登录)· 浅色 + 深色外观(右上切换)· 系统字号 · 竖屏</div>
-    <div><b>截图日期</b>2026-12-18</div>
+    <div><b>截图更新</b>2026-12-19(#14)· 界面说明按截图于 2026-12-21 校对</div>
     <div><b>截图方式</b><code>xcrun simctl io … screenshot</code>;点击由 cua-driver 操作 DeviceHub 窗口</div>
     <div><b>本地改动</b>占位 <code>GoogleService-Info.plist</code>;模拟器里 <code>disableAnalytics=true</code>(否则占位配置会令 Firebase 崩溃)</div>
   </div>
@@ -112,17 +112,17 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== JOURNEYS -->
 <section id="journeys">
   <h2>1 · 用户旅程</h2>
-  <p class="sub">J1–J5 是从冷启动开始的现状旅程。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
+  <p class="sub">J1–J5 是现状旅程,<b>以这里的真实截图为准</b>(旅程界面图里的 J1–J5 是早期 B 方案,仅供参考)。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
 
   <div class="journey">
     <h3>J1 · 游客首次打开并浏览</h3>
     <p class="goal">目标:不登录也能看到内容。入口是 Home 页顶部的分区标签条。</p>
     <div class="flow">
-      <div class="step"><a href="#S01"><img src="../../screenshots/journey/01a-home-signin-empty.png" alt=""><div class="cap">S01 Home<small>默认落地:要求登录</small></div></a></div>
+      <div class="step"><a href="#S01"><img src="../../screenshots/journey/01a-home-signin-empty.png" alt=""><div class="cap">S01 Home<small>要求登录 · 顶部有登录横幅</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S02"><img src="../../screenshots/journey/01b-home-recommended.png" alt=""><div class="cap">S02 Recommended<small>游客可看的真实视频流</small></div></a></div>
+      <div class="step"><a href="#S03"><img src="../../screenshots/journey/01c-home-subscriptions.png" alt=""><div class="cap">S03 Subscriptions<small>空状态 · 引导去找频道</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S03"><img src="../../screenshots/journey/01c-home-subscriptions.png" alt=""><div class="cap">S03 Subscriptions<small>空状态 · 引导去搜索</small></div></a></div>
+      <div class="step"><a href="#S02"><img src="../../screenshots/journey/01b-home-recommended.png" alt=""><div class="cap">S02 Recommended<small>游客可看的视频</small></div></a></div>
       <div class="arrow">→</div>
       <div class="step"><a href="#S18"><img src="../../screenshots/journey/06-player-black.png" alt=""><div class="cap">S18 播放器<small>模拟器黑屏(见备注)</small></div></a></div>
     </div>
@@ -134,9 +134,11 @@ body.dark-shots .fallback-note{display:inline}
     <div class="flow">
       <div class="step"><a href="#S07"><img src="../../screenshots/journey/02a-search-empty.png" alt=""><div class="cap">S07 Search<small>推荐搜索词</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S08"><img src="../../screenshots/journey/02b-search-results.png" alt=""><div class="cap">S08 结果<small>双列网格</small></div></a></div>
+      <div class="step"><a href="#S08"><img src="../../screenshots/journey/02b-search-results.png" alt=""><div class="cap">S08 结果<small>单列 + 快捷筛选</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S09"><img src="../../screenshots/journey/02c-search-filter.png" alt=""><div class="cap">S09 过滤面板<small>排序 / 上传时间…</small></div></a></div>
+      <div class="step"><a href="#S09"><img src="../../screenshots/journey/02c-search-filter.png" alt=""><div class="cap">S09 过滤面板<small>可选 · Apply 或 Cancel 返回</small></div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="#S08"><img src="../../screenshots/journey/02b-search-results.png" alt=""><div class="cap">S08 结果<small>点视频</small></div></a></div>
       <div class="arrow">→</div>
       <div class="step"><a href="#S18"><img src="../../screenshots/journey/06-player-black.png" alt=""><div class="cap">S18 播放器</div></a></div>
     </div>
@@ -144,7 +146,7 @@ body.dark-shots .fallback-note{display:inline}
 
   <div class="journey">
     <h3>J3 · 登录(设备码)</h3>
-    <p class="goal">目标:用 Google 账号登录以获得订阅、历史和播放列表。入口有两个:Home 空状态按钮、Settings 顶部的 “Sign in with Google”。</p>
+    <p class="goal">目标:用 Google 账号登录以获得订阅、历史和播放列表。入口:Home 空状态按钮或登录横幅、Settings 顶部的 “Sign in with Google”。</p>
     <div class="flow">
       <div class="step"><a href="#S01"><img src="../../screenshots/journey/01a-home-signin-empty.png" alt=""><div class="cap">S01 入口 A<small>Home · Sign In</small></div></a></div>
       <div class="arrow">→</div>
@@ -152,7 +154,7 @@ body.dark-shots .fallback-note{display:inline}
       <div class="arrow">→</div>
       <div class="step"><a href="#S05"><img src="../../screenshots/journey/01e-signin-code.png" alt=""><div class="cap">S05 激活页<small>按钮 + 二维码</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S06"><img src="../../screenshots/journey/01f-signin-code-scrolled.png" alt=""><div class="cap">S06 验证码<small>需滚动才能看到</small></div></a></div>
+      <div class="step"><a href="#S06"><img src="../../screenshots/journey/01f-signin-code-scrolled.png" alt=""><div class="cap">S06 验证码<small>滚动后:复制、倒计时</small></div></a></div>
       <div class="arrow">→</div>
       <div class="step gap"><div class="box">登录成功后的 Home / Subs(未截)</div></div>
     </div>
@@ -176,38 +178,54 @@ body.dark-shots .fallback-note{display:inline}
 
   <div class="journey">
     <h3>J5 · 设置</h3>
-    <p class="goal">目标:调整播放、界面、SponsorBlock、家长控制。</p>
+    <p class="goal">目标:调整外观、Feed、SponsorBlock、家长控制。每一行是一条独立路径,完成后返回 Settings。</p>
     <div class="flow">
-      <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>Account / Player / General</small></div></a></div>
+      <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>Appearance</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S15"><img src="../../screenshots/journey/04-settings-scroll-3.png" alt=""><div class="cap">S15 向下滚动<small>Interface / SponsorBlock</small></div></a></div>
+      <div class="step"><a href="#S20"><img src="../../screenshots/journey/04c-settings-accent-menu.png" alt=""><div class="cap">S20 Accent Color</div></a></div>
+    </div>
+    <div class="flow">
+      <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>Feed</small></div></a></div>
       <div class="arrow">→</div>
       <div class="step"><a href="#S16"><img src="../../screenshots/journey/05c-settings-visible-sections.png" alt=""><div class="cap">S16 Visible Sections</div></a></div>
+    </div>
+    <div class="flow">
+      <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>SponsorBlock</small></div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="#S19"><img src="../../screenshots/journey/05b-settings-excluded-channels.png" alt=""><div class="cap">S19 Excluded Channels</div></a></div>
+    </div>
+    <div class="flow">
+      <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>向下滚动</small></div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="#S15"><img src="../../screenshots/journey/04-settings-scroll-3.png" alt=""><div class="cap">S15 Privacy / About</div></a></div>
       <div class="arrow">→</div>
       <div class="step"><a href="#S17"><img src="../../screenshots/journey/05-settings-set-pin.png" alt=""><div class="cap">S17 Set PIN<small>家长锁</small></div></a></div>
     </div>
   </div>
   <div class="journey" id="J6">
-    <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器）</h3>
-    <p class="goal">按 2026-12-21 的 Figma 修订稿。锁和所有按钮都在视频外，视频上不画任何东西（YouTube 政策不允许覆盖嵌入）。</p>
+    <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器，目标设计）</h3>
+    <p class="goal">按 2026-12-21 的 Figma 修订稿和 <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a>。所有按钮都在视频外，视频上不画任何东西（YouTube 政策不允许覆盖嵌入）。播放器始终是黑底；⋯ 面板跟随 App 的浅色 / 深色。</p>
     <ol>
-      <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面只有一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和横屏按钮。</li>
-      <li><a href="../prototypes/journey-b.html#S22">S22 · ⋯ 菜单</a>。第一项是「锁定控制」，下面是 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环。</li>
-      <li><a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。整行隐藏，原位置居中出现白色「解锁控制」胶囊；视频继续播放但不接收触摸。点它回到 S18。</li>
-      <li><a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。2 秒没有操作，胶囊淡出，只剩视频。点屏幕任意处再出现，并重新计 2 秒；这一下只唤出按钮，不会传给 YouTube，也不会直接解锁。点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。</li>
+      <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和旋转按钮。</li>
+      <li>点 ⋯ → <a href="../prototypes/journey-b.html#S22">S22 · ⋯ 面板</a>。从视频下沿弹出，第一项是「锁定控制」，然后是跳过赞助（仅在片段内）、播放速度、上一个、下一个、赞 / 踩（仅登录后）、睡眠定时器、分享、评论、章节、循环播放。点「完成」回到 S18，不锁定。</li>
+      <li>在 S22 点「锁定控制」，面板收起后 → <a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。标题和整行隐藏，原位置居中显示白色「解锁控制」；视频继续播放但不接收触摸。点它回到 S18。</li>
+      <li>S27 停 2 秒 → <a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。点屏幕任意处回到 S27 并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。点视频画面能否唤出要先在真机上验证；不行就只有视频以外的区域能唤出。</li>
+      <li>S18 播放进入可跳过的片段 → <a href="../prototypes/journey-b.html#S31">S31 · 跳过提示</a>，在播放行下方累计显示 5 秒，点它跳到片段末尾。离开片段立即消失；之后 S22 里仍可跳过。</li>
+      <li>S18 自动跳过一段 → <a href="../prototypes/journey-b.html#S32">S32 · 撤销提示</a>，从跳过起算 5 秒。点它回到片段开头，本次不再自动跳过。</li>
     </ol>
   </div>
   <div class="journey" id="J7">
-    <h3>J7 · 横屏观看与锁定</h3>
-    <p class="goal">系统旋转进入横屏（没有旋转按钮）。右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯，中间四个按钮整组竖直居中。</p>
+    <h3>J7 · 横屏观看与锁定（目标设计）</h3>
+    <p class="goal">系统旋转进入横屏（没有旋转按钮），锁定状态和 J6 相互保持。右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯，中间四个按钮整组竖直居中。</p>
     <ol>
-      <li><a href="../prototypes/journey-b.html#S24">S24 · 显示控件</a>。轻点画面可隐藏；右下 ⋯ 打开 <a href="../prototypes/journey-b.html#S25">S25 · 菜单</a>（同竖屏，但没有锁定项）。</li>
-      <li><a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>。约 3 秒无操作后只留画面，轻点视频显示控件。</li>
-      <li><a href="../prototypes/journey-b.html#S26">S26 · 已锁定</a>。点 +30 下方的锁。除解锁按钮外全部隐藏，解锁按钮在右侧栏、屏幕竖直正中，白色半透明底。点它回到 S24。</li>
-      <li><a href="../prototypes/journey-b.html#S30">S30 · 解锁按钮自动隐藏</a>。规则同 S29：2 秒后隐藏，点屏幕再出现；不会唤出整条右侧栏。</li>
-      <li><a href="../prototypes/journey-b.html#S28">S28 · SponsorBlock 跳过提示</a>。进入赞助等片段时，提示最多 5 秒暂时占用 ⋯ 的位置，其他按钮不动；之后 ⋯ 回来。自动跳过后同一位置显示「撤销」。</li>
+      <li><a href="../prototypes/journey-b.html#S24">S24 · 横屏控件</a>。约 3 秒无操作，或点视频画面 → <a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>，只留视频；再点画面回到 S24。</li>
+      <li>S24 点 ⋯ → <a href="../prototypes/journey-b.html#S25">S25 · ⋯ 面板</a>。不透明的全屏面板，内容同 S22，但没有「锁定控制」。点「完成」回到 S24。</li>
+      <li>S24 点 +30 下方的锁 → <a href="../prototypes/journey-b.html#S26">S26 · 已锁定</a>。除解锁按钮外全部隐藏，解锁按钮在右侧栏竖直正中，白色半透明底。点它回到 S24。</li>
+      <li>S26 停 2 秒 → <a href="../prototypes/journey-b.html#S30">S30 · 解锁按钮自动隐藏</a>。规则同 S29；点屏幕回到 S26，不会唤出整条右侧栏。</li>
+      <li>S24 播放进入可跳过的片段 → <a href="../prototypes/journey-b.html#S28">S28 · 跳过提示</a>，或自动跳过一段 → <a href="../prototypes/journey-b.html#S33">S33 · 撤销提示</a>。提示暂时占用 ⋯ 的位置，其他按钮不动，消失后 ⋯ 回来。计时规则同 J6。</li>
+      <li>S23 干净观看时也会出提示 → <a href="../prototypes/journey-b.html#S34">S34 · 只显示提示</a>，不会唤出整条右侧栏。锁定时不出提示。</li>
     </ol>
-    <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html?variant=T">打开播放器锁定原型（T，可调参）</a> · <a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/13">#13</a></p>
+    <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html">打开可点击的锁定原型</a> · <a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a></p>
   </div>
 </section>
 
@@ -226,7 +244,7 @@ body.dark-shots .fallback-note{display:inline}
         <dl>
           <dt>进入</dt><dd>冷启动默认落地;底部标签 Home</dd>
           <dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag info">空状态</span></dd>
-          <dt>元素</dt><dd>顶部分区标签条(Home / Recommended / Subscriptions / History…,横向滚动,右侧被裁切);居中图标 + 文案 + 蓝色 Sign In 按钮;底部悬浮标签栏</dd>
+          <dt>元素</dt><dd>顶部分区标签条(Home / Recommended / Subscriptions / History…,横向滚动,右侧渐隐);可关闭的登录横幅;居中图标 + 文案 + 黑色 Sign In 胶囊按钮;底部悬浮标签栏</dd>
           <dt>备注</dt><dd>P03 P05</dd>
         </dl>
       </div>
@@ -238,8 +256,8 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S02</span>Home · Recommended</h4>
         <dl>
           <dt>进入</dt><dd>S01 顶部点 Recommended</dd>
-          <dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag ok">有内容</span></dd>
-          <dt>元素</dt><dd>顶部是 Shorts 横排,下方是视频列表;卡片含缩略图、时长角标、标题、频道、观看数/时间</dd>
+          <dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag warn">缩略图加载中</span></dd>
+          <dt>元素</dt><dd>登录横幅;单列视频卡片,含占位图(播放图标 + 转圈)、时长角标、两行标题、一行「频道 · 观看数 · 时间」和 ··· 按钮。截图首屏没有 Shorts</dd>
           <dt>备注</dt><dd>P04 P07</dd>
         </dl>
       </div>
@@ -252,7 +270,7 @@ body.dark-shots .fallback-note{display:inline}
         <dl>
           <dt>进入</dt><dd>S01 顶部点 Subscriptions;选中后标签条会自动横向滚动</dd>
           <dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag info">空状态</span></dd>
-          <dt>元素</dt><dd>图标 + “Follow channels to see their latest videos here” + 副文案 + Search 按钮</dd>
+          <dt>元素</dt><dd>图标 + “Follow channels to see their latest videos here” + 副文案 + Find channels 按钮 + Refresh</dd>
           <dt>备注</dt><dd>P03 P06</dd>
         </dl>
       </div>
@@ -265,7 +283,7 @@ body.dark-shots .fallback-note{display:inline}
         <dl>
           <dt>进入</dt><dd>S01 点 Sign In,或 S14 点 Sign in with Google</dd>
           <dt>状态</dt><dd><span class="tag warn">加载中</span>整屏几乎为空,仅一个转圈</dd>
-          <dt>元素</dt><dd>半屏弹窗;左上 Cancel;标题 Sign In;转圈 + “Connecting to Google…”</dd>
+          <dt>元素</dt><dd>接近全屏的弹窗;左上 Cancel;标题 Sign In;转圈 + “Connecting to Google…”</dd>
           <dt>备注</dt><dd>P09</dd>
         </dl>
       </div>
@@ -277,7 +295,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S05</span>Sign In · 激活页</h4>
         <dl>
           <dt>进入</dt><dd>S04 数秒后自动切换</dd>
-          <dt>元素</dt><dd>“Activate SmartTube” 说明、蓝色 Open Activation Page 按钮、“or scan from another device” 二维码、二维码下方说明文字,验证码被底部截断</dd>
+          <dt>元素</dt><dd>“Activate SmartTube” 说明、黑色 Open Activation Page 按钮(本机打开时已自动填好验证码)、“Or scan from another device” 二维码、说明文字,底部能看到完整验证码</dd>
           <dt>备注</dt><dd>P08</dd>
         </dl>
       </div>
@@ -289,7 +307,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S06</span>Sign In · 验证码(滚动后)</h4>
         <dl>
           <dt>进入</dt><dd>S05 上滑</dd>
-          <dt>元素</dt><dd>大号验证码、Copy Code 按钮、“Waiting for authorization” 状态行、“Use a different account” 链接</dd>
+          <dt>元素</dt><dd>大号验证码、Copy Code 按钮、倒计时、“Waiting for authorization” 状态行、“Use a different account” 链接</dd>
           <dt>备注</dt><dd>P08</dd>
         </dl>
       </div>
@@ -304,9 +322,8 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S07</span>Search · 推荐搜索词</h4>
         <dl>
           <dt>进入</dt><dd>底部标签 Search</dd>
-          <dt>元素</dt><dd>圆角搜索框(右侧过滤图标)、“Recommended” 分组、10 条建议词(每行右侧有 “填入搜索框” 箭头)</dd>
+          <dt>元素</dt><dd>圆角搜索框,过滤图标在框外右侧、“Recommended” 分组、10 条建议词(每行右侧有 “填入搜索框” 箭头)</dd>
           <dt>备注</dt><dd>P10</dd>
-          <dt>注意</dt><dd>深色截图比浅色多一个 <b>Recent</b> 分组(红色 “Clear Recent”),因为深色这轮之前搜索过 “a”。这是状态差异,不是深色模式造成的。</dd>
         </dl>
       </div>
     </article>
@@ -315,9 +332,9 @@ body.dark-shots .fallback-note{display:inline}
       <div class="body">
         <h4><span class="id">S08</span>Search · 结果</h4>
         <dl>
-          <dt>进入</dt><dd>S07 输入后回车(截图里输入框只有 “a”)</dd>
-          <dt>状态</dt><dd><span class="tag warn">缩略图未加载</span>等待 20 秒以上仍是占位转圈</dd>
-          <dt>元素</dt><dd>双列网格;标题两行、频道名一行;搜索框带清除按钮</dd>
+          <dt>进入</dt><dd>S07 输入后回车(截图里是 “swift programming”)</dd>
+          <dt>状态</dt><dd><span class="tag warn">缩略图未加载</span>截图时仍是占位图 + 转圈</dd>
+          <dt>元素</dt><dd>快捷筛选 All / Videos / Today / This week;单列卡片;搜索框带清除按钮,过滤图标在框外</dd>
           <dt>备注</dt><dd>P07</dd>
         </dl>
       </div>
@@ -327,8 +344,8 @@ body.dark-shots .fallback-note{display:inline}
       <div class="body">
         <h4><span class="id">S09</span>Search filters 面板</h4>
         <dl>
-          <dt>进入</dt><dd>S08 点搜索框右侧过滤图标</dd>
-          <dt>元素</dt><dd>Cancel / 标题 / Apply;Sort by(Relevance 已勾选、Rating、Upload date、View count);Upload date(Anytime…)分组,面板本身可滚动</dd>
+          <dt>进入</dt><dd>S08 点搜索框外的过滤图标</dd>
+          <dt>元素</dt><dd>Cancel / 标题 / Apply;Sort by、Upload date、Type、Duration 四组胶囊选项,最下方 Reset filters;没有改动时 Apply 和 Reset 是灰色</dd>
         </dl>
       </div>
     </article>
@@ -342,7 +359,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S10</span>Library · Subs</h4>
         <dl>
           <dt>进入</dt><dd>底部标签 Library</dd>
-          <dt>元素</dt><dd>顶部分段控件(Subs / History / Playlists / RSS Feeds,标识符 <code>library.sectionPicker</code>);空状态文案很长,几乎占满屏宽</dd>
+          <dt>元素</dt><dd>顶部分段控件(Subs / History / Playlists / RSS Feeds,标识符 <code>library.sectionPicker</code>);居中空状态 + Find channels 按钮 + Refresh</dd>
           <dt>备注</dt><dd>P03 P06</dd>
         </dl>
       </div>
@@ -358,7 +375,7 @@ body.dark-shots .fallback-note{display:inline}
       <div class="shot"><img src="../../screenshots/journey/03c-library-playlists.png" alt="Library Playlists"></div>
       <div class="body">
         <h4><span class="id">S12</span>Library · Playlists</h4>
-        <dl><dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag info">空状态</span>“Sign in to see your playlists” + Sign In</dd></dl>
+        <dl><dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag info">空状态</span>“Sign in to see this section”“Your Google account is required.” + Sign In</dd></dl>
       </div>
     </article>
     <article class="screen" id="S13">
@@ -381,7 +398,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S14</span>Settings · 顶部</h4>
         <dl>
           <dt>进入</dt><dd>底部标签 Settings</dd>
-          <dt>元素</dt><dd>分组表单:Account(Sign in with Google)、Player(速度、循环、随机、自动播放、后台播放)、General(观看历史、iCloud 同步)、Interface…</dd>
+          <dt>元素</dt><dd>大标题 Settings;分组表单:Account(Sign in with Google)、Appearance(Theme / Accent Color / Layout)、Feed(Visible Sections / Hide Shorts / Content Filters / Playback)、SponsorBlock…</dd>
           <dt>备注</dt><dd>P01 P02</dd>
         </dl>
       </div>
@@ -389,18 +406,13 @@ body.dark-shots .fallback-note{display:inline}
     <article class="screen" id="S15">
       <div class="shot"><img src="../../screenshots/journey/04-settings-scroll-3.png" alt="Settings 中部"></div>
       <div class="body">
-        <h4><span class="id">S15</span>Settings · 中部(SponsorBlock)</h4>
+        <h4><span class="id">S15</span>Settings · 底部(Privacy / About)</h4>
         <dl>
           <dt>进入</dt><dd>S14 向下滚动</dd>
-          <dt>元素</dt><dd>Interface 开关组、Visible Sections 链接、SponsorBlock 各类别(Sponsor / Self Promotion / Interaction Reminder / Intro/Recap / Outro/Credits / Preview/Hook / Filler Tangent / Music…),每项右侧 “Show Toast” 之类的选择器</dd>
+          <dt>元素</dt><dd>Privacy(Watch History / Sync to iCloud / Disable Analytics / Set PIN)、About(Version / View on GitHub / Send Diagnostic Report)、Danger Zone(Reset All Settings)</dd>
           <dt>备注</dt><dd>P02 P11</dd>
         </dl>
-        <p style="margin:8px 0 0;color:var(--muted);font-size:12px">更多滚动截图:
-          <a class="link" href="../../screenshots/journey/04-settings-scroll-1.png">1</a> ·
-          <a class="link" href="../../screenshots/journey/04-settings-scroll-2.png">2</a> ·
-          <a class="link" href="../../screenshots/journey/04-settings-scroll-4.png">4</a> ·
-          <a class="link" href="../../screenshots/journey/04-settings-scroll-5.png">5</a> ·
-          <a class="link" href="../../screenshots/journey/04-settings-scroll-6.png">6(页面底部:Version、Disable Analytics、View on GitHub、Send Diagnostic Report、Reset All Settings)</a></p>
+        <p style="margin:8px 0 0;color:var(--muted);font-size:12px">更多滚动截图:<a class="link" href="../../screenshots/journey/04-settings-scroll-1.png">1</a>。2–6 是同一张图(SponsorBlock 分类区需要补拍)。</p>
       </div>
     </article>
     <article class="screen" id="S16">
@@ -408,8 +420,8 @@ body.dark-shots .fallback-note{display:inline}
       <div class="body">
         <h4><span class="id">S16</span>Visible Sections</h4>
         <dl>
-          <dt>进入</dt><dd>S15 点 Visible Sections</dd>
-          <dt>元素</dt><dd>导航栏返回按钮 + 居中标题;Visible(拖动排序,每项右侧红色减号)与 Hidden(Recommended、Shorts、Music、Gaming、News、Live…)两组</dd>
+          <dt>进入</dt><dd>S14 的 Feed 分组点 Visible Sections</dd>
+          <dt>元素</dt><dd>返回按钮 + 居中标题 + Edit(排序);On Home(每项右侧红色减号;Recommended 带锁,未登录时始终显示)与 Hidden(Shorts,蓝色加号)两组</dd>
         </dl>
       </div>
     </article>
@@ -418,8 +430,8 @@ body.dark-shots .fallback-note{display:inline}
       <div class="body">
         <h4><span class="id">S17</span>Set PIN(家长锁)</h4>
         <dl>
-          <dt>进入</dt><dd>S14 页面底部 Parental Controls → Set PIN</dd>
-          <dt>元素</dt><dd>Cancel、“Enter New PIN”、4 个圆点、浅蓝圆形数字键盘</dd>
+          <dt>进入</dt><dd>S15 的 Privacy 分组点 Set PIN</dd>
+          <dt>元素</dt><dd>Cancel、“Step 1 of 2”、“Enter New PIN”、4 个圆点、浅灰圆形数字键盘</dd>
         </dl>
       </div>
     </article>
@@ -438,7 +450,7 @@ body.dark-shots .fallback-note{display:inline}
       <div class="body">
         <h4><span class="id">S20</span>Accent Color 列表</h4>
         <dl>
-          <dt>进入</dt><dd>Settings · Interface · Accent Color</dd>
+          <dt>进入</dt><dd>Settings · Appearance · Accent Color</dd>
           <dt>元素</dt><dd>推入的列表页(#11):Default(已勾选)、Red、Orange、Yellow、Green、Mint、Teal、Blue、Indigo、Purple、Pink,每项带色点</dd>
           <dt>备注</dt><dd>P01</dd>
         </dl>
@@ -454,7 +466,7 @@ body.dark-shots .fallback-note{display:inline}
         <h4><span class="id">S18</span>Player · 模拟器黑屏</h4>
         <dl>
           <dt>进入</dt><dd>S02 / S08 点任一视频</dd>
-          <dt>目标设计</dt><dd>标题在视频上方；视频下面一行 ‹ 返回 · −10 · 播放 · +30 · ⋯，锁在 ⋯ 菜单第一项。竖屏见 <a href="#J6">J6</a>，横屏见 <a href="#J7">J7</a>。</dd>
+          <dt>目标设计</dt><dd>标题在视频上方；视频下面一行 ‹ 返回 · −10 · 播放 · +30 · ⋯，锁在 ⋯ 面板第一项。竖屏见 <a href="#J6">J6</a>，横屏见 <a href="#J7">J7</a>。</dd>
           <dt>状态</dt><dd><span class="tag bad">未能截到播放界面</span>全屏纯黑,仅状态栏;等待 25 秒、点击画面均无变化</dd>
           <dt>说明</dt><dd>项目文档已记录模拟器不能解码 VP9/AV1 且不能 PiP,这很可能是环境限制而非应用缺陷,<b>但我没有验证原因</b>。播放器控件、迷你播放器、全屏、Shorts 都需要在真机或能播放的环境下重拍。</dd>
         </dl>
@@ -466,7 +478,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== POLISH -->
 <section id="polish">
   <h2>3 · UI Polish 观察清单</h2>
-  <p class="sub">观察来自游客态<b>浅色</b>截图。深色截图(24 张,除播放器外与浅色一一对应)已拍好但<b>还没有逐项审查</b>对比度、分隔线和玻璃标签栏在深色下的表现,所以下表没有深色专属条目,不代表深色没有问题。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。</p>
+  <p class="sub">观察来自游客态<b>浅色</b>截图。深色截图(24 张,除播放器外与浅色一一对应)已拍好但<b>还没有逐项审查</b>对比度、分隔线和玻璃标签栏在深色下的表现,所以下表没有深色专属条目,不代表深色没有问题。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。清单写于 2026-12-18;标<b>「已改」</b>的条目,是对照 12-19 的新截图后确认变化的。</p>
 
   <table>
     <thead><tr><th>#</th><th>界面</th><th>观察</th><th>可信度</th><th>建议优先级</th></tr></thead>
@@ -475,25 +487,25 @@ body.dark-shots .fallback-note{display:inline}
         <td>悬浮标签栏与列表内容重叠:内容透过玻璃标签栏可见。点标签栏的<b>图标行</b>(靠上)时,点击落到了下方的 “Accent Color” 行并弹出菜单;点<b>文字行</b>才正常切换标签。说明标签栏的可点区域与视觉不一致,或被下方内容截获。</td>
         <td><span class="tag warn">待确认</span>合成点击触发,需用手指在真机上复核</td><td><span class="tag bad">高</span></td></tr>
       <tr><td>P02</td><td>S14 S15 Settings</td>
-        <td>页面没有导航栏和标题 “Settings”,内容直接滚到状态栏下面,没有背景或模糊:滚动时文字与时间、信号图标叠在一起(见 <a class="link" href="../../screenshots/journey/04-settings-scroll-2.png">04-settings-scroll-2</a> 左上角)。</td>
+        <td><b>已改:</b>现在有大标题和导航栏。原观察:页面没有导航栏和标题 “Settings”,内容直接滚到状态栏下面,没有背景或模糊:滚动时文字与时间、信号图标叠在一起。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag bad">高</span></td></tr>
       <tr><td>P03</td><td>S01 S10 全局</td>
-        <td><b>三种互不相同的“选中态”语言</b>并存:Home 顶部标签是黑色实心胶囊,Library 是白底分段控件,底部标签栏是浅灰胶囊 + 蓝色图标。按钮则统一是蓝色胶囊。</td>
+        <td><b>三种互不相同的“选中态”语言</b>并存:Home 顶部标签是黑色实心胶囊,Library 是白底分段控件,底部标签栏是浅灰胶囊 + 蓝色图标。主按钮<b>已改</b>为黑色胶囊。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag warn">中</span></td></tr>
       <tr><td>P04</td><td>S02 Home</td>
-        <td>顶部标签条在右侧被直接截断(“His…”),可以看出能滚动,但边缘没有渐隐;选中 Subscriptions 后整条自动横向滚动,位置跳变,用户容易点错(我自己就因此点错过)。</td>
+        <td><b>部分已改:</b>右侧边缘已有渐隐。原观察:顶部标签条在右侧被直接截断(“His…”);选中 Subscriptions 后整条自动横向滚动,位置跳变,用户容易点错(我自己就因此点错过)。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag warn">中</span></td></tr>
       <tr><td>P05</td><td>S01</td>
         <td>空状态的图标在不同页面不统一:Home 用实心的“人像 + 问号”,Library · Subs 用线框“人像 + 加号”;图标颜色同为灰色,但粗细风格不同。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag mute">低</span></td></tr>
       <tr><td>P06</td><td>S03 S10 S13</td>
-        <td>空状态文案宽度不一:Subs 的 “Follow channels to see their latest videos here” 几乎顶到屏幕左右边缘,而 RSS 页文案居中且有较大边距。CTA 也不统一(Subs 是 Search,History/Playlists 是 Sign In,RSS 是带加号的 Add)。</td>
+        <td><b>已改:</b>边距已统一,主按钮都是黑色胶囊,Subs 改为 Find channels。原观察:空状态文案宽度不一:Subs 的 “Follow channels to see their latest videos here” 几乎顶到屏幕左右边缘,而 RSS 页文案居中且有较大边距。CTA 也不统一(Subs 是 Search,History/Playlists 是 Sign In,RSS 是带加号的 Add)。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag warn">中</span></td></tr>
       <tr><td>P07</td><td>S02 S08</td>
-        <td>搜索结果缩略图在模拟器里 20 秒以上仍是占位转圈;而 Home 的 Recommended 同时能正常显示内容。</td>
+        <td>缩略图在模拟器里仍是占位图。新截图里 Home 的 Recommended 也一样,占位图已加播放图标。</td>
         <td><span class="tag warn">待确认</span>可能是模拟器网络或图片 CDN,也可能是搜索页加载逻辑</td><td><span class="tag warn">中</span></td></tr>
       <tr><td>P08</td><td>S05 S06</td>
-        <td>登录激活页信息密度反了:用户真正需要的<b>验证码</b>在二维码下方,iPhone 17 上被折叠到屏幕外,必须上滑才能看到,而它上方是占大面积的二维码(对“同一台手机”登录几乎没用)。</td>
+        <td><b>部分已改:</b>验证码不用滚动就能看到,但仍在二维码下方。原观察:登录激活页信息密度反了:用户真正需要的<b>验证码</b>在二维码下方,iPhone 17 上被折叠到屏幕外,必须上滑才能看到,而它上方是占大面积的二维码(对“同一台手机”登录几乎没用)。</td>
         <td><span class="tag ok">已确认</span></td><td><span class="tag bad">高</span></td></tr>
       <tr><td>P09</td><td>S04</td>
         <td>登录弹窗“连接中”阶段大面积空白,只有一个小转圈;没有超时或失败提示可观察(本次只等了几秒就成功)。</td>
@@ -502,7 +514,7 @@ body.dark-shots .fallback-note{display:inline}
         <td>推荐搜索词目前是英文列表(“music 2025” 等,带年份),只在英文环境下看过,未测其他语言是否本地化。每行右侧的斜箭头图标很浅。</td>
         <td><span class="tag ok">已确认</span>是否应本地化属产品决策</td><td><span class="tag mute">低</span></td></tr>
       <tr><td>P11</td><td>S15</td>
-        <td>SponsorBlock 区每一行右侧的选项值是蓝色小字 + 上下箭头,与上方 Interface 区的开关控件风格并存,行高不同,密度较高。</td>
+        <td><b>无法复核:</b>现有截图里没有这一区。原观察:SponsorBlock 区每一行右侧的选项值是蓝色小字 + 上下箭头,与上方 Interface 区的开关控件风格并存,行高不同,密度较高。</td>
         <td><span class="tag warn">待确认</span>只看了缩略图,需要在全分辨率下核对</td><td><span class="tag mute">低</span></td></tr>
     </tbody>
   </table>
