@@ -194,6 +194,7 @@ body.dark-shots .fallback-note{display:inline}
       <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面只有一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和横屏按钮。</li>
       <li><a href="../prototypes/journey-b.html#S22">S22 · ⋯ 菜单</a>。第一项是「锁定控制」，下面是 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环。</li>
       <li><a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。整行隐藏，原位置居中出现白色「解锁控制」胶囊；视频继续播放但不接收触摸。点它回到 S18。</li>
+      <li><a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。2 秒没有操作，胶囊淡出，只剩视频。点屏幕任意处再出现，并重新计 2 秒；这一下只唤出按钮，不会传给 YouTube，也不会直接解锁。点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。</li>
     </ol>
   </div>
   <div class="journey" id="J7">
@@ -203,6 +204,7 @@ body.dark-shots .fallback-note{display:inline}
       <li><a href="../prototypes/journey-b.html#S24">S24 · 显示控件</a>。轻点画面可隐藏；右下 ⋯ 打开 <a href="../prototypes/journey-b.html#S25">S25 · 菜单</a>（同竖屏，但没有锁定项）。</li>
       <li><a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>。约 3 秒无操作后只留画面，轻点视频显示控件。</li>
       <li><a href="../prototypes/journey-b.html#S26">S26 · 已锁定</a>。点 +30 下方的锁。除解锁按钮外全部隐藏，解锁按钮在右侧栏、屏幕竖直正中，白色半透明底。点它回到 S24。</li>
+      <li><a href="../prototypes/journey-b.html#S30">S30 · 解锁按钮自动隐藏</a>。规则同 S29：2 秒后隐藏，点屏幕再出现；不会唤出整条右侧栏。</li>
       <li><a href="../prototypes/journey-b.html#S28">S28 · SponsorBlock 跳过提示</a>。进入赞助等片段时，提示最多 5 秒暂时占用 ⋯ 的位置，其他按钮不动；之后 ⋯ 回来。自动跳过后同一位置显示「撤销」。</li>
     </ol>
     <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html?variant=T">打开播放器锁定原型（T，可调参）</a> · <a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/13">#13</a></p>

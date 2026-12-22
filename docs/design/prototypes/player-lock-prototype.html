@@ -59,6 +59,9 @@ svg text{fill:currentColor;stroke:none;font:700 7.5px -apple-system,sans-serif;t
 .yt .tag{position:absolute;left:8px;top:6px;font-size:10px;background:rgba(0,0,0,.5);padding:0 6px;border-radius:3px}
 .shield{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(0,0,0,.28) 0 10px,rgba(0,0,0,.18) 10px 20px);display:none;align-items:center;justify-content:center;color:rgba(255,255,255,.8);font-size:12px}
 .locked .shield{display:flex}
+/* ---------- auto-hidden unlock (variant T); stays visible while picking buttons to tweak ---------- */
+.tk[data-key$=".unlock"]{transition:opacity .2s}
+body:not(.pickmode) .unlockhidden .tk[data-key$=".unlock"]{opacity:0!important;pointer-events:none}
 /* ---------- toast ---------- */
 .toast{position:absolute;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(40,40,44,.95);color:#fff;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
@@ -168,14 +171,14 @@ const VARIANTS = {
   C:'标题栏锁 · 两步解锁',
 };
 const keys = Object.keys(VARIANTS);
-const state = { variant: new URLSearchParams(location.search).get('variant') || 'T', locked:{p:false,l:false}, menu:null, last:'—' };
+const state = { variant: new URLSearchParams(location.search).get('variant') || 'T', locked:{p:false,l:false}, unlockHidden:{p:false,l:false}, menu:null, last:'—' };
 if (!VARIANTS[state.variant]) state.variant = 'T';
 if (new URLSearchParams(location.search).get('locked') === '1') state.locked = {p:true,l:true};
 
 function renderState(){
   document.getElementById('state').textContent = JSON.stringify({
     variant: state.variant + ' · ' + VARIANTS[state.variant],
-    portraitLocked: state.locked.p, landscapeLocked: state.locked.l, lastEvent: state.last,
+    portraitLocked: state.locked.p, landscapeLocked: state.locked.l, unlockHidden: state.unlockHidden, lastEvent: state.last,
     ...(state.variant === 'T' ? { clickMode: state.tmode === 'pick' ? '选中按钮' : '操作', picked: state.pick ? LABELS[state.pick] : null,
       changedParams: Object.keys(TWEAK_DEFAULTS).filter(k => k !== 'per' && state.t[k] !== TWEAK_DEFAULTS[k]),
       perButtonOverrides: Object.keys(state.t.per) } : {}),
@@ -187,7 +190,19 @@ function toast(id, msg){
   t.textContent = msg; t.classList.add('show');
   clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1600);
 }
-function setLocked(o, v){ state.locked[o] = v; state.menu = null; state.last = (o==='p'?'竖屏':'横屏') + (v?' 已锁定':' 已解锁'); render(); }
+// Variant T: Unlock hides 2 s after locking; a tap anywhere on the phone brings it back and restarts the 2 s.
+const UNLOCK_HIDE_MS = 2000, unlockTimer = {};
+const phoneEl = o => document.querySelector(`.phone[data-o="${o}"]`);
+function showUnlock(o){
+  clearTimeout(unlockTimer[o]); state.unlockHidden[o] = false; phoneEl(o)?.classList.remove('unlockhidden');
+  if (state.variant !== 'T' || !state.locked[o]) return;
+  unlockTimer[o] = setTimeout(() => {
+    if (state.variant !== 'T' || !state.locked[o]) return;
+    state.unlockHidden[o] = true; state.last = (o==='p'?'竖屏':'横屏') + ' 解锁按钮已自动隐藏（2 秒）';
+    phoneEl(o)?.classList.add('unlockhidden'); renderState();
+  }, UNLOCK_HIDE_MS);
+}
+function setLocked(o, v){ state.locked[o] = v; state.menu = null; state.last = (o==='p'?'竖屏':'横屏') + (v?' 已锁定':' 已解锁'); state.unlockHidden[o] = false; render(); showUnlock(o); }
 
 // ---------- shared pieces ----------
 const statusBar = '<div class="status"><span>16:26</span><span>●●● ◔</span></div><div class="homebar"></div>';
@@ -425,6 +440,7 @@ function variantT(){
       <li><b>竖屏怎么锁：</b>点 ⋯ → 菜单第一项 <b>锁定控制</b>（在 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环 之前，下面一条分隔线）。锁定后整行隐藏，原位置居中出现 <b>解锁控制</b> 胶囊。</li>
       <li><b>横屏：</b>右侧栏 ‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯。中间四个按钮间距 ${t.railGap}pt，整组在屏幕竖直居中；‹ 和 ⋯ 是纯图标，锁定前后都没有圆圈和描边。</li>
       <li><b>横屏锁定后：</b>除解锁按钮外全部隐藏（包括 ‹ 和 ⋯），解锁按钮移到右侧栏的<b>屏幕竖直正中</b>。</li>
+      <li><b>解锁按钮自动隐藏（两个方向一样）：</b>锁定后显示 <b>2 秒</b>就淡出，只剩视频。点屏幕任意处再出现，并重新计 2 秒；这一下只负责唤出按钮，不会传给 YouTube，也不会直接解锁。点视频画面能否唤出要先在真机上验证，不行就只有视频以外的区域能唤出。</li>
       <li><b>解锁按钮颜色：</b>两个方向统一为 <b>${state.t.unlockAlpha}% 白底 + 纯白图标/文字</b>，不再用品牌红；品牌红本身不变。</li>
       <li><b>和 Figma 稿的差别：</b>竖屏解锁胶囊放在播放行中心（Figma 里留在旧的第二行，已确认改到播放行）；‹ / ⋯ 左右对称离边 ${t.edgeInset}pt（Figma 里 ⋯ 往里多了约 15pt）；横屏原来预留给 SponsorBlock 跳过提示的 44pt 空位去掉了，以便整组居中；跳过/撤销提示出现的那几秒<b>暂时占用 ⋯ 的位置</b>，提示消失后 ⋯ 回来，其他按钮都不动（视频上不画东西，栏里也放不下第 7 个按钮）。都可以在右侧面板调。</li></ul>`,
     portrait, landscape,
@@ -532,6 +548,9 @@ function swiftText(){
     '//   landscape SponsorBlock skip/undo prompt (controls visible): takes the ⋯ position while on offer, ⋯ returns after',
     `//   landscape unlock (locked): only visible control, centred vertically on screen, offset y ${t.lockLY}`,
     `//   unlock: white icon/text on ${t.unlockAlpha}% fill, portrait and landscape`,
+    `//   unlock auto-hides after ${UNLOCK_HIDE_MS/1000} s (0.2 s fade); a tap anywhere reveals it and restarts the timer, never reaches the embed`,
+    '//   (tap on the video rectangle: verify on device first; fallback = areas outside the video only)',
+    '//   never auto-hides while VoiceOver / Switch Control is on',
     `//   corners: circles ${t.circRadius}% · capsules ${t.pillRadius} pt · rail ${t.railRadius}%`,
     per.length ? '// Per-button overrides:' : '// Per-button overrides: none',
     ...per,
@@ -548,8 +567,8 @@ function render(){
   document.getElementById('variantHost').innerHTML = `
     <div class="vhead">${v.head}</div>
     <div class="frames">
-      <div><div class="phone p ${state.locked.p?'locked':''}" data-o="p">${v.portrait}</div><p class="cap">竖屏 · iPhone 16e 尺寸（393×852）</p></div>
-      <div><div class="phone l ${state.locked.l?'locked':''}" data-o="l">${v.landscape}<div class="toast" id="t-l" style="top:20px"></div></div><p class="cap">横屏 · 由系统旋转进入（没有旋转按钮）</p></div>
+      <div><div class="phone p ${state.locked.p?'locked':''} ${state.unlockHidden.p?'unlockhidden':''}" data-o="p">${v.portrait}</div><p class="cap">竖屏 · iPhone 16e 尺寸（393×852）</p></div>
+      <div><div class="phone l ${state.locked.l?'locked':''} ${state.unlockHidden.l?'unlockhidden':''}" data-o="l">${v.landscape}<div class="toast" id="t-l" style="top:20px"></div></div><p class="cap">横屏 · 由系统旋转进入（没有旋转按钮）</p></div>
     </div>`;
   if (tweaking) {
     const el = state.pick && document.querySelector(`[data-key="${state.pick}"]`);
@@ -584,7 +603,8 @@ document.addEventListener('click', e => {
   if (state.menu) { state.menu = null; render(); return; }
   if (phone && !e.target.closest('.holdpad')) {
     const o = phone.dataset.o;
-    if (state.locked[o]) { state.last = (o==='p'?'竖屏':'横屏') + ' 锁定中，触摸被拦截'; renderState(); toast('t-'+o, '已锁定 · ' + ({T:'点"解锁"',A:'点红色"解锁"',B:'按住锁 1 秒',C:'点两次"已锁定"'}[state.variant]) + '来解锁'); }
+    if (state.locked[o] && state.variant === 'T') { state.last = (o==='p'?'竖屏':'横屏') + ' 点屏幕：显示解锁按钮'; showUnlock(o); renderState(); }
+    else if (state.locked[o]) { state.last = (o==='p'?'竖屏':'横屏') + ' 锁定中，触摸被拦截'; renderState(); toast('t-'+o, '已锁定 · ' + ({A:'点红色"解锁"',B:'按住锁 1 秒',C:'点两次"已锁定"'}[state.variant]) + '来解锁'); }
     else if (e.target.closest('.embed')) { state.last = (o==='p'?'竖屏':'横屏') + ' 触摸到达 YouTube 嵌入控件'; renderState(); toast('t-'+o, 'YouTube 自带控件响应（未锁定）'); }
   }
 });
@@ -605,17 +625,17 @@ function go(d){
   const i = (keys.indexOf(state.variant) + d + keys.length) % keys.length;
   state.variant = keys[i]; state.armed = {};
   const u = new URL(location.href); u.searchParams.set('variant', state.variant); history.replaceState(null,'',u);
-  render();
+  render(); showUnlock('p'); showUnlock('l');
 }
 document.getElementById('prev').onclick = () => go(-1);
 document.getElementById('next').onclick = () => go(1);
-document.getElementById('resetBtn').onclick = () => { state.locked = {p:false,l:false}; state.armed = {}; state.last = '全部解锁'; render(); };
+document.getElementById('resetBtn').onclick = () => { state.locked = {p:false,l:false}; state.armed = {}; state.last = '全部解锁'; render(); showUnlock('p'); showUnlock('l'); };
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,[contenteditable]')) return;
   if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1);
 });
 buildPanel();
-render();
+render(); showUnlock('p'); showUnlock('l');
 </script>
 </body>
 </html>

@@ -50,7 +50,7 @@ footer{color:var(--t2);font-size:12.5px;padding-top:24px;padding-bottom:40px}
  <section id="notes"><h2>3 · 说明与局限</h2>
   <div class="nt">稿件是静态 HTML:渐变色代替真实封面,CSS 画的底栏代替 Liquid Glass,没有 Dynamic Type。它回答"布局和层级对不对",不回答"真机上渲染得怎样"。</div>
   <div class="nt">B 方案在 Home/Search/Settings 之外的页面(Library、sheet、PIN、播放器等)是我按 B 的原则推演的,评审里没有对应的 A/B/C 对比,请当作建议稿。</div>
-  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18、S22–S28 展示 YouTube 嵌入播放器的竖屏和横屏，按 2026-12-21 的 Figma 修订稿（锁在视频外、竖屏锁进 ⋯ 菜单、白色解锁按钮）重画，尺寸来自 player-lock-prototype.html 的 T 视图。</div>
+  <div class="nt">S05/S06 里的设备码是占位文字,不是真实代码。S18、S22–S30 展示 YouTube 嵌入播放器的竖屏和横屏，按 2026-12-21 的 Figma 修订稿（锁在视频外、竖屏锁进 ⋯ 菜单、白色解锁按钮）重画，尺寸来自 player-lock-prototype.html 的 T 视图。</div>
  </section>
 </main>
 <footer>PROTOTYPE — throwaway · 色彩 token 见 smarttube-ios-design-style.md · 登录态、iPad、横屏未覆盖</footer>
@@ -197,7 +197,10 @@ S.S22={g:'Player',t:'播放器 · 竖屏 ⋯ 菜单',tab:null,enter:'S18 点右�
  chg:['菜单第一项是新增的「锁定控制」，下面一条分隔线，再往下是原有的 赞 / 踩 / 睡眠定时 / 分享 / 评论 / 章节 / 循环。','点「锁定控制」进入 S27。点菜单外任意处关闭菜单。'+playerDSpec]};
 S.S27={g:'Player',t:'播放器 · 竖屏已锁定',tab:null,enter:'S22 点「锁定控制」',
  html:dPortraitLocked,
- chg:['标题和整行控件都隐藏，原来播放行的位置居中出现「解锁控制」胶囊：40% 白底 + 纯白图标和文字（对比度 5.7:1），不再用品牌红。','视频继续播放，但 YouTube 嵌入不再接收触摸；视频上不画遮罩（YouTube 政策不允许覆盖嵌入）。点「解锁控制」回到 S18。']};
+ chg:['标题和整行控件都隐藏，原来播放行的位置居中出现「解锁控制」胶囊：40% 白底 + 纯白图标和文字（对比度 5.7:1），不再用品牌红。','视频继续播放，但 YouTube 嵌入不再接收触摸；视频上不画遮罩（YouTube 政策不允许覆盖嵌入）。点「解锁控制」回到 S18。','胶囊显示 2 秒后自动淡出，进入 S29。VoiceOver 或切换控制开启时，解锁按钮不自动隐藏。']};
+S.S29={g:'Player',t:'播放器 · 竖屏锁定，解锁已隐藏',tab:null,enter:'S27 停留 2 秒没有操作；点屏幕回到 S27',
+ html:dPortraitBase(true)+'</div>',
+ chg:['只剩视频，继续播放。','点屏幕任意处再出现，并重新计 2 秒；这一下只唤出按钮，不会传给 YouTube，也不会直接解锁。','点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。']};
 // landscape (844 × 390): video at left, rail to the right of it
 const LV={vL:56,vW:693,rx:798};
 const dLandscape=(mode)=>{   // mode: 'clean' | 'controls' | 'menu' | 'locked' | 'skip'
@@ -222,7 +225,10 @@ S.S25={g:'Player',land:true,t:'播放器 · 横屏 ⋯ 菜单',enter:'S24 点右
  chg:['菜单项与竖屏相同，但没有「锁定控制」（横屏栏里已经有锁）。','菜单从 ⋯ 向左上方弹出，不盖住右侧栏。'+playerDSpec]};
 S.S26={g:'Player',land:true,t:'播放器 · 横屏已锁定',enter:'S24 点右侧栏 +30 下方的锁',
  html:dLandscape('locked'),
- chg:['除解锁按钮外全部隐藏（包括 ‹ 和 ⋯）。解锁按钮在右侧栏、屏幕竖直正中：40% 白底 + 纯白图标。','视频继续播放，YouTube 嵌入不接收触摸，应用的滑动手势也停用。点解锁回到 S24。']};
+ chg:['除解锁按钮外全部隐藏（包括 ‹ 和 ⋯）。解锁按钮在右侧栏、屏幕竖直正中：40% 白底 + 纯白图标。','视频继续播放，YouTube 嵌入不接收触摸，应用的滑动手势也停用。点解锁回到 S24。','解锁按钮显示 2 秒后自动淡出，进入 S30。VoiceOver 或切换控制开启时，解锁按钮不自动隐藏。']};
+S.S30={g:'Player',land:true,t:'播放器 · 横屏锁定，解锁已隐藏',enter:'S26 停留 2 秒没有操作；点屏幕回到 S26',
+ html:dLandscape('clean'),
+ chg:['画面和 S23 一样只有视频，但仍是锁定状态：点屏幕只出现解锁按钮，不会唤出整条右侧栏。','点屏幕任意处再出现，并重新计 2 秒；这一下只唤出按钮，不会传给 YouTube，也不会直接解锁。','点视频画面能否唤出要先在真机上验证（视频上不能盖任何东西）；不行就只有视频以外的区域能唤出。']};
 S.S19={g:'Settings',t:'Settings · Excluded Channels(空)',tab:'Settings',enter:'S14 › Feed layout › Excluded channels',
  html:nav('‹ Feed layout','Excluded Channels')+empty('⊘','No excluded channels','Hide a channel from its ··· menu on any video card.'),
  chg:['空列表时不显示 Edit','空状态垂直居中的 ContentUnavailable,不再是顶部一张像设置行的卡片']};
@@ -237,8 +243,8 @@ const J=[
  ['J3 · 登录(设备码)','目标:用 Google 账号登录。入口:Home 横幅、Settings 头部、Library 空态,全部同一个 sheet。',['S01','S04','S05','S06']],
  ['J4 · 资料库(Library)','目标:管理订阅、历史、播放列表和 RSS。',['S10','S11','S12','S13']],
  ['J5 · 设置','目标:调整外观、Feed、SponsorBlock、家长控制。',['S14','S15','S16','S17','S19','S20']],
- ['J6 · 竖屏观看与锁定','视频下方一行控件；锁在 ⋯ 菜单第一项，锁定后只留「解锁控制」。',['S18','S22','S27']],
- ['J7 · 横屏观看与锁定','系统旋转进入横屏；右侧栏有锁，锁定后解锁按钮居中；SponsorBlock 提示暂时占用 ⋯ 的位置。',['S24','S23','S25','S26','S28']]];
+ ['J6 · 竖屏观看与锁定','视频下方一行控件；锁在 ⋯ 菜单第一项，锁定后只留「解锁控制」，2 秒后自动隐藏，点屏幕再出现。',['S18','S22','S27','S29']],
+ ['J7 · 横屏观看与锁定','系统旋转进入横屏；右侧栏有锁，锁定后解锁按钮居中，2 秒后自动隐藏，点屏幕再出现；SponsorBlock 提示暂时占用 ⋯ 的位置。',['S24','S23','S25','S26','S30','S28']]];
 const ph=(k)=>{const s=S[k];if(s.land)return `<div class="phone land"><div class="lbody">${s.html}</div></div>`;return `<div class="phone ${s.tab?'':'notab'}"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="scroll">${s.html}</div>${s.tab?window.tabbar(s.tab):''}</div>`};
 window.tabbar=function(on){return '<div class="tabbar">'+[['Home','⌂'],['Search','⌕'],['Library','▤'],['Settings','⚙']].map(t=>'<div class="tab '+(t[0]===on?'on':'')+'"><i>'+t[1]+'</i>'+t[0]+'</div>').join('')+'</div>'};
 function build(){
