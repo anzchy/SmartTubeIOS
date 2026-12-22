@@ -58,6 +58,13 @@ public struct SponsorPromptMachine: Sendable {
         var segment: SponsorSegment
         /// Visible seconds left; nil when the rules set no limit.
         var remaining: TimeInterval?
+        var number: Int
+    }
+
+    private struct UndoOffer {
+        var segment: SponsorSegment
+        var deadline: TimeInterval
+        var number: Int
     }
 
     private struct Undone {
@@ -70,13 +77,14 @@ public struct SponsorPromptMachine: Sendable {
     private let now: @Sendable () -> TimeInterval
 
     private var skipOffer: SkipOffer?
-    private var undoOffer: (segment: SponsorSegment, deadline: TimeInterval)?
+    private var undoOffer: UndoOffer?
     /// An auto-skip whose seek has not passed the segment's end yet.
     private var skipping: SponsorSegment?
     /// The segment the viewer asked to watch after all; not auto-skipped until playback leaves it.
     private var undone: Undone?
     /// A segment already skipped by hand; not offered again until playback leaves it.
     private var consumed: SponsorSegment?
+    private var offersMade = 0
     private var isLocked = false
     private var isCovered = false
     private var focused: SponsorOffer?
@@ -84,6 +92,14 @@ public struct SponsorPromptMachine: Sendable {
 
     /// The one prompt to present now, if any.
     public private(set) var offer: SponsorOffer?
+    /// Identifies the presented offer: hiding and showing it again keeps the number, a re-entry gets a new one.
+    public var offerNumber: Int? {
+        switch offer {
+        case .skip: skipOffer?.number
+        case .undo: undoOffer?.number
+        case nil: nil
+        }
+    }
     /// The segment More may offer to skip: playback is inside it, whether or not its prompt has expired.
     public var skippableSegment: SponsorSegment? { skipOffer?.segment }
 
@@ -144,13 +160,15 @@ public struct SponsorPromptMachine: Sendable {
         case .skip(let target, let segment):
             skipOffer = nil
             skipping = segment
-            undoOffer = (segment, now() + rules.undoSeconds)
+            offersMade += 1
+            undoOffer = UndoOffer(segment: segment, deadline: now() + rules.undoSeconds, number: offersMade)
             return .skip(to: target, segment: segment)
         case .showToast(let segment):
             if consumed?.isSame(as: segment) == true {
                 skipOffer = nil
             } else if skipOffer?.segment.isSame(as: segment) != true {
-                skipOffer = SkipOffer(segment: segment, remaining: rules.skipVisibleSeconds)
+                offersMade += 1
+                skipOffer = SkipOffer(segment: segment, remaining: rules.skipVisibleSeconds, number: offersMade)
             }
             return .none
         }
@@ -173,7 +191,7 @@ public struct SponsorPromptMachine: Sendable {
     public mutating func undo() -> Double? {
         advance()
         defer { present() }
-        guard let segment = undoOffer?.segment, !isUndoExpired else { return nil }
+        guard let segment = undoOffer?.segment, !isUndoExpired || isFocused(.undo(segment)) else { return nil }
         undoOffer = nil
         skipping = nil
         undone = Undone(segment: segment, since: now())
@@ -189,7 +207,7 @@ public struct SponsorPromptMachine: Sendable {
         update { $0.isCovered = covered }
     }
 
-    /// The presented prompt gained or lost accessibility focus, which keeps it from expiring.
+    /// The presented prompt is being pressed or has accessibility focus, which keeps it from expiring.
     public mutating func setFocused(_ hasFocus: Bool) {
         update { $0.focused = hasFocus ? $0.offer : nil }
     }

@@ -95,6 +95,8 @@ final class TOSPlayerViewModel: NSObject {
     var sponsorPrompt: SponsorPromptMachine
     /// Wakes the machine when an offer runs out, so expiry never depends on a tick arriving.
     var sponsorPromptTask: Task<Void, Never>?
+    /// The last offer VoiceOver was told about.
+    var announcedSponsorOffer: Int?
 
     // MARK: - Like / Dislike / Sleep Timer
     //

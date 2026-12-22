@@ -23,6 +23,7 @@ struct TOSPlayerMoreSheet: View {
     /// shown as the landscape full-screen cover.
     let detentHeight: CGFloat?
     let speedLabel: (Double) -> String
+    let skipLabel: (SponsorSegment.Category) -> String
     /// Lock Controls. Nil in landscape, where the lock is in the control band.
     let onLock: (() -> Void)?
     let onComments: () -> Void
@@ -32,6 +33,9 @@ struct TOSPlayerMoreSheet: View {
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var authService
     @State private var page = Page.root
+    /// The segment the Skip row is about. Kept when the segment ends, so the row is disabled instead of the list
+    /// jumping under a finger.
+    @State private var skipRowSegment: SponsorSegment?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,6 +52,11 @@ struct TOSPlayerMoreSheet: View {
         .presentationDetents([.height(detentHeight ?? 320)])
         .presentationBackgroundInteraction(.enabled)
         .presentationDragIndicator(.visible)
+        // Opaque: over the black player the system's translucent sheet leaves its blue rows unreadable.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .onChange(of: vm.skippableSponsorSegment, initial: true) { _, segment in
+            if let segment { skipRowSegment = segment }
+        }
     }
 
     // MARK: Header
@@ -93,6 +102,18 @@ struct TOSPlayerMoreSheet: View {
                     }
                 }
                 .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetLock)
+            }
+        }
+        if let skipRowSegment {
+            Section {
+                Button {
+                    onClose()
+                    vm.skipSponsorSegment()
+                } label: {
+                    Label(skipLabel(skipRowSegment.category), systemImage: AppSymbol.skipSegment)
+                }
+                .disabled(vm.skippableSponsorSegment == nil)
+                .accessibilityIdentifier(AccessibilityID.TOSPlayer.moreSheetSkip)
             }
         }
         Section {
@@ -177,12 +198,15 @@ struct TOSPlayerMoreSheet: View {
             Button {
                 store.settings.loopEnabled.toggle()
             } label: {
-                if store.settings.loopEnabled {
-                    Label("Loop", systemImage: AppSymbol.checkmark)
-                } else {
-                    Text("Loop")
+                HStack {
+                    Label("Loop", systemImage: AppSymbol.loop)
+                    if store.settings.loopEnabled {
+                        Spacer()
+                        Image(systemName: AppSymbol.checkmark)
+                    }
                 }
             }
+            .accessibilityAddTraits(store.settings.loopEnabled ? .isSelected : [])
             .accessibilityIdentifier("tosPlayer.moreMenu.loopRow")
         }
     }

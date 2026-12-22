@@ -7,14 +7,9 @@ import Testing
 
 // MARK: - TOSSponsorBlockUndoTests (#20)
 //
-// checkSponsorSkip's `.skip` branch already sets `activeSkipEnd = seg.end`, which is
-// exactly the flag SponsorBlockDecisionEngine checks via `isSkipInProgress` to avoid
-// re-triggering a skip already in flight (see
-// "skip already in progress returns none" in SponsorBlockDecisionEngineTests — the
-// engine-level half of this guarantee). This suite covers the view-model-level wiring:
-// an auto-skip populates `recentAutoSkip`, and `undoAutoSkip()` seeks back and clears
-// it without touching `activeSkipEnd`, so a re-check at the undone position doesn't
-// immediately re-skip.
+// The rules live in SponsorPromptMachine (see SponsorPromptMachineTests). This suite covers the view-model
+// wiring: an auto-skip populates `recentAutoSkip`, and `undoAutoSkip()` clears it without the segment being
+// skipped again.
 
 @Suite("TOS SponsorBlock undo-auto-skip (#20)", .serialized)
 @MainActor
@@ -78,6 +73,34 @@ struct TOSSponsorBlockUndoTests {
             vm.recentAutoSkip == nil,
             "re-entering the segment right after undo must not immediately re-skip and re-show the undo toast — the user just asked to watch this part"
         )
+    }
+
+    @Test("Regression (#37): a tick from before the Undo seek landed does not bring the skip back")
+    func staleTickAfterUndoDoesNotReskip() {
+        let seg = SponsorSegment(start: 10, end: 30, category: .sponsor)
+        let vm = makeVM(segments: [seg])
+        vm.checkSponsorSkip(at: 10.1)
+        vm.checkSponsorSkip(at: 30)
+        vm.undoAutoSkip()
+
+        for time in [30.2, 10.0, 10.25, 20.0] {
+            vm.checkSponsorSkip(at: time)
+            #expect(vm.recentAutoSkip == nil, "re-skipped at \(time)")
+        }
+    }
+
+    @Test("An offer is announced once, even after a panel hid it (#41)")
+    func offerIsAnnouncedOnce() {
+        let vm = makeVM(segments: [SponsorSegment(start: 10, end: 30, category: .sponsor)])
+        #expect(vm.takeSponsorOfferToAnnounce() == nil)
+        vm.checkSponsorSkip(at: 15)
+        vm.updateSponsorPrompt { $0.setCovered(true) }
+        #expect(vm.takeSponsorOfferToAnnounce() == nil, "Nothing is announced behind a panel")
+        vm.updateSponsorPrompt { $0.setCovered(false) }
+        #expect(vm.takeSponsorOfferToAnnounce() != nil)
+        vm.updateSponsorPrompt { $0.setCovered(true) }
+        vm.updateSponsorPrompt { $0.setCovered(false) }
+        #expect(vm.takeSponsorOfferToAnnounce() == nil)
     }
 
     @Test("reportIncorrectSegment returns false for a segment with no apiUUID")

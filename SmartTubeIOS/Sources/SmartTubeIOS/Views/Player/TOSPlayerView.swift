@@ -114,12 +114,20 @@ public struct TOSPlayerView: View {
     @State var moreSheet: TOSDSheet?
     /// Set by Lock Controls while the More sheet closes: the video to lock once the sheet is gone.
     @State var pendingLockVideoId: String?
+    /// A finger is on More, or on a SponsorBlock prompt (#41).
+    @State var moreIsPressed = false
+    @State var promptIsPressed = false
     /// Height of the portrait more sheet: the area below the embed, so the sheet never covers it.
     @State var variantDSheetHeight: CGFloat = 320
     /// A player control has keyboard focus, which holds the band on screen.
     @State var chromeControlFocused = false
     @FocusState var focusedControl: String?
+    /// The player control VoiceOver, Switch Control or Full Keyboard Access is on.
+    @AccessibilityFocusState var accessibilityFocusedControl: String?
+    /// When Unlock is on screen while the touch lock is on (#40).
+    @State var unlockVisibility = UnlockVisibility()
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) var switchControlEnabled
     @Environment(\.dynamicTypeSize) var typeSize
     /// Portrait header height; grows with the text size so accessibility sizes reflow.
     @ScaledMetric(relativeTo: .headline) var variantDHeaderHeight = PlayerDMetrics.headerHeight
@@ -255,6 +263,13 @@ public struct TOSPlayerView: View {
                     // NOT do the same). (Mirrors the working pattern in
                     // PlayerView+Lifecycle.swift's playerContentView.)
                     Color.black.ignoresSafeArea()
+                        #if os(iOS)
+                    // Locked, the embed is out of hit testing, so a tap on the video lands here, behind it.
+                    .gesture(
+                        TapGesture().onEnded { unlockVisibility.reveal() },
+                        including: variantDLocked ? .all : .none
+                    )
+                        #endif
 
                     // MARK: WKWebView layer
                     YouTubeWebPlayerView(
@@ -277,6 +292,7 @@ public struct TOSPlayerView: View {
                     )
                     // Locked: VoiceOver cannot reach YouTube's controls inside the embed either.
                     .accessibilityHidden(!embedTouchesEnabled)
+                    .allowsHitTesting(embedTouchesEnabled)
                     #if os(iOS)
                     // The same web view serves every layout, so rotation resizes it instead
                     // of rebuilding it. iPhone confines it to the 16:9 rectangle; iPad keeps
@@ -558,7 +574,11 @@ public struct TOSPlayerView: View {
             // Show controls briefly whenever a new video loads via swipe navigation
             // (tosState.vm is replaced by TOSPlayerStateStore.play). Without this the
             // controls stay hidden if the user swiped while they were already hidden.
-            .onChange(of: vm.videoId) { _, _ in showControls() }
+            .onChange(of: vm.videoId) { _, _ in
+                showControls()
+                // A remote command can change the video under the lock, which stays on.
+                if variantDLocked { unlockVisibility.reveal() }
+            }
             // Keep landscape advertised to UIKit in sync with physical rotation, the
             // shared "Landscape Always Play" setting, and the lock button — mirrors
             // PlayerView+Lifecycle.swift's identical orientation-sync modifiers.
@@ -580,11 +600,17 @@ public struct TOSPlayerView: View {
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 vm.handleForeground()
+                if variantDLocked { unlockVisibility.reveal() }
             }
             // Variant D (#13): feed engine state into the chrome and run its inactivity timer.
             .onChange(of: variantDIsPlaying(vm), initial: true) { _, playing in chrome.setPlaying(playing) }
             .onChange(of: variantDHoldsControls, initial: true) { _, holding in chrome.setHoldingControls(holding) }
             .task(id: variantDTimerKey) { await runVariantDInactivityTimer() }
+            .task(id: unlockTimerKey) { await runUnlockTimer() }
+            .onChange(of: voiceOverEnabled || switchControlEnabled, initial: true) { _, isOn in
+                unlockVisibility.setAssistiveTechnology(isOn: isOn)
+            }
+            .onChange(of: unlockHasFocus) { _, focused in unlockVisibility.setFocused(focused) }
             // Comments and Chapters forced portrait; when they close, a sideways phone returns to landscape.
             // Without an orientation button the viewer would otherwise be stuck in portrait.
             .onChange(of: showCommentsSheet || showChaptersSheet) { _, open in
@@ -611,6 +637,10 @@ public struct TOSPlayerView: View {
                     $0.setCovered(visibility.isCovered)
                 }
             }
+            #endif
+            #if os(iOS)
+            .onChange(of: sponsorOfferIsHeld) { _, held in vm.updateSponsorPrompt { $0.setFocused(held) } }
+            .onChange(of: vm.sponsorPrompt.offerNumber) { _, _ in announceSponsorOffer(vm: vm) }
             #endif
             .alert(item: presentableReportAlert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -660,6 +690,7 @@ public struct TOSPlayerView: View {
         TOSPlayerMoreSheet(
             vm: vm, video: video, panelsEnabled: variantDPanelsEnabled, detentHeight: detentHeight,
             speedLabel: { speedLabel(for: $0) },
+            skipLabel: { skipLabel(for: $0) },
             onLock: detentHeight == nil ? nil : { variantDRequestLock(videoId: vm.videoId) },
             onComments: {
                 moreSheet = nil
@@ -1119,7 +1150,7 @@ public struct TOSPlayerView: View {
 
     /// #67: submits a downvote to SponsorBlock for this segment and shows a brief
     /// confirmation. Wired from both sponsorToast and undoAutoSkipToast's report button.
-    private func reportSegment(_ segment: SponsorSegment, vm: TOSPlayerViewModel) {
+    func reportSegment(_ segment: SponsorSegment, vm: TOSPlayerViewModel) {
         Task {
             let ok = await vm.reportIncorrectSegment(segment)
             reportSegmentAlert = DownloadAlertItem(

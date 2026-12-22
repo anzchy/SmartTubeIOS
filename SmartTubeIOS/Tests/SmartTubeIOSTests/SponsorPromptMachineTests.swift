@@ -222,6 +222,32 @@ struct SponsorPromptMachineTests {
         #expect(prompt.undo() == nil, "An expired Undo does nothing")
     }
 
+    @Test("Undo held by a press or focus still works past its deadline")
+    func heldUndo() {
+        var prompt = machine()
+        tick(&prompt, 10.1, [sponsor])
+        prompt.setFocused(true)
+        clock.now += 6
+        prompt.refresh()
+        #expect(prompt.offer == .undo(sponsor))
+        #expect(prompt.undo() == 10)
+    }
+
+    @Test("An offer keeps its number while hidden and shown again; a re-entry gets a new one")
+    func offerNumbers() {
+        var prompt = machine()
+        tick(&prompt, 11, [intro])
+        let first = prompt.offerNumber
+        #expect(first != nil)
+        prompt.setCovered(true)
+        #expect(prompt.offerNumber == nil)
+        prompt.setCovered(false)
+        #expect(prompt.offerNumber == first)
+        tick(&prompt, 70, [intro])
+        tick(&prompt, 11, [intro])
+        #expect(prompt.offerNumber != first)
+    }
+
     // MARK: Back to back
 
     @Test("Undo wins over Skip, which then gets its full time")

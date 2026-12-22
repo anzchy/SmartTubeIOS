@@ -629,7 +629,7 @@ struct PlayerDControls: View {
             actions.activity()
             vm.skipToastSegment()
         } label: {
-            Image(systemName: AppSymbol.skipSegment)
+            Image(systemName: AppSymbol.skipSegmentNative)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: PlayerDMetrics.target, height: PlayerDMetrics.target)

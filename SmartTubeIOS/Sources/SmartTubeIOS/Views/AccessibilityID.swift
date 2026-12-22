@@ -3,7 +3,13 @@
 enum AccessibilityID {
     enum TOSPlayer {
         static let moreSheetLock = "tosPlayer.moreSheet.lockRow"
+        static let moreButton = "tosPlayer.moreButton"
+        static let moreSheetSkip = "tosPlayer.moreSheet.skipRow"
+        static let skipOffer = "tosPlayer.skipToast"
+        static let undoOffer = "tosPlayer.undoAutoSkipToast"
+        static let reportSegment = "tosPlayer.reportSegmentButton"
         static let touchLock = "tosPlayer.touchLockButton"
         static let touchUnlock = "tosPlayer.touchUnlockButton"
+        static let showUnlock = "tosPlayer.showUnlockButton"
     }
 }

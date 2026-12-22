@@ -215,13 +215,17 @@ enum AppSymbol {
     static let quality = "film.stack"
     static let audioTrack = "waveform"
     static let sleepTimer = "moon.zzz"
-    static let skipSegment = "forward.fill"
+    /// Jump to the segment's end. Not `forward.end.fill`, which means Next video.
+    static let skipSegment = "chevron.forward.to.line"
+    /// The native player keeps its earlier skip glyph.
+    static let skipSegmentNative = "forward.fill"
     static let undoSkip = "arrow.uturn.backward"
     static let reportSegment = "flag"
     static let thumbsUpFilled = "hand.thumbsup.fill"
     static let thumbsDownFilled = "hand.thumbsdown.fill"
     static let comments = "bubble.left.and.bubble.right"
     static let chapters = "list.bullet.rectangle"
+    static let loop = "repeat"
 
     /// SF Symbols ships numbered seek glyphs only for these intervals.
     private static let numberedSeekIntervals: Set<Int> = [5, 10, 15, 30, 45, 60, 75, 90]

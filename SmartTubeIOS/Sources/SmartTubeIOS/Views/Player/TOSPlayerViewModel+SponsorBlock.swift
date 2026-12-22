@@ -161,6 +161,14 @@ extension TOSPlayerViewModel {
     /// End of the segment auto-skip is leaving alone, because its skip is in flight or was undone.
     var activeSkipEnd: Double? { sponsorPrompt.heldSegment?.end }
 
+    /// The presented offer, the first time it is asked for: each offer is announced once, however often a panel or
+    /// the lock hides it.
+    func takeSponsorOfferToAnnounce() -> SponsorOffer? {
+        guard let number = sponsorPrompt.offerNumber, number != announcedSponsorOffer else { return nil }
+        announcedSponsorOffer = number
+        return sponsorOffer
+    }
+
     /// The only way to change the prompt state: applies `change`, then books the next expiry.
     @discardableResult
     func updateSponsorPrompt<Result>(_ change: (inout SponsorPromptMachine) -> Result) -> Result {
