@@ -756,12 +756,10 @@ extension PlayerView {
             swipeLog.notice(
                 "[orientation] onAppear — rawOrientation=\(rawOrientation.rawValue) physicallyLandscape=\(physicallyLandscape) landscapeAlwaysPlay=\(alwaysPlayOnAppear) → isLandscape=\(isLandscapeOnAppear)"
             )
-            if alwaysPlayOnAppear {
-                swipeLog.notice("[orientation] onAppear — landscapeAlwaysPlay=true, setting playerIsActive=true")
-                OrientationManager.shared.playerIsActive = true
-            } else {
-                swipeLog.notice("[orientation] onAppear — landscapeAlwaysPlay=false, playerIsActive remains false")
-            }
+            // Opened with the phone already sideways: advertise landscape now. There is no orientation button,
+            // so waiting for the next rotation event would leave the player stuck in portrait.
+            swipeLog.notice("[orientation] onAppear — setting playerIsActive=\(isLandscapeOnAppear)")
+            OrientationManager.shared.playerIsActive = isLandscapeOnAppear
             #endif
             #if os(iOS)
             // On iOS, PlayerStateStore.play(video:) already called vm.load() before
@@ -923,8 +921,6 @@ extension PlayerView {
                 )
                 return
             }
-            // A real rotation replaces an earlier Portrait-button request.
-            portraitRequested = false
             let alwaysLandscape = store.settings.landscapeAlwaysPlay
             let physicalLandscape = orientation.isLandscape
             let newIsLandscape = isLandscapeLocked || alwaysLandscape || physicalLandscape
@@ -953,7 +949,7 @@ extension PlayerView {
         // Apply orientation immediately when the lock button is tapped.
         .onChange(of: isLandscapeLocked) { oldValue, isLocked in
             let rawOrientation = UIDevice.current.orientation
-            let physicallyLandscape = rawOrientation.isLandscape && !portraitRequested
+            let physicallyLandscape = rawOrientation.isLandscape
             let alwaysLandscape = store.settings.landscapeAlwaysPlay
             let newIsLandscape = isLocked || alwaysLandscape || physicallyLandscape
             let prevIsLandscape = vm.isLandscape

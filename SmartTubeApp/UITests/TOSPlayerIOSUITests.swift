@@ -518,14 +518,27 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertTrue(webView.waitForExistence(timeout: 10), "The embed's web view must exist")
     }
 
-    /// Taps the Landscape button and waits for the band.
+    /// Rotates the device to landscape (there is no orientation button) and waits for the band.
     private func enterLandscape() throws {
-        let orientation = button("tosPlayer.orientationButton")
-        XCTAssertTrue(orientation.waitForExistence(timeout: 5), "Landscape button must be on the portrait action row")
-        orientation.tap()
-        guard button("tosPlayer.returnToListButton").waitForExistence(timeout: 15) else {
-            throw XCTSkip("Landscape layout did not appear after tapping Landscape")
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        // Rotation is the only way into landscape, so a broken rotation is a failure, not a skip.
+        let window = app.windows.firstMatch
+        let landscape = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in window.frame.width > window.frame.height }, object: nil)
+        guard XCTWaiter().wait(for: [landscape], timeout: 15) == .completed,
+            button("tosPlayer.returnToListButton").waitForExistence(timeout: 10)
+        else {
+            XCTFail("Rotating the device must show the landscape band")
+            throw RotationFailed()
         }
+    }
+
+    private struct RotationFailed: Error {}
+
+    /// Rotates the device back to portrait.
+    private func enterPortrait() {
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// Taps the video until `done` holds. YouTube swallows a tap that lands on one of its own controls,
@@ -552,7 +565,8 @@ final class TOSPlayerIOSUITests: XCTestCase {
         add(attachment)
     }
 
-    /// Portrait: title above the video; both rows, CC, Landscape and More below it, outside the video.
+    /// Portrait: title above the video; both rows (Back, Lock, More) below it, outside the video. No CC and no
+    /// orientation button: captions live in the embed and the system rotates the player.
     func testTOSPlayerPortraitRowsAreBelowTheVideo() throws {
         try openDeepLinkedPlayer()
         let video = webView.frame
@@ -566,8 +580,7 @@ final class TOSPlayerIOSUITests: XCTestCase {
 
         let below = [
             "tosPlayer.seekBackButton", "tosPlayer.playPauseButton", "tosPlayer.seekForwardButton",
-            "tosPlayer.backButton", "tosPlayer.captionsButton", "tosPlayer.orientationButton",
-            "tosPlayer.moreButton",
+            "tosPlayer.backButton", "tosPlayer.touchLockButton", "tosPlayer.moreButton",
         ]
         for id in below {
             let element = button(id)
@@ -580,16 +593,16 @@ final class TOSPlayerIOSUITests: XCTestCase {
         let seekBack = button("tosPlayer.seekBackButton")
         let seekForward = button("tosPlayer.seekForwardButton")
         XCTAssertLessThan(play.frame.maxY, button("tosPlayer.backButton").frame.minY)
-        // Both rows share four columns: seek back over CC, seek forward over Landscape, no overlap with play.
+        // The lock sits centred under play or pause; seek buttons never overlap play.
         XCTAssertEqual(
-            seekBack.frame.midX, button("tosPlayer.captionsButton").frame.midX, accuracy: 2, "Seek back over CC")
-        XCTAssertEqual(
-            seekForward.frame.midX, button("tosPlayer.orientationButton").frame.midX, accuracy: 2,
-            "Seek forward over Landscape")
+            button("tosPlayer.touchLockButton").frame.midX, play.frame.midX, accuracy: 2, "Lock under play")
         XCTAssertLessThanOrEqual(seekBack.frame.maxX, play.frame.minX, "Seek back must not overlap play")
         XCTAssertGreaterThanOrEqual(seekForward.frame.minX, play.frame.maxX, "Seek forward must not overlap play")
-        // CC is shown disabled: the embed has no captions command.
-        XCTAssertFalse(button("tosPlayer.captionsButton").isEnabled, "CC is disabled on the embed player")
+        XCTAssertFalse(button("tosPlayer.captionsButton").exists, "No app CC on the embed player")
+        XCTAssertFalse(button("tosPlayer.orientationButton").exists, "No orientation button")
+        let lockFrame = button("tosPlayer.touchLockButton").frame
+        XCTAssertFalse(lockFrame.intersects(button("tosPlayer.backButton").frame), "Lock must not overlap Back")
+        XCTAssertFalse(lockFrame.intersects(button("tosPlayer.moreButton").frame), "Lock must not overlap More")
         attachScreenshot("tosD-portrait")
     }
 
@@ -602,9 +615,8 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertEqual(video.width / video.height, 16.0 / 9.0, accuracy: 0.05, "The embed stays 16:9")
 
         let band = [
-            "tosPlayer.returnToListButton", "tosPlayer.orientationButton", "tosPlayer.seekBackButton",
-            "tosPlayer.playPauseButton", "tosPlayer.seekForwardButton", "tosPlayer.captionsButton",
-            "tosPlayer.moreButton",
+            "tosPlayer.returnToListButton", "tosPlayer.seekBackButton", "tosPlayer.playPauseButton",
+            "tosPlayer.seekForwardButton", "tosPlayer.touchLockButton", "tosPlayer.moreButton",
         ]
         for id in band {
             let element = button(id)
@@ -620,8 +632,16 @@ final class TOSPlayerIOSUITests: XCTestCase {
         for pair in zip(rail, rail.dropFirst()) {
             XCTAssertGreaterThan(pair.1.minY, pair.0.maxY - 0.5, "Rail targets must not overlap")
         }
-        // The embed stays fully interactive: no touch lock exists on this engine.
-        XCTAssertFalse(button("tosPlayer.touchLockButton").exists, "The embed has no touch lock")
+        // The lock sits directly under +30; there is no CC and no orientation button.
+        let railLock = button("tosPlayer.touchLockButton").frame
+        let plus = button("tosPlayer.seekForwardButton").frame
+        XCTAssertGreaterThan(railLock.minY, plus.maxY - 0.5, "Lock sits under +30")
+        XCTAssertEqual(railLock.midX, plus.midX, accuracy: 2, "Lock is in the +30 column")
+        XCTAssertLessThan(railLock.minY - plus.maxY, 24, "Lock is directly under +30, not further down")
+        XCTAssertGreaterThan(
+            button("tosPlayer.moreButton").frame.minY, railLock.maxY - 0.5, "More stays below the lock")
+        XCTAssertFalse(button("tosPlayer.captionsButton").exists, "No app CC on the embed player")
+        XCTAssertFalse(button("tosPlayer.orientationButton").exists, "No orientation button")
         attachScreenshot("tosD-landscape-controls")
     }
 
@@ -702,15 +722,98 @@ final class TOSPlayerIOSUITests: XCTestCase {
             "A real tap on the video must still reveal the band afterwards")
     }
 
-    /// No touch lock on the embed engine: the lock would block YouTube's own controls. The embed stays
-    /// interactive and the band offers neither Lock nor Unlock.
-    func testTOSPlayerHasNoTouchLock() throws {
+    /// Touch lock: the lock sits outside the video (portrait action row, landscape rail under +30). Locked,
+    /// taps on the video never reach the embed, every other control hides, and Unlock takes the lock's place.
+    /// The lock survives rotation; Unlock restores everything, including taps on the embed.
+    func testTOSPlayerTouchLockDisablesTheEmbed() throws {
         try openDeepLinkedPlayer()
-        XCTAssertFalse(button("tosPlayer.touchLockButton").exists)
-        XCTAssertFalse(button("tosPlayer.touchUnlockButton").exists)
+        let stateLabel = app.staticTexts["tosPlayer.stateLabel"]
+        func playhead() -> Double { Double(stateLabel.value as? String ?? "") ?? 0 }
+        func playheadAdvances(beyond start: Double, timeout: TimeInterval) -> Bool {
+            let advanced = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in playhead() > start + 1 }, object: nil)
+            return XCTWaiter().wait(for: [advanced], timeout: timeout) == .completed
+        }
+        guard playheadAdvances(beyond: playhead(), timeout: 30) else {
+            throw XCTSkip("The embed never started playing (network or YouTube availability)")
+        }
+        let portraitVideo = webView.frame
         try enterLandscape()
-        XCTAssertFalse(button("tosPlayer.touchLockButton").exists, "No Lock in the landscape rail")
-        XCTAssertTrue(webView.isHittable, "The embed must stay interactive")
+        let window = app.windows.firstMatch
+
+        // Taps go through window coordinates computed from the unlocked video's frame, so the same spot is
+        // tapped whether or not the embed is in the accessibility tree.
+        let video = webView.frame
+        func tapVideoSpot(_ spot: CGVector) {
+            let x = (video.minX + video.width * spot.dx) / window.frame.width
+            let y = (video.minY + video.height * spot.dy) / window.frame.height
+            window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+        }
+        let tapName = "com.void.smarttube.tosplayer.surfacetap.user"
+        let spots = [CGVector(dx: 0.2, dy: 0.4), CGVector(dx: 0.8, dy: 0.4), CGVector(dx: 0.5, dy: 0.4)]
+        /// Taps each spot in turn until the embed reports a user tap; returns the spot that worked.
+        func spotReachingEmbed() -> CGVector? {
+            for spot in spots {
+                // Registered before the tap, so the report cannot arrive before anyone listens.
+                let report = XCTDarwinNotificationExpectation(notificationName: tapName)
+                tapVideoSpot(spot)
+                if XCTWaiter().wait(for: [report], timeout: 3) == .completed { return spot }
+            }
+            return nil
+        }
+        func restoreControls() {
+            let reveal = button("tosPlayer.revealControlsButton")
+            // The tap that hid the controls may still be settling: wait for one of the two outcomes.
+            if !button("tosPlayer.touchLockButton").waitForExistence(timeout: 1), reveal.waitForExistence(timeout: 3) {
+                reveal.tap()
+            }
+        }
+
+        // Positive control: unlocked, a tap on the video reaches the embed.
+        guard let workingSpot = spotReachingEmbed() else {
+            throw XCTSkip("The embed never reported a tap (YouTube's player markup differs)")
+        }
+        restoreControls()
+
+        let lock = button("tosPlayer.touchLockButton")
+        XCTAssertTrue(lock.waitForExistence(timeout: 5), "Lock must be on the landscape rail")
+        let lockFrame = lock.frame
+        lock.tap()
+        let unlock = button("tosPlayer.touchUnlockButton")
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "Locking shows Unlock")
+        XCTAssertEqual(unlock.frame.midY, lockFrame.midY, accuracy: 2, "Unlock stays where Lock was")
+        XCTAssertFalse(unlock.frame.intersects(video), "Unlock is outside the video")
+        for id in ["tosPlayer.returnToListButton", "tosPlayer.moreButton", "tosPlayer.playPauseButton"] {
+            XCTAssertTrue(waitUntilGone(button(id), timeout: 5), "\(id) hides while locked")
+        }
+        // The embed's VoiceOver hiding is not asserted here: XCUITest reads WKWebView content from the
+        // WebContent process and keeps listing it whatever the host view says. Check it on device.
+
+        // Locked: the spot that reached the embed before (and the others) no longer does; playback goes on.
+        let lockedTap = XCTDarwinNotificationExpectation(notificationName: tapName)
+        lockedTap.isInverted = true
+        for spot in [workingSpot] + spots { tapVideoSpot(spot) }
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [lockedTap], timeout: 4), .completed, "The locked embed must take no touches")
+        XCTAssertTrue(playheadAdvances(beyond: playhead(), timeout: 15), "Playback continues while locked")
+        attachScreenshot("tosD-landscape-locked")
+
+        // The lock survives rotation; in portrait Unlock sits on the action row, below the video.
+        enterPortrait()
+        let portrait = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in window.frame.height > window.frame.width }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [portrait], timeout: 15), .completed, "Rotates back to portrait")
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The lock survives rotation")
+        XCTAssertGreaterThanOrEqual(unlock.frame.minY, portraitVideo.maxY - 1, "Unlock is below the video")
+        XCTAssertFalse(button("tosPlayer.backButton").exists, "Back hides while locked")
+        attachScreenshot("tosD-portrait-locked")
+
+        // Unlock restores the controls and taps on the embed (checked back in landscape, where taps report).
+        unlock.tap()
+        XCTAssertTrue(button("tosPlayer.backButton").waitForExistence(timeout: 5), "Unlock restores the controls")
+        XCTAssertTrue(button("tosPlayer.touchLockButton").exists, "Lock is back on the action row")
+        try enterLandscape()
+        XCTAssertNotNil(spotReachingEmbed(), "After unlocking, taps reach the embed again")
     }
 
     /// More opens a sheet, not a popover over the embed: the sheet's rows exist and Done dismisses it.
@@ -737,8 +840,8 @@ final class TOSPlayerIOSUITests: XCTestCase {
         XCTAssertTrue(waitUntilGone(speed, timeout: 5), "Done must dismiss the landscape cover")
     }
 
-    /// Rotating keeps the session and shows orientation-specific controls: Return to list and a Portrait label
-    /// in landscape, the portrait-only Back button and a Landscape label in portrait, with matching geometry.
+    /// Rotating the device keeps the session and shows orientation-specific controls: Return to list in
+    /// landscape, the portrait-only Back button in portrait, with matching geometry.
     func testTOSPlayerRotationKeepsPlayerAlive() throws {
         let ready = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.tosplayer.ready")
         try openDeepLinkedPlayer()
@@ -748,7 +851,6 @@ final class TOSPlayerIOSUITests: XCTestCase {
         let stateLabel = app.staticTexts["tosPlayer.stateLabel"]
         let window = app.windows.firstMatch
         XCTAssertGreaterThan(window.frame.height, window.frame.width, "Starts in portrait")
-        XCTAssertEqual(button("tosPlayer.orientationButton").label, "Landscape")
         // The playhead must be advancing before the rotation, so "keeps advancing" means something.
         func playhead() -> Double { Double(stateLabel.value as? String ?? "") ?? 0 }
         func waitForPlayhead(above target: Double, timeout: TimeInterval) -> Bool {
@@ -770,19 +872,17 @@ final class TOSPlayerIOSUITests: XCTestCase {
         try enterLandscape()
         XCTAssertGreaterThan(window.frame.width, window.frame.height, "Landscape geometry")
         XCTAssertTrue(waitUntilGone(button("tosPlayer.backButton"), timeout: 5), "Back is portrait-only")
-        XCTAssertEqual(button("tosPlayer.orientationButton").label, "Portrait")
         XCTAssertTrue(stateLabel.exists, "The player session survives rotation")
         let inLandscape = playhead()
         XCTAssertTrue(
             waitForPlayhead(above: inLandscape + 1, timeout: 30), "The playhead must keep advancing in landscape")
 
-        button("tosPlayer.orientationButton").tap()
+        enterPortrait()
         XCTAssertTrue(
             button("tosPlayer.backButton").waitForExistence(timeout: 15),
             "The portrait-only Back button returns after rotating back")
         XCTAssertTrue(waitUntilGone(button("tosPlayer.returnToListButton"), timeout: 5), "Return to list is gone")
         XCTAssertGreaterThan(window.frame.height, window.frame.width, "Portrait geometry")
-        XCTAssertEqual(button("tosPlayer.orientationButton").label, "Landscape")
         XCTAssertEqual(
             XCTWaiter().wait(for: [reload], timeout: 3), .completed, "Rotating must not reload the embed")
         let inPortrait = playhead()

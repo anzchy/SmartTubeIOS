@@ -56,8 +56,6 @@ public struct PlayerView: View {
     @State var chrome = PlayerChrome()
     /// Bumped by control taps so the inactivity timer restarts.
     @State var chromeActivity = 0
-    /// Set by the Portrait button so a physically landscape device still returns to portrait.
-    @State var portraitRequested = false
     /// Last caption language turned off with CC, so the next CC tap restores it.
     @State var lastCaptionLanguage: String?
     /// True once the player's container is wider than tall; picks the D layout (not `vm.isLandscape`).

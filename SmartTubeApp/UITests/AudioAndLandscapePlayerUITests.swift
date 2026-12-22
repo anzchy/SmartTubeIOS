@@ -194,47 +194,42 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
             "App must remain running after audio-only toast")
     }
 
-    // MARK: - Tests (from LandscapeLockButtonUITests, now the variant D orientation button)
+    // MARK: - Orientation (system rotation, no orientation button)
 
-    /// Variant D (#13) replaces the old landscape-lock toggle with a Landscape button on the
-    /// portrait action row.
-    func testOrientationButtonExistsInPlayer() throws {
+    /// The player has no orientation button: the system rotates it.
+    func testPlayerHasNoOrientationButton() throws {
         try waitForPlayer()
-        let orientation = app.buttons["player.orientationButton"].firstMatch
-        XCTAssertTrue(
-            orientation.waitForExistence(timeout: 5),
-            "The Landscape button must appear on the portrait action row")
-        XCTAssertTrue(orientation.isHittable, "The Landscape button must be tappable")
+        XCTAssertTrue(app.buttons["player.moreButton"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["player.orientationButton"].firstMatch.exists, "No Landscape button in portrait")
     }
 
-    /// Tapping Landscape and then Portrait rotates the player and returns. Each step asserts what only that
-    /// orientation shows (the Portrait or Landscape label, Return to list, the portrait-only Back button)
-    /// and the window geometry, never a control present in both.
-    func testOrientationButtonRotatesAndReturns() throws {
+    /// Rotating the device switches to landscape and back. Each step asserts what only that orientation
+    /// shows (Return to list, the portrait-only Back button) and the window geometry.
+    func testDeviceRotationSwitchesLayoutAndReturns() throws {
+        #if os(iOS)
         try waitForPlayer()
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         let window = app.windows.firstMatch
         XCTAssertGreaterThan(window.frame.height, window.frame.width, "The player starts in portrait")
-        let orientation = app.buttons["player.orientationButton"].firstMatch
-        XCTAssertTrue(orientation.waitForExistence(timeout: 5), "Landscape button must be present before tapping")
-        XCTAssertEqual(orientation.label, "Landscape", "Portrait shows the Landscape button")
-        orientation.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
 
-        // Landscape-only: Return to list and a Portrait button; the portrait-only Back button is gone.
         let returnToList = app.buttons["player.returnToListButton"].firstMatch
         XCTAssertTrue(returnToList.waitForExistence(timeout: 10), "Return to list is landscape-only")
         XCTAssertGreaterThan(window.frame.width, window.frame.height, "Landscape swaps the window geometry")
         XCTAssertTrue(waitUntilGone(app.buttons["player.backButton"].firstMatch), "Back is portrait-only")
-        XCTAssertEqual(app.buttons["player.orientationButton"].firstMatch.label, "Portrait")
+        XCTAssertFalse(app.buttons["player.orientationButton"].firstMatch.exists, "No Portrait button")
         XCTAssertEqual(app.state, .runningForeground, "App must remain running after rotating")
 
-        app.buttons["player.orientationButton"].firstMatch.tap()
+        XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(
             app.buttons["player.backButton"].firstMatch.waitForExistence(timeout: 10),
-            "The portrait-only Back button must return after tapping Portrait")
+            "The portrait-only Back button must return after rotating back")
         XCTAssertTrue(waitUntilGone(returnToList), "Return to list is gone in portrait")
         XCTAssertGreaterThan(window.frame.height, window.frame.width, "Portrait restores the window geometry")
-        XCTAssertEqual(app.buttons["player.orientationButton"].firstMatch.label, "Landscape")
         XCTAssertEqual(app.state, .runningForeground, "App must remain running after returning to portrait")
+        #else
+        throw XCTSkip("Rotation needs an iPhone")
+        #endif
     }
 
     // MARK: - Variant D layout (#13)
@@ -247,9 +242,12 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     private func enterLandscape() throws {
         #if os(iOS)
         try waitForPlayer()
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
+        // The player is open, so rotation is now the only route to landscape: a miss is a defect, not a skip.
         guard app.buttons["player.returnToListButton"].firstMatch.waitForExistence(timeout: 10) else {
-            try captureAndSkip("Landscape controls did not appear after rotating", in: app)
+            XCTFail("Landscape controls did not appear after rotating the open player")
+            throw XCTSkip("Rotation failed; see the failure above")
         }
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(window.width, window.height, "Landscape controls need a landscape window")
@@ -275,7 +273,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
     }
 
     /// Portrait: row 1 is seek back, play or pause, seek forward, symmetric about the centre; row 2 is
-    /// Back, CC, Landscape, More, with seek back over CC and seek forward over Landscape.
+    /// Back, CC, More, with seek back over CC. No orientation button.
     func testPortraitVariantDRowsExist() throws {
         try waitForPlayer()
         let seekBack = app.buttons["player.seekBackButton"].firstMatch
@@ -283,11 +281,10 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         let seekForward = app.buttons["player.seekForwardButton"].firstMatch
         let back = app.buttons["player.backButton"].firstMatch
         let captions = app.buttons["player.captionsButton"].firstMatch
-        let orientation = app.buttons["player.orientationButton"].firstMatch
         let more = app.buttons["player.moreButton"].firstMatch
         for (name, element) in [
             ("seek back", seekBack), ("play", play), ("seek forward", seekForward), ("back", back),
-            ("CC", captions), ("orientation", orientation), ("more", more),
+            ("CC", captions), ("more", more),
         ] {
             XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name) must exist in portrait")
             XCTAssertGreaterThanOrEqual(element.frame.width, 43.9, "\(name) is narrower than 44 pt")
@@ -301,23 +298,19 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
             "Seek back and forward must be symmetric about the centre")
         XCTAssertEqual(
             seekBack.frame.midX, captions.frame.midX, accuracy: 2, "Seek back must align with CC")
-        XCTAssertEqual(
-            seekForward.frame.midX, orientation.frame.midX, accuracy: 2, "Seek forward must align with Landscape")
         XCTAssertLessThanOrEqual(seekBack.frame.maxX, play.frame.minX, "Seek back must not overlap play")
         XCTAssertGreaterThanOrEqual(seekForward.frame.minX, play.frame.maxX, "Seek forward must not overlap play")
         XCTAssertLessThan(play.frame.midY, back.frame.midY, "The transport row must sit above the action row")
-        XCTAssertLessThan(
-            orientation.frame.height, 60, "The orientation label must stay on one line")
+        XCTAssertFalse(app.buttons["player.orientationButton"].firstMatch.exists, "No orientation button")
         attach("variantD-portrait")
     }
 
-    /// Landscape with controls: title, Return to list, Portrait, the right rail and More under it.
+    /// Landscape with controls: title, Return to list, the right rail and More under it. No Portrait button.
     func testLandscapeVariantDShowsRail() throws {
         try enterLandscape()
         let ids = [
-            "player.returnToListButton", "player.orientationButton", "player.seekBackButton",
-            "player.playPauseButton", "player.seekForwardButton", "player.captionsButton",
-            "player.touchLockButton", "player.moreButton",
+            "player.returnToListButton", "player.seekBackButton", "player.playPauseButton",
+            "player.seekForwardButton", "player.captionsButton", "player.touchLockButton", "player.moreButton",
         ]
         for id in ids {
             XCTAssertTrue(
@@ -328,6 +321,7 @@ final class AudioAndLandscapePlayerUITests: XCTestCase {
         XCTAssertEqual(lock.frame.midX, more.frame.midX, accuracy: 4, "More must sit at the bottom of the rail")
         XCTAssertGreaterThan(more.frame.midY, lock.frame.midY, "More must be below the rail")
         XCTAssertFalse(app.buttons["player.backButton"].firstMatch.exists, "Landscape uses Return to list")
+        XCTAssertFalse(app.buttons["player.orientationButton"].firstMatch.exists, "No Portrait button")
         attach("variantD-landscape-controls")
     }
 
@@ -477,7 +471,11 @@ final class LandscapeAutoHideUITests: XCTestCase {
         guard title.waitForExistence(timeout: 30) else { throw XCTSkip("The player did not open") }
         XCUIDevice.shared.orientation = .landscapeLeft
         let returnToList = app.buttons["player.returnToListButton"].firstMatch
-        guard returnToList.waitForExistence(timeout: 10) else { throw XCTSkip("Landscape did not appear") }
+        guard returnToList.waitForExistence(timeout: 10) else {
+            // Rotation is the only route to landscape now, so a miss is a defect, not a skip.
+            XCTFail("Landscape controls did not appear after rotating the open player")
+            throw XCTSkip("Rotation failed; see the failure above")
+        }
         let playPause = app.buttons["player.playPauseButton"].firstMatch
         if playPause.exists, playPause.label == "Play" {
             // Paused controls never auto-hide; start playback, or skip if the environment cannot play.

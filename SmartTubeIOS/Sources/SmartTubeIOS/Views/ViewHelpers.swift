@@ -205,8 +205,6 @@ enum AppSymbol {
     static let touchLock = sectionLocked
     /// Open lock: the centred unlock while the player is locked.
     static let touchUnlock = "lock.open.fill"
-    static let toLandscape = "rectangle.landscape.rotate"
-    static let toPortrait = "rectangle.portrait.rotate"
     static let returnToList = chevronDown
     static let replay = "arrow.counterclockwise"
     static let pipEnter = "pip.enter"
