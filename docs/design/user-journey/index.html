@@ -90,10 +90,10 @@ body.dark-shots .fallback-note{display:inline}
     <button type="button" data-mode="dark">深色截图</button>
   </div><span class="fallback-note">橙色虚线框 = 该界面没有深色截图,显示的是浅色版</span>
   <div class="meta">
-    <div><b>构建</b>Debug · Xcode 27.3 (27C47) · 分支 <code>worktree-ui-journey</code></div>
-    <div><b>设备</b>iPhone 17 模拟器 · iOS 26.2 · 1206×2622 @3x</div>
-    <div><b>账号状态</b>游客(未登录)· 浅色 + 深色外观(右上切换)· 系统字号 · 竖屏</div>
-    <div><b>截图更新</b>2026-12-19(#14)· 界面说明按截图于 2026-12-21 校对</div>
+    <div><b>构建</b>Debug · 5.7 (25) · <code>e27667f</code> · 模拟器本地签名</div>
+    <div><b>设备</b>iPhone 16e 模拟器 · iOS 26.2 · 1170×2532 @3x</div>
+    <div><b>账号状态</b>游客 + 登录态(测试账号)· 浅色 + 深色外观(右上切换)· 系统字号 · 竖屏</div>
+    <div><b>截图更新</b>2026-12-23 重拍。例外:游客态 S11、S13 沿用 12-19 的图(iPhone 17);深色 01d 沿用旧图</div>
     <div><b>截图方式</b><code>xcrun simctl io … screenshot</code>;点击由 cua-driver 操作 DeviceHub 窗口</div>
     <div><b>本地改动</b>占位 <code>GoogleService-Info.plist</code>;模拟器里 <code>disableAnalytics=true</code>(否则占位配置会令 Firebase 崩溃)</div>
   </div>
@@ -101,6 +101,7 @@ body.dark-shots .fallback-note{display:inline}
 
 <nav class="toc">
   <a href="#journeys">旅程</a>
+  <a href="#signed-in">登录态</a>
   <a href="#screens">界面索引</a>
   <a href="#polish">UI Polish 观察</a>
   <a href="#gaps">未覆盖</a>
@@ -112,7 +113,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== JOURNEYS -->
 <section id="journeys">
   <h2>1 · 用户旅程</h2>
-  <p class="sub">J1–J5 是现状旅程,<b>以这里的真实截图为准</b>(旅程界面图里的 J1–J5 是早期 B 方案,仅供参考)。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。虚线框表示该步骤需要登录或在模拟器里无法截到,见「未覆盖」。</p>
+  <p class="sub">J1–J5 是现状旅程,<b>以这里的真实截图为准</b>(旅程界面图里的 J1–J5 是早期 B 方案,仅供参考)。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。这里的 J1–J5 是游客态,登录后的版本见<a class="link" href="#signed-in">登录态</a>;虚线框表示没截到,见「未覆盖」。</p>
 
   <div class="journey">
     <h3>J1 · 游客首次打开并浏览</h3>
@@ -156,7 +157,7 @@ body.dark-shots .fallback-note{display:inline}
       <div class="arrow">→</div>
       <div class="step"><a href="#S06"><img src="../../screenshots/journey/01f-signin-code-scrolled.png" alt=""><div class="cap">S06 验证码<small>滚动后:复制、倒计时</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step gap"><div class="box">登录成功后的 Home / Subs(未截)</div></div>
+      <div class="step"><a href="#signed-in"><img src="../../screenshots/journey-signed-in/01a-home.png" alt=""><div class="cap">登录后的 Home<small>见登录态</small></div></a></div>
     </div>
   </div>
 
@@ -197,7 +198,7 @@ body.dark-shots .fallback-note{display:inline}
     <div class="flow">
       <div class="step"><a href="#S14"><img src="../../screenshots/journey/04-settings-top.png" alt=""><div class="cap">S14 Settings<small>向下滚动</small></div></a></div>
       <div class="arrow">→</div>
-      <div class="step"><a href="#S15"><img src="../../screenshots/journey/04-settings-scroll-3.png" alt=""><div class="cap">S15 Privacy / About</div></a></div>
+      <div class="step"><a href="#S15"><img src="../../screenshots/journey/04-settings-scroll-2.png" alt=""><div class="cap">S15 Privacy / About</div></a></div>
       <div class="arrow">→</div>
       <div class="step"><a href="#S17"><img src="../../screenshots/journey/05-settings-set-pin.png" alt=""><div class="cap">S17 Set PIN<small>家长锁</small></div></a></div>
     </div>
@@ -226,6 +227,75 @@ body.dark-shots .fallback-note{display:inline}
       <li>S23 干净观看时也会出提示 → <a href="../prototypes/journey-b.html#S34">S34 · 只显示提示</a>，不会唤出整条右侧栏。锁定时不出提示。</li>
     </ol>
     <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html">打开可点击的锁定原型</a> · <a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a></p>
+  </div>
+</section>
+
+<!-- ========================================================== SIGNED IN -->
+<section id="signed-in">
+  <h2>1b · 登录态(测试账号)</h2>
+  <p class="sub">内容来自测试账号,推荐和订阅会随时间变化。点截图看原图。</p>
+  <div class="journey">
+    <h3>J1 · 浏览首页分区</h3>
+    <p class="goal">没有登录横幅;分区条多出有内容的 Subscriptions、History、Playlists、Channels。</p>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/01a-home.png"><img src="../../screenshots/journey-signed-in/01a-home.png" alt="Home"><div class="cap">Home</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/01b-home-recommended.png"><img src="../../screenshots/journey-signed-in/01b-home-recommended.png" alt="Recommended"><div class="cap">Recommended</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/01c-home-subscriptions.png"><img src="../../screenshots/journey-signed-in/01c-home-subscriptions.png" alt="Subscriptions"><div class="cap">Subscriptions<small>带频道筛选</small></div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/01g-home-history.png"><img src="../../screenshots/journey-signed-in/01g-home-history.png" alt="History"><div class="cap">History</div></a></div>
+    </div>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/01h-home-playlists.png"><img src="../../screenshots/journey-signed-in/01h-home-playlists.png" alt="Playlists"><div class="cap">Playlists</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/01j-playlist-detail.png"><img src="../../screenshots/journey-signed-in/01j-playlist-detail.png" alt="播放列表详情"><div class="cap">播放列表详情</div></a></div>
+    </div>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/01i-home-channels.png"><img src="../../screenshots/journey-signed-in/01i-home-channels.png" alt="Channels"><div class="cap">Channels</div></a></div>
+    </div>
+  </div>
+  <div class="journey">
+    <h3>J2 · 搜索</h3>
+    <p class="goal">结果页与游客态布局相同;视频菜单里有账号相关动作。</p>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/02a-search-empty.png"><img src="../../screenshots/journey-signed-in/02a-search-empty.png" alt="Search"><div class="cap">Search<small>带最近搜索</small></div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/02b-search-results.png"><img src="../../screenshots/journey-signed-in/02b-search-results.png" alt="结果"><div class="cap">结果</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/02d-video-menu.png"><img src="../../screenshots/journey-signed-in/02d-video-menu.png" alt="··· 菜单"><div class="cap">··· 菜单<small>Watch Later / Copy to Playlist</small></div></a></div>
+    </div>
+  </div>
+  <div class="journey">
+    <h3>J3 · 登录完成后</h3>
+    <p class="goal">设备码步骤见上面的游客态 J3。授权后弹窗自动关闭,Settings 顶部显示账号。</p>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/04-settings-top.png"><img src="../../screenshots/journey-signed-in/04-settings-top.png" alt="Settings · Account"><div class="cap">Settings · Account</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/04a-settings-channel.png"><img src="../../screenshots/journey-signed-in/04a-settings-channel.png" alt="Channel 选择"><div class="cap">Channel 选择</div></a></div>
+    </div>
+  </div>
+  <div class="journey">
+    <h3>J4 · 资料库</h3>
+    <p class="goal">四个分页;RSS 与登录无关。</p>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/03a-library-subs.png"><img src="../../screenshots/journey-signed-in/03a-library-subs.png" alt="Subs"><div class="cap">Subs</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/03b-library-history.png"><img src="../../screenshots/journey-signed-in/03b-library-history.png" alt="History"><div class="cap">History</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/03c-library-playlists.png"><img src="../../screenshots/journey-signed-in/03c-library-playlists.png" alt="Playlists"><div class="cap">Playlists</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/03d-library-rss.png"><img src="../../screenshots/journey-signed-in/03d-library-rss.png" alt="RSS Feeds"><div class="cap">RSS Feeds</div></a></div>
+    </div>
+  </div>
+  <div class="journey">
+    <h3>J5 · 设置</h3>
+    <p class="goal">与游客态的差别:账号分组,以及 Recommended 不再锁定。</p>
+    <div class="flow">
+      <div class="step"><a href="../../screenshots/journey-signed-in/04-settings-top.png"><img src="../../screenshots/journey-signed-in/04-settings-top.png" alt="Settings"><div class="cap">Settings</div></a></div>
+      <div class="arrow">→</div>
+      <div class="step"><a href="../../screenshots/journey-signed-in/05c-settings-visible-sections.png"><img src="../../screenshots/journey-signed-in/05c-settings-visible-sections.png" alt="Visible Sections"><div class="cap">Visible Sections</div></a></div>
+    </div>
   </div>
 </section>
 
@@ -404,15 +474,15 @@ body.dark-shots .fallback-note{display:inline}
       </div>
     </article>
     <article class="screen" id="S15">
-      <div class="shot"><img src="../../screenshots/journey/04-settings-scroll-3.png" alt="Settings 中部"></div>
+      <div class="shot"><img src="../../screenshots/journey/04-settings-scroll-2.png" alt="Settings 底部"></div>
       <div class="body">
         <h4><span class="id">S15</span>Settings · 底部(Privacy / About)</h4>
         <dl>
           <dt>进入</dt><dd>S14 向下滚动</dd>
-          <dt>元素</dt><dd>Privacy(Watch History / Sync to iCloud / Disable Analytics / Set PIN)、About(Version / View on GitHub / Send Diagnostic Report)、Danger Zone(Reset All Settings)</dd>
+          <dt>元素</dt><dd>Privacy(Watch History / Sync to iCloud / Disable Analytics / Set PIN)、About(Version / View on GitHub / Send Diagnostic Report)、Danger Zone(Clear Watch History on This Device / Reset All Settings)</dd>
           <dt>备注</dt><dd>P02 P11</dd>
         </dl>
-        <p style="margin:8px 0 0;color:var(--muted);font-size:12px">更多滚动截图:<a class="link" href="../../screenshots/journey/04-settings-scroll-1.png">1</a>。2–6 是同一张图(SponsorBlock 分类区需要补拍)。</p>
+        <p style="margin:8px 0 0;color:var(--muted);font-size:12px">中段(Feed / SponsorBlock / Privacy):<a class="link" href="../../screenshots/journey/04-settings-scroll-1.png">查看</a>。SponsorBlock 分类子页:<a class="link" href="../../screenshots/journey/05a-settings-sponsorblock.png">查看</a>。</p>
       </div>
     </article>
     <article class="screen" id="S16">
@@ -478,7 +548,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== POLISH -->
 <section id="polish">
   <h2>3 · UI Polish 观察清单</h2>
-  <p class="sub">观察来自游客态<b>浅色</b>截图。深色截图(24 张,除播放器外与浅色一一对应)已拍好但<b>还没有逐项审查</b>对比度、分隔线和玻璃标签栏在深色下的表现,所以下表没有深色专属条目,不代表深色没有问题。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。清单写于 2026-12-18;标<b>「已改」</b>的条目,是对照 12-19 的新截图后确认变化的。</p>
+  <p class="sub">观察来自 12-18/19 的游客态<b>浅色</b>截图,本次重拍后没有逐条复核。深色截图(24 张,除播放器外与浅色一一对应)已拍好但<b>还没有逐项审查</b>对比度、分隔线和玻璃标签栏在深色下的表现,所以下表没有深色专属条目,不代表深色没有问题。<b>可信度</b>:“已确认” = 我在截图或操作中亲眼看到;“待确认” = 现象存在但原因或严重程度需要在真机/代码里核实。优先级是我的建议,不是定论。清单写于 2026-12-18;标<b>「已改」</b>的条目,是对照 12-19 的新截图后确认变化的。</p>
 
   <table>
     <thead><tr><th>#</th><th>界面</th><th>观察</th><th>可信度</th><th>建议优先级</th></tr></thead>
@@ -527,14 +597,14 @@ body.dark-shots .fallback-note{display:inline}
   <table>
     <thead><tr><th>类别</th><th>界面 / 维度</th><th>原因</th></tr></thead>
     <tbody>
-      <tr><td><span class="tag info">需要登录</span></td>
-        <td>登录后的 Home、Subscriptions 有内容态、History 有内容态、Playlists 列表与详情、频道切换(ChannelSwitcher)、播放列表选择面板(PlaylistPicker)</td>
-        <td>本次是游客态。要补拍需要你在模拟器里完成一次设备码登录。</td></tr>
+      <tr><td><span class="tag info">登录态</span></td>
+        <td>播放列表选择面板(PlaylistPicker)、频道页、登录态的设置页中段与子页(除上面列出的)</td>
+        <td>本次没拍。</td></tr>
       <tr><td><span class="tag bad">环境限制</span></td>
         <td>播放器(控件、全屏、迷你播放器、字幕、SponsorBlock 提示)、Shorts 播放、手势 HUD</td>
         <td>模拟器里播放器黑屏,见 S18。需要真机。</td></tr>
       <tr><td><span class="tag mute">没点到</span></td>
-        <td>视频卡片的长按/更多菜单、频道页(Channel)、PlaylistView、Downloads、添加 RSS(AddRSSFeed)、管理 RSS(ManageRSSFeeds)、家长控制其余界面(ParentalControlsSheet、PIN 锁)、Playback Speed / Watch History 等选择菜单、GitHub 二维码弹窗</td>
+        <td>频道页(Channel)、Downloads、添加 RSS(AddRSSFeed)、管理 RSS(ManageRSSFeeds)、家长控制其余界面(ParentalControlsSheet、PIN 锁)、Playback Speed / Watch History 等选择菜单、GitHub 二维码弹窗</td>
         <td>时间原因或需要前置数据(如先有视频卡片)。代码里对应视图在 <code>SmartTubeIOS/Sources/SmartTubeIOS/Views/</code>。</td></tr>
       <tr><td><span class="tag mute">未做维度</span></td>
         <td>横屏、iPad(分栏/侧边栏布局)、大字号 Dynamic Type、Reduce Transparency / 关闭 Liquid Glass(Settings 有该开关)、Mac Catalyst、tvOS。<b>深色外观已补拍</b>,见页面右上切换。</td>
@@ -577,9 +647,9 @@ xcrun simctl io booted screenshot out.png</pre>
 
 <script>
 (function () {
-  var LIGHT = 'screenshots/journey/', DARK = 'screenshots/journey-dark/';
-  var imgs = Array.prototype.slice.call(document.querySelectorAll('img[src*="' + LIGHT + '"]'));
-  var links = Array.prototype.slice.call(document.querySelectorAll('a[href*="' + LIGHT + '"]'));
+  var LIGHT = /screenshots\/journey(-signed-in)?\//, DARK = 'screenshots/journey$1-dark/';
+  var imgs = Array.prototype.slice.call(document.querySelectorAll('img[src*="screenshots/journey"]'));
+  var links = Array.prototype.slice.call(document.querySelectorAll('a[href*="screenshots/journey"]'));
   imgs.forEach(function (i) { i.dataset.light = i.getAttribute('src'); });
   links.forEach(function (a) { a.dataset.light = a.getAttribute('href'); });
   function set(mode) {
@@ -604,7 +674,7 @@ xcrun simctl io booted screenshot out.png</pre>
 </script>
 
 <footer>
-  由 Claude Code 生成 · 截图目录 <code>docs/screenshots/journey/</code> · 观察均基于游客态浅色模拟器截图(深色已拍未审),“待确认”项请在真机复核后再据此改动。
+  由 Claude Code 生成 · 截图目录 <code>docs/screenshots/journey/</code>、<code>journey-signed-in/</code> · 观察均基于游客态浅色模拟器截图(深色已拍未审),“待确认”项请在真机复核后再据此改动。
 </footer>
 </body>
 </html>
