@@ -93,7 +93,7 @@ body.dark-shots .fallback-note{display:inline}
     <div><b>构建</b>Debug · 5.7 (25) · <code>e27667f</code> · 模拟器本地签名</div>
     <div><b>设备</b>iPhone 16e 模拟器 · iOS 26.2 · 1170×2532 @3x</div>
     <div><b>账号状态</b>游客 + 登录态(测试账号)· 浅色 + 深色外观(右上切换)· 系统字号 · 竖屏</div>
-    <div><b>截图更新</b>2026-12-23 重拍。例外:游客态 S11、S13 沿用 12-19 的图(iPhone 17);深色 01d 沿用旧图</div>
+    <div><b>截图更新</b>2026-12-23 重拍。例外:深色 01d 沿用旧图</div>
     <div><b>截图方式</b><code>xcrun simctl io … screenshot</code>;点击由 cua-driver 操作 DeviceHub 窗口</div>
     <div><b>本地改动</b>占位 <code>GoogleService-Info.plist</code>;模拟器里 <code>disableAnalytics=true</code>(否则占位配置会令 Firebase 崩溃)</div>
   </div>
@@ -438,7 +438,7 @@ body.dark-shots .fallback-note{display:inline}
       <div class="shot"><img src="../../screenshots/journey/03b-library-history.png" alt="Library History"></div>
       <div class="body">
         <h4><span class="id">S11</span>Library · History</h4>
-        <dl><dt>状态</dt><dd><span class="tag mute">游客</span><span class="tag info">空状态</span>本机历史为空:“No watch history yet”“Videos you watch on this device appear here.” + Refresh</dd></dl>
+        <dl><dt>状态</dt><dd><span class="tag mute">游客</span>显示本机观看记录(这台模拟器上以前测试留下的几条,其中一条标题是视频 ID,见 <a class="link" href="https://github.com/anzchy/SmartTubeIOS/issues/47">#47</a> 的相关说明)。没有记录时是空状态 “No watch history yet”</dd></dl>
       </div>
     </article>
     <article class="screen" id="S12">
