@@ -31,7 +31,8 @@ Inspired by the original [SmartTube Android app](https://github.com/yuliskov/Sma
 - Adaptive HLS and DASH streaming — up to 8K via AVPlayer; manual quality picker (144p → 4K)
 - DASH adaptive quality switching via `AVMutableComposition` — no black frames, audio preserved on every switch
 - Audio-only playback mode
-- Landscape playback with one-tap orientation lock (iPhone)
+- Landscape playback that follows the phone; "Landscape Always Play" keeps it in landscape (iPhone)
+- Touch lock (iPhone) — taps do nothing while the video plays on; a tap brings back the Unlock button
 - Picture-in-Picture (iOS)
 - Mini-player with background audio
 - Adjustable playback speed, seek interval, and sleep timer
@@ -51,7 +52,7 @@ Inspired by the original [SmartTube Android app](https://github.com/yuliskov/Sma
 
 ### Ad & Sponsor Blocking
 - Zero ads, no tracking
-- SponsorBlock — auto-skip with per-category controls and skip-button toast
+- SponsorBlock — auto-skip with per-category controls, a Skip button, and Undo after an automatic skip
 - DeArrow community titles and thumbnails
 
 ### Integrations
@@ -124,6 +125,7 @@ Please ensure `Secrets.xcconfig` and `GoogleService-Info.plist` are **never** in
 
 ## Changelog
 
+Latest release of this fork: [v0.0.2](https://github.com/anzchy/SmartTubeIOS/releases/tag/v0.0.2) (app 5.7). It is source only: build and sign it yourself as described above.  
 See [CHANGELOG.md](CHANGELOG.md) for a full version history.
 
 ---

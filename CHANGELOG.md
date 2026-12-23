@@ -4,6 +4,43 @@ All notable changes to SmartTube are documented here.
 
 ---
 
+Releases of this fork are numbered v0.0.x. The app's own version is in brackets. Versions 4.5 and earlier are upstream releases.
+
+## [v0.0.2] – 2026-12-22 (app 5.7, build 25)
+
+The iPhone player that embeds YouTube gets a new layout, a touch lock and better SponsorBlock prompts. The native player loses its orientation button.
+
+### Added
+- **Touch lock on the embed player** – while locked, taps no longer reach the video or any control, and playback carries on. In portrait the lock is the first item in the More menu; in landscape it is in the control band (#13, #38)
+- **Unlock hides after 2 s**, and a tap anywhere, including on the video, brings it back. It stays on screen while VoiceOver or Switch Control is on (#40)
+- **Skip in the More menu** for as long as playback is inside a SponsorBlock segment (#41)
+
+### Changed
+- **Portrait** – one control row: Back, seek back, play, seek forward, More (#38)
+- **Landscape** – seek, play and lock are centred in the control band, with Return to list and More at its ends (#39)
+- **Skip and Undo prompts** sit outside the video: under the control row in portrait, in place of More in landscape. They last 5 s, and Skip's time stops while it cannot be seen (#37, #41)
+- The result of reporting a segment is a line of text instead of an alert over the video (#41)
+- The landscape and portrait buttons are gone from both iPhone players: the player turns with the phone. "Landscape Always Play" still keeps it in landscape (#13)
+- The embed player has no captions button of its own; use the one inside the YouTube player (#13)
+
+### Fixed
+- The Skip prompt no longer comes back on every tick; it now expires (#37)
+- A segment brought back with Undo is no longer skipped again. This also applies to iPad (#37)
+- Disabled items in the More menu look disabled (#41)
+
+### Known issues
+- The tap on a locked video, VoiceOver, Switch Control and lock-screen controls have not yet been checked by hand on an iPhone
+- The Skip and Undo labels are in English only
+- The widget and share extension do not share data when the app is signed with a different team, because the app group is hard-coded
+
+---
+
+## [v0.0.1] – 2026-12-20 (app 5.6, build 24)
+
+First tagged build of this fork: the UI redesign, and sign-in that works on iPhone. See the [release notes](https://github.com/anzchy/SmartTubeIOS/releases/tag/v0.0.1).
+
+---
+
 ## [4.5] – 2026-06-11
 
 ### Added
