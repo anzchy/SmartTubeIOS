@@ -78,13 +78,23 @@ a.link{color:var(--accent)}
 img.fallback{outline:2px dashed var(--warn);outline-offset:2px}
 .fallback-note{display:none;color:var(--warn);font-size:12.5px;margin-left:12px}
 body.dark-shots .fallback-note{display:inline}
+
+/* drawn player screens (shared/player-screens.js) */
+.pbezel{display:inline-block;border:8px solid #000;outline:1px solid var(--line);border-radius:44px;overflow:hidden;text-align:left;background:#000}
+.mini{zoom:.3;width:410px;margin:0 auto 6px}.mini.l{zoom:.17;width:868px}
+.lane{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.lane>b{flex:0 0 118px;font-size:13px}.lane .flow{flex:1;align-items:center}
+.lane .arrow{flex:0 0 84px;margin-top:-30px}.lane .arrow small{display:block;font-size:11px;line-height:1.3}
+.pstep{flex:0 0 132px;text-align:center}.pstep.l{flex-basis:150px}.pstep a{color:inherit;text-decoration:none}.pstep .cap{font-size:12px;line-height:1.35}
+.big{zoom:.62}.big.l{zoom:.42}.grid.wide{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+.screen .state{margin:4px 0 0}
+.screen dd a,.journey .goal a{color:var(--accent)}
 </style>
 </head>
 <body>
 
 <header>
   <h1>SmartTube iOS · 用户旅程与界面清单</h1>
-  <p>为后续 UI Polish 准备的基线:按用户旅程组织每个界面,配真实截图、进入方式、可访问性标识和已观察到的问题。结构参考 mado 的 <code>picsee-browser</code> 原型(旅程图 + 状态索引),但这里的截图来自真实构建,不是原型稿。</p>
+  <p>为后续 UI Polish 准备的基线:按用户旅程组织每个界面,配真实截图、进入方式、可访问性标识和已观察到的问题。结构参考 mado 的 <code>picsee-browser</code> 原型(旅程图 + 状态索引),但截图来自真实构建;播放器界面是设计稿,每张卡上有标注。</p>
   <div class="mode" role="group" aria-label="截图外观">
     <button type="button" data-mode="light" class="on">浅色截图</button>
     <button type="button" data-mode="dark">深色截图</button>
@@ -113,7 +123,7 @@ body.dark-shots .fallback-note{display:inline}
 <!-- ========================================================== JOURNEYS -->
 <section id="journeys">
   <h2>1 · 用户旅程</h2>
-  <p class="sub">J1–J5 是现状旅程,<b>以这里的真实截图为准</b>(旅程界面图里的 J1–J5 是早期 B 方案,仅供参考)。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。这里的 J1–J5 是游客态,登录后的版本见<a class="link" href="#signed-in">登录态</a>;虚线框表示没截到,见「未覆盖」。</p>
+  <p class="sub">J1–J5 是现状旅程,<b>以这里的真实截图为准</b>。J6、J7 是 YouTube 嵌入播放器的目标旅程（竖屏、横屏与锁定）。这里的 J1–J5 是游客态,登录后的版本见<a class="link" href="#signed-in">登录态</a>;虚线框表示没截到,见「未覆盖」。</p>
 
   <div class="journey">
     <h3>J1 · 游客首次打开并浏览</h3>
@@ -206,26 +216,12 @@ body.dark-shots .fallback-note{display:inline}
   <div class="journey" id="J6">
     <h3>J6 · 竖屏观看与锁定（YouTube 嵌入播放器）</h3>
     <p class="goal">按 2026-12-21 的 Figma 修订稿和 <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a>。所有按钮都在视频外，视频上不画任何东西（YouTube 政策不允许覆盖嵌入）。播放器始终是黑底；⋯ 面板跟随 App 的浅色 / 深色。</p>
-    <ol>
-      <li><a href="../prototypes/journey-b.html#S18">S18 · 竖屏</a>。视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。‹ 和 ⋯ 是纯图标；没有 CC 和旋转按钮。</li>
-      <li>点 ⋯ → <a href="../prototypes/journey-b.html#S22">S22 · ⋯ 面板</a>。从视频下沿弹出，第一项是「锁定控制」，然后是跳过赞助（仅在片段内）、播放速度、上一个、下一个、赞 / 踩（仅登录后）、睡眠定时器、分享、评论、章节、循环播放。点「完成」回到 S18，不锁定。</li>
-      <li>在 S22 点「锁定控制」，面板收起后 → <a href="../prototypes/journey-b.html#S27">S27 · 竖屏已锁定</a>。标题和整行隐藏，原位置居中显示白色「解锁控制」；视频继续播放但不接收触摸。点它回到 S18。</li>
-      <li>S27 停 2 秒 → <a href="../prototypes/journey-b.html#S29">S29 · 解锁按钮自动隐藏</a>。点屏幕任意处回到 S27 并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。点视频画面同样能唤出（模拟器 UI 测试已验证，真机待人工确认）。</li>
-      <li>S18 播放进入可跳过的片段 → <a href="../prototypes/journey-b.html#S31">S31 · 跳过提示</a>，在播放行下方累计显示 5 秒，点它跳到片段末尾。离开片段立即消失；之后 S22 里仍可跳过。</li>
-      <li>S18 自动跳过一段 → <a href="../prototypes/journey-b.html#S32">S32 · 撤销提示</a>，从跳过起算 5 秒。点它回到片段开头，本次不再自动跳过。</li>
-    </ol>
+    <div class="lanes"></div>
   </div>
   <div class="journey" id="J7">
     <h3>J7 · 横屏观看与锁定</h3>
     <p class="goal">系统旋转进入横屏（没有旋转按钮），锁定状态和 J6 相互保持。右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯，中间四个按钮整组竖直居中。</p>
-    <ol>
-      <li><a href="../prototypes/journey-b.html#S24">S24 · 横屏控件</a>。约 3 秒无操作，或点视频画面 → <a href="../prototypes/journey-b.html#S23">S23 · 干净观看</a>，只留视频；再点画面回到 S24。</li>
-      <li>S24 点 ⋯ → <a href="../prototypes/journey-b.html#S25">S25 · ⋯ 面板</a>。不透明的全屏面板，内容同 S22，但没有「锁定控制」。点「完成」回到 S24。</li>
-      <li>S24 点 +30 下方的锁 → <a href="../prototypes/journey-b.html#S26">S26 · 已锁定</a>。除解锁按钮外全部隐藏，解锁按钮在右侧栏竖直正中，白色半透明底。点它回到 S24。</li>
-      <li>S26 停 2 秒 → <a href="../prototypes/journey-b.html#S30">S30 · 解锁按钮自动隐藏</a>。规则同 S29；点屏幕回到 S26，不会唤出整条右侧栏。</li>
-      <li>S24 播放进入可跳过的片段 → <a href="../prototypes/journey-b.html#S28">S28 · 跳过提示</a>，或自动跳过一段 → <a href="../prototypes/journey-b.html#S33">S33 · 撤销提示</a>。提示暂时占用 ⋯ 的位置，其他按钮不动，消失后 ⋯ 回来。计时规则同 J6。</li>
-      <li>S23 干净观看时也会出提示 → <a href="../prototypes/journey-b.html#S34">S34 · 只显示提示</a>，不会唤出整条右侧栏。锁定时不出提示。</li>
-    </ol>
+    <div class="lanes"></div>
     <p class="goal">尺寸与交互：<a href="../prototypes/player-lock-prototype.html">打开可点击的锁定原型</a> · <a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a> · <a href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a></p>
   </div>
 </section>
@@ -528,21 +524,11 @@ body.dark-shots .fallback-note{display:inline}
     </article>
   </div>
 
-  <h3 style="margin:26px 0 10px;font-size:15px">Player</h3>
-  <div class="grid">
-    <article class="screen" id="S18">
-      <div class="shot"><img src="../../screenshots/journey/06-player-black.png" alt="播放器 黑屏"></div>
-      <div class="body">
-        <h4><span class="id">S18</span>Player · 模拟器黑屏</h4>
-        <dl>
-          <dt>进入</dt><dd>S02 / S08 点任一视频</dd>
-          <dt>目标设计</dt><dd>标题在视频上方；视频下面一行 ‹ 返回 · −10 · 播放 · +30 · ⋯，锁在 ⋯ 面板第一项。竖屏见 <a href="#J6">J6</a>，横屏见 <a href="#J7">J7</a>。</dd>
-          <dt>状态</dt><dd><span class="tag bad">未能截到播放界面</span>全屏纯黑,仅状态栏;等待 25 秒、点击画面均无变化</dd>
-          <dt>说明</dt><dd>项目文档已记录模拟器不能解码 VP9/AV1 且不能 PiP,这很可能是环境限制而非应用缺陷,<b>但我没有验证原因</b>。播放器控件、迷你播放器、全屏、Shorts 都需要在真机或能播放的环境下重拍。</dd>
-        </dl>
-      </div>
-    </article>
-  </div>
+  <h3 style="margin:26px 0 10px;font-size:15px">Player · 竖屏</h3>
+  <p class="sub">YouTube 嵌入播放器(iPhone,<a class="link" href="https://github.com/anzchy/SmartTubeIOS/issues/34">#34</a>)。画面是设计稿,渐变色代替视频;拍到实机截图后逐屏替换。尺寸、计时和无障碍规则以<a class="link" href="../smarttube-ios-design-style.md#11-player-controls-variant-d">设计文档 §11</a> 为准。原生播放器、iPad、小屏和大字号未覆盖。</p>
+  <div class="grid" id="cards-p"></div>
+  <h3 style="margin:26px 0 10px;font-size:15px">Player · 横屏</h3>
+  <div class="grid wide" id="cards-l"></div>
 </section>
 
 <!-- ========================================================== POLISH -->
@@ -602,7 +588,7 @@ body.dark-shots .fallback-note{display:inline}
         <td>本次没拍。</td></tr>
       <tr><td><span class="tag bad">环境限制</span></td>
         <td>播放器(控件、全屏、迷你播放器、字幕、SponsorBlock 提示)、Shorts 播放、手势 HUD</td>
-        <td>模拟器里播放器黑屏,见 S18。需要真机。</td></tr>
+        <td>J6/J7 目前是设计稿,见 <a class="link" href="#S18">S18</a> 起的播放器卡片。实机画面需要在能播放的环境里拍。</td></tr>
       <tr><td><span class="tag mute">没点到</span></td>
         <td>频道页(Channel)、Downloads、添加 RSS(AddRSSFeed)、管理 RSS(ManageRSSFeeds)、家长控制其余界面(ParentalControlsSheet、PIN 锁)、Playback Speed / Watch History 等选择菜单、GitHub 二维码弹窗</td>
         <td>时间原因或需要前置数据(如先有视频卡片)。代码里对应视图在 <code>SmartTubeIOS/Sources/SmartTubeIOS/Views/</code>。</td></tr>
@@ -654,16 +640,17 @@ xcrun simctl io booted screenshot out.png</pre>
   links.forEach(function (a) { a.dataset.light = a.getAttribute('href'); });
   function set(mode) {
     var dark = mode === 'dark';
+    document.documentElement.dataset.mode = mode;
     document.body.classList.toggle('dark-shots', dark);
     document.querySelectorAll('.mode button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+    links.forEach(function (a) { a.href = dark ? a.dataset.light.replace(LIGHT, DARK) : a.dataset.light; });
     imgs.forEach(function (i) {
       i.classList.remove('fallback'); i.removeAttribute('title'); i.onerror = null;
       if (dark) {
-        i.onerror = function () { i.onerror = null; i.src = i.dataset.light; i.classList.add('fallback'); i.title = '没有深色截图,显示浅色版'; };
+        i.onerror = function () { i.onerror = null; i.src = i.dataset.light; if (i.parentNode.dataset.light) i.parentNode.href = i.dataset.light; i.classList.add('fallback'); i.title = '没有深色截图,显示浅色版'; };
         i.src = i.dataset.light.replace(LIGHT, DARK);
       } else { i.src = i.dataset.light; }
     });
-    links.forEach(function (a) { a.href = dark ? a.dataset.light.replace(LIGHT, DARK) : a.dataset.light; });
     try { localStorage.setItem('journey-mode', mode); } catch (e) {}
   }
   document.querySelectorAll('.mode button').forEach(function (b) { b.addEventListener('click', function () { set(b.dataset.mode); }); });
@@ -676,5 +663,61 @@ xcrun simctl io booted screenshot out.png</pre>
 <footer>
   由 Claude Code 生成 · 截图目录 <code>docs/screenshots/journey/</code>、<code>journey-signed-in/</code> · 观察均基于游客态浅色模拟器截图(深色已拍未审),“待确认”项请在真机复核后再据此改动。
 </footer>
+<script src="../shared/player-screens.js"></script>
+<script>
+/* J6 / J7 and the player cards. The frames are design drawings from shared/player-screens.js, not screenshots. */
+(function () {
+const S={};
+const playerLink='<a href="../prototypes/player-lock-prototype.html">打开可点击的锁定原型</a>';
+const playerSpec='<a href="../smarttube-ios-design-style.md#11-player-controls-variant-d">播放器规格</a>';
+const P=(o,st)=>'<div class="'+(o==='p'?'plp':'pll')+'">'+PlayerScreens[o==='p'?'portrait':'landscape'](st)+'</div>';
+const reveal='点屏幕任意处，解锁按钮再出现并重新计 2 秒；这一下不会传给 YouTube，也不会直接解锁。';
+const verify='点视频画面同样能唤出，视频上没有盖任何东西（模拟器 UI 测试已验证，真机待人工确认）。';
+const a11y='VoiceOver 或切换控制开启时不自动隐藏；隐藏期间，键盘和辅助功能仍能找到「显示解锁按钮」。';
+const pl=(id,o,t,enter,st,chg)=>{S[id]={player:o,t:'播放器 · '+t,enter,html:P(o,st),chg}};
+pl('S18','p','竖屏','点视频的缩略图或标题',{},['视频下面一行：‹ 返回 · −10 · 播放 · +30 · ⋯。三个圆按钮 48pt，快退 / 快进离播放键中心 90pt，视频到这一行 24pt。','‹ 和 ⋯ 是没有底色的纯图标，点击区域 44pt。没有 CC（用 YouTube 嵌入自带的）、没有旋转按钮（系统自动旋转）。','锁在 ⋯ 面板第一项（S22）。视频上不画任何东西。'+playerLink]);
+pl('S22','p','竖屏 ⋯ 面板','S18 点 ⋯',{menu:'root'},['从视频下沿弹出的底部面板，不盖住视频。跟随 App 的浅色 / 深色。','顺序：锁定控制 → 跳过赞助（仅在片段内）→ 播放速度、上一个、下一个 → 赞、踩（仅登录后）→ 睡眠定时器、分享、评论、章节、循环播放。面板可滚动。','点「锁定控制」：面板完全收起后才锁定，进入 S27。点「完成」或下滑：回到 S18，不锁定。'+playerSpec]);
+pl('S31','p','竖屏 SponsorBlock 跳过','S18 播放进入「显示跳过按钮」类片段',{offer:'skip'},['播放行下方 12pt，靠右：报告按钮（44pt 点击区域）+「跳过赞助」。播放行不动。','累计<b>显示</b> 5 秒后消失；锁定、打开面板或被「撤销」占用时暂停计时，离开片段立即消失。之后在 S22 仍可跳过。']);
+pl('S32','p','竖屏 SponsorBlock 撤销','S18 自动跳过了一段',{offer:'undo',time:85},['同一位置显示「已跳过赞助 — 撤销」。从自动跳过起算 5 秒，暂停、锁定或打开面板都不延长。','点撤销回到片段开头，本次播完前不再自动跳过。撤销优先于跳过。']);
+pl('S27','p','竖屏已锁定','S22 点「锁定控制」',{locked:true},['标题和整行控件隐藏，视频位置不变。原播放行的位置居中显示「解锁控制」：40% 白底 + 纯白图标和文字（对比度 5.74:1）。','视频继续播放，嵌入画面不接收触摸。点「解锁控制」回到 S18。锁定时不出 SponsorBlock 提示。','2 秒后淡出，进入 S29。'+a11y]);
+pl('S29','p','竖屏锁定，解锁已隐藏','S27 停留 2 秒没有操作',{locked:true,unlockHidden:true},['只剩视频，继续播放。',reveal+'回到 S27。',verify]);
+pl('S24','l','横屏控件','系统旋转进入横屏，或 S23 点视频画面',{},['右侧栏：‹ 返回列表 · −10 · 播放 · +30 · 锁 · ⋯。中间四个 38pt 圆按钮（点击区域 44pt）间距 31pt，整组竖直居中。','‹ 和 ⋯ 是没有底色、没有描边的纯图标。返回列表用 ‹，和竖屏一致。','点锁进入 S26；点 ⋯ 打开 S25；点视频画面进入 S23。'+playerLink]);
+pl('S25','l','横屏 ⋯ 面板','S24 点 ⋯',{menu:'root'},['不透明的全屏面板，视频不会露在下面，播放继续。跟随 App 的浅色 / 深色。','内容和竖屏相同，但没有「锁定控制」（锁在右侧栏）。点「完成」回到 S24。'+playerSpec]);
+pl('S23','l','横屏干净观看','S24 播放中约 3 秒无操作，或点视频画面',{clean:true},['只保留视频，右侧栏一起隐藏。点画面回到 S24。']);
+pl('S28','l','横屏 SponsorBlock 跳过','S24 播放进入「显示跳过按钮」类片段',{offer:'skip'},['提示<b>暂时占用 ⋯ 的位置</b>，其他按钮都不动。浅色实心圆 +「跳到末尾」图标 ›|，和「下一个视频」▶| 区分开。','计时规则同 S31。提示消失后 ⋯ 立即回来，⋯ 面板里仍可跳过。','按住 ⋯ 或面板打开时不替换，按下的动作不会变成另一个。横屏没有报告按钮。']);
+pl('S33','l','横屏 SponsorBlock 撤销','S24 自动跳过了一段',{offer:'undo',time:85},['同一位置显示撤销图标（向左回转的箭头）。计时规则同 S32。']);
+pl('S34','l','横屏干净观看 + 提示','S23 播放进入片段',{clean:true,offer:'skip'},['提示单独出现在原来的位置，不会唤出整条右侧栏。撤销同理。']);
+pl('S26','l','横屏已锁定','S24 点 +30 下方的锁',{locked:true},['除解锁按钮外全部隐藏（包括 ‹ 和 ⋯）。解锁按钮在右侧栏竖直正中：40% 白底 + 纯白图标。点它回到 S24。','2 秒后淡出，进入 S30。'+a11y,'旋转、切到后台再回来都保持锁定；耳机和锁屏控制仍可用。']);
+pl('S30','l','横屏锁定，解锁已隐藏','S26 停留 2 秒没有操作',{locked:true,unlockHidden:true},['画面和 S23 一样只有视频，但仍是锁定状态，不会唤出整条右侧栏，也不出 SponsorBlock 提示。',reveal+'回到 S26。',verify]);
+
+const PJ=[
+ ['J6','J6 · 竖屏观看与锁定','视频下方一行控件；锁在 ⋯ 面板第一项。每一行是一条可以真实走通的路径。',[
+  ['锁定',['S18','点 ⋯','S22','点「锁定控制」','S27','2 秒','S29','点屏幕','S27','点「解锁控制」','S18']],
+  ['⋯ 面板',['S18','点 ⋯','S22','点「完成」','S18']],
+  ['SponsorBlock 跳过',['S18','进入片段','S31','跳过 / 5 秒 / 离开片段','S18']],
+  ['SponsorBlock 撤销',['S18','自动跳过','S32','撤销 / 5 秒','S18']]]],
+ ['J7','J7 · 横屏观看与锁定','系统旋转进入横屏，锁定状态和 J6 相互保持。',[
+  ['进入与干净观看',['S18','旋转','S24','约 3 秒 / 点画面','S23','点画面','S24']],
+  ['锁定',['S24','点锁','S26','2 秒','S30','点屏幕','S26','点解锁','S24']],
+  ['⋯ 面板',['S24','点 ⋯','S25','点「完成」','S24']],
+  ['SponsorBlock 跳过',['S24','进入片段','S28','跳过 / 5 秒 / 离开片段','S24']],
+  ['SponsorBlock 撤销',['S24','自动跳过','S33','撤销 / 5 秒','S24']],
+  ['干净观看时的提示',['S23','进入片段','S34','跳过 / 5 秒 / 离开片段','S23']]]]];
+
+const frame=k=>`<div class="pbezel">${S[k].html}</div>`;
+const side=k=>S[k].player;
+// Thumbnails are links, so the drawn buttons inside them must not be focusable.
+const thumb=k=>`<div class="pstep ${side(k)}"><a href="#${k}"><div class="mini ${side(k)}" inert>${frame(k)}</div><div class="cap">${k} ${S[k].t.replace('播放器 · ','')}</div></a></div>`;
+PJ.forEach(([id,,,lanes])=>{document.querySelector(`#${id} .lanes`).innerHTML=lanes.map(([name,path])=>
+  `<div class="lane"><b>${name}</b><div class="flow">${path.map(x=>S[x]?thumb(x):`<div class="arrow"><small>${x}</small>→</div>`).join('')}</div></div>`).join('')});
+const evidence={S18:`<dt>模拟器</dt><dd><span class="tag bad">黑屏</span>12-19 的<a class="link" href="../../screenshots/journey/06-player-black.png">模拟器截图</a>:全屏纯黑,仅状态栏,等待和点击都无变化。项目文档记录模拟器不能解码 VP9/AV1,<b>原因未验证</b>。</dd>`};
+const card=k=>{const c=S[k];return `<article class="screen" id="${k}"><div class="shot"><div class="big ${side(k)}" inert>${frame(k)}</div></div><div class="body">
+  <h4><span class="id">${k}</span>${c.t}</h4><p class="state"><span class="tag info">设计稿</span><span class="tag ok">已实现 #37–#41</span><span class="tag mute">未实机截图</span></p>
+  <dl><dt>进入</dt><dd>${c.enter}</dd><dt>说明</dt><dd><ul>${c.chg.map(x=>`<li>${x}</li>`).join('')}</ul></dd>${evidence[k]||''}</dl></div></article>`};
+['p','l'].forEach(o=>{document.getElementById('cards-'+o).innerHTML=Object.keys(S).filter(k=>S[k].player===o).map(card).join('')});
+// The cards are built by script, so a link such as #S22 has to be scrolled to again.
+if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+})();
+</script>
 </body>
 </html>

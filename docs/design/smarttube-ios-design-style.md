@@ -191,7 +191,7 @@ SmartTubeIOS/Sources/SmartTubeIOS/DesignSystem/
 | Search | 1-col, outside Filter, quick chips | Compact list rows, count + sort | Top-result hero + 2-col + active-filter pill |
 | Settings | Grouped list, large title, sub-page | Profile header + shortcut tiles | Search-first accordions |
 
-These are early explorations, kept for reference. The decisions in [§9](#9-issue-15-design-decisions) and the real screenshots in [`user-journey/index.html`](user-journey/index.html) win over them. That includes the B redraw of J1–J5 archived at the bottom of [`prototypes/journey-b.html`](prototypes/journey-b.html); only the player screens in that file (J6, J7) are the current target.
+These are early explorations, kept for reference. The decisions in [§9](#9-issue-15-design-decisions) and the real screenshots in [`user-journey/index.html`](user-journey/index.html) win over them. The player journeys (J6, J7) and their screens are in the user journey page.
 
 The prototypes use gradient thumbnails and a CSS-drawn tab bar; they say nothing about real cover art, Liquid Glass rendering, or Dynamic Type.
 
@@ -235,7 +235,7 @@ Two engines, two layouts:
 | Player | Spec | Prototype |
 | --- | --- | --- |
 | Native (AVPlayer) | Variant D, described here; feasibility in [#13](https://github.com/anzchy/SmartTubeIOS/issues/13) | [variant D prototype](prototypes/player-controls-variants-prototype.html) |
-| Embed (TOS, iPhone) | [#34](https://github.com/anzchy/SmartTubeIOS/issues/34) and the [Figma revision](https://www.figma.com/design/E1JfuvnHY2Ibxi8FikbEYr) of 2026-12-21, implemented in #37–#41 | [player-lock prototype](prototypes/player-lock-prototype.html); journeys [J6 and J7](user-journey/index.html#J6); [screens S18, S22–S34](prototypes/journey-b.html) |
+| Embed (TOS, iPhone) | [#34](https://github.com/anzchy/SmartTubeIOS/issues/34) and the [Figma revision](https://www.figma.com/design/E1JfuvnHY2Ibxi8FikbEYr) of 2026-12-21, implemented in #37–#41 | [player-lock prototype](prototypes/player-lock-prototype.html); journeys [J6 and J7](user-journey/index.html#J6); [screens S18, S22–S34](user-journey/index.html#S18) |
 
 Rules for both:
 

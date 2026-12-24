@@ -1,5 +1,5 @@
-/* PROTOTYPE — throwaway. The iPhone embed-player screens (issue #34), drawn once and used by both
-   player-lock-prototype.html (interactive) and journey-b.html (static cards), so the two cannot drift apart.
+/* The iPhone embed-player screens (issue #34), drawn once and used by both
+   prototypes/player-lock-prototype.html (interactive) and user-journey/index.html (static cards), so the two cannot drift apart.
    The player itself is always black; the More sheet follows light/dark via <html data-mode="light|dark">.
    PlayerScreens.portrait(state) / .landscape(state) return HTML for a .plp / .pll frame.
    state: { playing, time, locked, unlockHidden, clean, offer:'skip'|'undo'|null,

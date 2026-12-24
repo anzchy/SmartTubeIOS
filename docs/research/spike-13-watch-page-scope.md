@@ -3,7 +3,8 @@
 Status: code survey done (2026-12-19). Device captures are open, because the simulator player renders black.
 Decision: **keep both existing players in this epic.** A watch-page redesign needs its own scope decision, with the
 per-engine limits below. Paths are relative to `SmartTubeIOS/Sources/SmartTubeIOS/`. Screen IDs (S18, S21–S25)
-refer to `docs/design/prototypes/journey-b.html`. Scope is iOS; macOS and tvOS route players separately and are
+refer to the [retired B-direction prototype](https://github.com/anzchy/SmartTubeIOS/blob/3e72cc5c48acfff655bc5364b216b33de3529f36/docs/design/prototypes/journey-b.html), not to the current
+user-journey page, which reuses some IDs for different screens. Scope is iOS; macOS and tvOS route players separately and are
 out of scope.
 
 ## How the engine is chosen and presented
